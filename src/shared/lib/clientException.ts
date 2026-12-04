@@ -46,11 +46,21 @@ export const isLineInAppInvalidHookCall = (error: unknown) => {
   return typeof navigator !== 'undefined' && /Line\//i.test(navigator.userAgent);
 };
 
+// Twitter などのアプリ内ブラウザが注入するスクリプトが参照する、ページに存在しない変数。
+const injectedReferenceMessages = ["Can't find variable: currentInset", 'currentInset is not defined'];
+
+export const isInjectedBrowserReference = (error: unknown) => {
+  const { name, message } = named(error);
+  if (name !== '' && name !== 'ReferenceError') return false;
+  return injectedReferenceMessages.includes(message);
+};
+
 export const shouldReportClientException = (error: unknown) =>
   !isChunkLoadError(error) &&
   !isExpectedClipboardFailure(error) &&
   !isEnvironmentalIndexedDbError(error) &&
-  !isLineInAppInvalidHookCall(error);
+  !isLineInAppInvalidHookCall(error) &&
+  !isInjectedBrowserReference(error);
 
 // stack がない例外は捕捉箇所にまとまるため、メッセージを分類キーに加える。
 export const clientExceptionFingerprint = (error: unknown): string[] => {

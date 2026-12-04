@@ -27,6 +27,11 @@ test('想定内のブラウザ失敗は送らず、別の例外は種類とメ�
   expect(shouldReportClientException(bug)).toBe(true);
   expect(shouldReportClientException(new DOMException('geolocation denied', 'NotAllowedError'))).toBe(true);
   expect(shouldReportClientException(new DOMException('The operation was aborted.', 'AbortError'))).toBe(true);
+  expect(shouldReportClientException(new ReferenceError("Can't find variable: currentInset"))).toBe(false);
+  expect(shouldReportClientException(new ReferenceError('currentInset is not defined'))).toBe(false);
+  expect(shouldReportClientException("Can't find variable: currentInset")).toBe(false);
+  expect(shouldReportClientException(new ReferenceError("Can't find variable: dice"))).toBe(true);
+  expect(shouldReportClientException(new TypeError("Can't find variable: currentInset"))).toBe(true);
   expect(clientExceptionFingerprint(database)).toEqual([
     '{{ default }}',
     'UnknownError: Connection is closing because of: Internal inconsistency',
