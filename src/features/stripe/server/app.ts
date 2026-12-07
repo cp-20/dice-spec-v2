@@ -10,28 +10,41 @@ import { StripeWebhookHandlerError } from './handlers/types';
 import { scheduleStripeLog } from './logger';
 import { appendEventContext, constructStripeEvent, processStripeEvent } from './webhook';
 
+type StripeUser = { uid: string; email: string; name: string };
+type UserRecord = NonNullable<Awaited<ReturnType<typeof getUserById>>>;
+
+const readStripeCustomerId = (userDoc: UserRecord) => {
+  const stripeCustomerId = userDoc.stripeCustomerId;
+  return typeof stripeCustomerId === 'string' && stripeCustomerId.length > 0 ? stripeCustomerId : undefined;
+};
+
+// 料金画面は顧客作成の完了を待たずに決済を始める。create-customer と同じ冪等キーで二重作成を避ける。
+const ensureStripeCustomerId = async (user: StripeUser, userDoc: UserRecord) => {
+  const existingCustomerId = readStripeCustomerId(userDoc);
+  if (existingCustomerId) return existingCustomerId;
+
+  const customer = await (
+    await getStripeClient()
+  ).customers.create(
+    { email: user.email, name: user.name, metadata: { userId: user.uid } },
+    { idempotencyKey: `firebase-user-${user.uid}` },
+  );
+  await updateUserById(user.uid, { stripeCustomerId: customer.id });
+  return customer.id;
+};
+
 export const stripeApp = new Hono()
   .basePath('/api/stripe')
   .post('/create-customer', async (c) => {
     const user = await getAuthenticatedUser(c.req.header('authorization'), 'create-customer');
     if (!user) return c.json({ error: 'Unauthorized' }, 401);
 
-    const { uid: userId, name, email } = user;
+    const userId = user.uid;
     try {
       const userDoc = await getUserById(userId);
       if (!userDoc) return c.json({ error: 'User not found' }, 409);
 
-      const customerId =
-        typeof userDoc.stripeCustomerId === 'string' && userDoc.stripeCustomerId.length > 0
-          ? userDoc.stripeCustomerId
-          : undefined;
-      if (customerId) return c.json({ customerId });
-
-      const customer = await (
-        await getStripeClient()
-      ).customers.create({ email, name, metadata: { userId } }, { idempotencyKey: `firebase-user-${userId}` });
-      await updateUserById(userId, { stripeCustomerId: customer.id });
-      return c.json({ customerId: customer.id });
+      return c.json({ customerId: await ensureStripeCustomerId(user, userDoc) });
     } catch (error) {
       console.error('Error creating customer:', error);
       scheduleStripeLog({
@@ -55,10 +68,7 @@ export const stripeApp = new Hono()
       const userDoc = await getUserById(userId);
       if (userDoc?.plan === 'pro') return c.json({ error: 'User already has an active subscription' }, 409);
 
-      const customerId =
-        typeof userDoc?.stripeCustomerId === 'string' && userDoc.stripeCustomerId.length > 0
-          ? userDoc.stripeCustomerId
-          : undefined;
+      const customerId = userDoc ? await ensureStripeCustomerId(user, userDoc) : undefined;
       if (!customerId) return c.json({ error: 'Stripe customer not found' }, 400);
 
       const metadata = { ...payload, userId };
