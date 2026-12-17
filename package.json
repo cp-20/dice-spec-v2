@@ -103,7 +103,7 @@
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "vite": "8.3.6",
+    "vite": "8.3.7",
     "vite-css-modules": "1.16.1",
     "vite-plugin-svgr": "5.2.0",
     "vitest": "5.1.0"
