@@ -83,7 +83,6 @@
     "@cloudflare/build-output-utils": "1.0.4",
     "@cloudflare/vite-plugin": "2.2.0",
     "@firebase/rules-unit-testing": "6.0.0",
-    "@happy-dom/global-registrator": "21.0.4",
     "@hono/node-server": "2.1.13",
     "@playwright/test": "1.66.1",
     "@rolldown/plugin-transform-imports": "0.1.3",

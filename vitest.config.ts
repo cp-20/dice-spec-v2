@@ -40,6 +40,7 @@ const browserDeps = [
   '@tabler/icons-react',
   'class-variance-authority',
   'clsx',
+  'fflate',
   'jotai',
   'jotai/utils',
   'jotai-effect',

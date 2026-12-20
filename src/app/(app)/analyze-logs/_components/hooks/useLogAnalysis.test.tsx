@@ -1,17 +1,13 @@
-import { readFileSync } from 'node:fs';
-
 import { act, renderHook } from '@testing-library/react';
 import { Provider } from 'jotai';
+
+import json from '@/features/log-analysis/ccfolia/fixtures/new.json?raw';
 
 import { ALL_CHARACTER_ID } from '../constants';
 import { useCharacterSelect } from './useCharacterSelect';
 import { useLogAnalysis, useLogAnalysisSystem, useLogFiles, useLogTabSelect } from './useLogAnalysis';
 
-const logFile = (name: string) =>
-  new File(
-    [readFileSync(new URL('../../../../../features/log-analysis/ccfolia/fixtures/new.json', import.meta.url), 'utf8')],
-    name,
-  );
+const logFile = (name: string) => new File([json], name);
 
 const useAnalysisPage = () => ({
   files: useLogFiles(),

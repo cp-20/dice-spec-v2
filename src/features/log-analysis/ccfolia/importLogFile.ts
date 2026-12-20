@@ -22,15 +22,13 @@ const parseContent = (name: string, content: string) => {
   }
 };
 
-const readFile = (file: File) =>
-  new Promise<ArrayBuffer>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      reader.result instanceof ArrayBuffer ? resolve(reader.result) : reject(new LogImportError('read'));
-    reader.onerror = () => reject(new LogImportError('read'));
-    reader.onabort = () => reject(new LogImportError('read'));
-    reader.readAsArrayBuffer(file);
-  });
+const readFile = async (file: File) => {
+  try {
+    return await file.arrayBuffer();
+  } catch {
+    throw new LogImportError('read');
+  }
+};
 
 export const importLogFile = async (file: File, { maxBytes = MAX_LOG_FILE_BYTES } = {}): Promise<ImportedLogFile> => {
   const zip = /\.zip$/i.test(file.name);
