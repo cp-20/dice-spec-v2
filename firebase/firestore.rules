@@ -218,9 +218,15 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    function isValidDisplayName(name) {
+      // trim() は全角空白を除かず、size() は絵文字を2文字と数える。JS の trim とコードポイント数に揃える。
+      let nonSpace = '[^\\p{Z}\\t-\\r\\x{FEFF}]';
+      return name.matches('(?s)' + nonSpace + '(.{0,98}' + nonSpace + ')?');
+    }
+
     function isUserProfileUpdateOnly() {
       return affectedKeys().hasOnly(['name', 'avatarUrl', 'updatedAt'])
-        && request.resource.data.name is string
+        && (!affectedKeys().hasAny(['name']) || isValidDisplayName(request.resource.data.name))
         && (!('avatarUrl' in request.resource.data) || request.resource.data.avatarUrl == null || request.resource.data.avatarUrl is string)
         && request.resource.data.updatedAt is timestamp;
     }
@@ -376,6 +382,7 @@ service cloud.firestore {
 
       allow create: if isSelf(userId)
         && isValidUserDocument(request.resource.data)
+        && isValidDisplayName(request.resource.data.name)
         && request.resource.data.id == userId
         && request.resource.data.plan == 'free'
         && request.resource.data.analysisCount == 0

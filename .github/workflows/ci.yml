@@ -67,7 +67,7 @@ jobs:
         run: |
           if ! git cat-file -e "${CI_BASE_SHA}^{commit}"; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/|^src/(shared/lib/env|test/firebaseConfig)\.ts$|^(\.java-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(config|projects|unit)\.ts|\.github/workflows/ci\.yml|\.github/actions/setup/.*)$' > /dev/null; then
+          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/|^src/(features/(ccfolia/model|user/displayName|log-analysis/model)|shared/lib/env|test/firebaseConfig)\.ts$|^(\.java-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(config|projects|unit)\.ts|\.github/workflows/ci\.yml|\.github/actions/setup/.*)$' > /dev/null; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=false' >> "$GITHUB_OUTPUT"

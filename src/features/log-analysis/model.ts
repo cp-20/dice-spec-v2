@@ -4,7 +4,16 @@ export const SAVE_ANALYSIS_LIMIT_FREE = 3;
 export const SKILL_SUMMARY_PREVIEW_COUNT_FREE = 4;
 export const ALL_CHARACTER_NAME = '[ALL]';
 
-export type System = 'emoklore' | 'CoC7th' | 'CoC6th' | 'shinobigami' | 'nechronica' | 'SwordWorld2.5';
+export const systemNames = {
+  emoklore: 'エモクロアTRPG',
+  CoC6th: 'クトゥルフ神話TRPG',
+  CoC7th: '新クトゥルフ神話TRPG',
+  shinobigami: 'シノビガミ',
+  nechronica: 'ネクロニカ',
+  'SwordWorld2.5': 'ソード・ワールド2.5',
+} as const;
+export type System = keyof typeof systemNames;
+export const systemIds = Object.keys(systemNames) as System[];
 
 export type SystemMessageParserResult = {
   evaluation: string;
