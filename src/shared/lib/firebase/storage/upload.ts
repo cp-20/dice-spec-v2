@@ -1,7 +1,10 @@
+import { FirebaseError } from 'firebase/app';
 import {
   deleteObject,
   type FirebaseStorage,
   getBytes,
+  getMetadata,
+  type StorageReference,
   ref,
   type SettableMetadata,
   updateMetadata,
@@ -52,12 +55,19 @@ export const downloadTextFromStorage = async (storage: FirebaseStorage, path: st
   return new TextDecoder().decode(bytes);
 };
 
+// メタデータを使った権限判定は対象が消えていても拒否される。読み取りでも不存在を
+// 確認できた場合だけ object-not-found とし、他の利用者のファイルは拒否のまま扱う。
+const checkMissingFile = async (file: StorageReference, error: unknown): Promise<never> => {
+  if (error instanceof FirebaseError && error.code === 'storage/unauthorized') await getMetadata(file);
+  throw error;
+};
+
 export const deleteFromStorage = async (storage: FirebaseStorage, path: string) => {
   const storageRef = ref(storage, path);
-  await deleteObject(storageRef);
+  await deleteObject(storageRef).catch((error) => checkMissingFile(storageRef, error));
 };
 
 export const updateStorageMetadata = async (storage: FirebaseStorage, path: string, metadata: SettableMetadata) => {
   const storageRef = ref(storage, path);
-  await updateMetadata(storageRef, metadata);
+  await updateMetadata(storageRef, metadata).catch((error) => checkMissingFile(storageRef, error));
 };

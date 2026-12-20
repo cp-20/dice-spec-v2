@@ -35,6 +35,7 @@ pnpm test:e2e
 
 対象を絞るときは、`pnpm test`、`pnpm test:browser`、`pnpm test:integration`、`pnpm test:e2e` の後ろにファイル名の一部を付ける。
 Vitestは `-t`、Playwrightは `-g` でテスト名も指定できる。
+たとえば `pnpm test:integration analysisPersistence -t '原文ファイルがなくても'` は、対象の結合テスト1件だけを実行し、Emulatorの起動と終了も行う。
 
 開発サーバーや依存関係の設定を変更したときは `pnpm test:e2e:dev` も実行する。
 事前バンドルを作り直し、初回の操作が再読み込みで消えないことを確認する。通常のE2Eと同じポートを使うため、別々に実行する。
@@ -48,6 +49,23 @@ Vitestは `-t`、Playwrightは `-g` でテスト名も指定できる。
 - 複数の保存先に書き込むときは、どれを正とするかを決める。保存先ごとに通信を遮断し、成功した書き込みが残ることと、再試行で別の端末の更新を失わないことを確認する。
 - 画面の操作はVitest Browser Modeで検証する。画面をまたぐ操作、ブラウザの履歴、サーバーから配信される内容はPlaywrightで検証する。
 - `coverage/gaps.txt` で未検証の箇所を絞り込み、`coverage/index.html` で行と分岐を確認する。対象は `src` の実装で、テスト、テスト支援コード、型宣言、ベンチマークを除く。RulesとE2Eは別途実行する。未検証の実装を集計から外したり、閾値を下げたりして通さない。
+
+## 性質を検証する
+
+入力の組み合わせが多い処理では、個別の例に加えて、どの入力でも成り立つ条件を検証する。
+`fast-check` が失敗時に出す `seed` と `path` を `fc.assert` に渡すと、生成した入力を再現できる。
+エンジンが返す乱数は固定せず、構造化された出目や成否と表示文字列の解析結果を照合する。
+失敗した場合はコマンド、出力、エンジンのバージョンを確認し、再発を防ぐ最小の例を固定テストに加える。
+依存ライブラリの更新時には、現行版で生成した結果と、過去版の実例の両方を照合する。
+
+`pnpm test` では実際のBCDiceで少数の例を生成し、計算結果を代表的な入力で検証する。
+エンジン、解析、計算を更新したときは、`pnpm test:properties` で試行数を増やす。
+このとき、[BCDiceの全ゲームシステム](../src/shared/lib/bcdice/loader.isolated.test.ts) を実際に読み込み、共通のダイスを振れることも確認する。
+試行数と対象の条件は [BCDiceの出力](../src/features/log-analysis/ccfolia/bcdice.isolated.test.ts)、[ダイスの和と差](../src/features/dice-expectation/expecter/signedDice.test.ts)、[確率の丸め](<../src/app/(app)/expect/_components/systemSpecific/percent.test.ts>) のテストで確認できる。
+
+`pnpm bench` では数値計算とログ解析を測る。ログ解析はゲーム判別、初回集計、絞り込み、重複するファイルの結合を分けて比較する。
+同じ環境と入力を使い、計算が完了する例と上限で打ち切る例を分けて測る。
+処理時間は実行環境に依存するため、テストでは計算量の境界と結果を検証する。
 
 ## 外部サービスとテストデータ
 

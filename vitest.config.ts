@@ -143,6 +143,15 @@ export default defineConfig({
         },
       },
       {
+        // 管理用 CLI はブラウザのキャッシュや DOM を使わず、Node.js の HTTP 実装で実行する。
+        test: {
+          ...suites.maintenance,
+          env: clientTestEnv,
+          hookTimeout: 30_000,
+          testTimeout: 15_000,
+        },
+      },
+      {
         // Rules テストは DOM を必要とせず、Firebase SDK の Node 向け通信を使う。
         test: suites.rules,
       },

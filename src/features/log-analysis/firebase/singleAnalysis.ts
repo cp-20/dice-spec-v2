@@ -7,7 +7,7 @@ import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
-import { type AnalysisDocument, parseAnalysisDocument } from './schema';
+import { type AnalysisDocument, parseAnalysisSnapshot } from './schema';
 
 type AnalysisAtom = {
   analysis: AnalysisDocument | null;
@@ -20,7 +20,7 @@ const internalAnalysisAtomFamily = atomFamily((id: string | undefined) =>
     const firestore = getFirebaseFirestore();
     // 権限エラーで購読が終了するため、ログイン状態が変わったら購読し直す。
     // 未ログインで開いた非公開の解析を、ログイン後に再読み込みなしで表示できるようにする。
-    get(authUserAtom);
+    const uid = get(authUserAtom)?.uid;
 
     if (!id) {
       set(internalAnalysisAtomFamily(id), { analysis: null, loading: false, error: null });
@@ -39,7 +39,7 @@ const internalAnalysisAtomFamily = atomFamily((id: string | undefined) =>
           return;
         }
 
-        const analysisDocument = parseAnalysisDocument(snap.data({ serverTimestamps: 'estimate' }));
+        const analysisDocument = parseAnalysisSnapshot(snap);
         if (!analysisDocument) {
           set(internalAnalysisAtomFamily(id), {
             analysis: null,
@@ -49,7 +49,13 @@ const internalAnalysisAtomFamily = atomFamily((id: string | undefined) =>
           return;
         }
 
-        set(internalAnalysisAtomFamily(id), { analysis: analysisDocument, loading: false, error: null });
+        // 認証し直した直後、前の利用者が取得した非公開文書がキャッシュから届く場合がある。
+        const visible = analysisDocument.visibilityLevel !== 'private' || analysisDocument.ownerUid === uid;
+        set(internalAnalysisAtomFamily(id), {
+          analysis: visible ? analysisDocument : null,
+          loading: false,
+          error: null,
+        });
       },
       (err) => {
         const error =

@@ -1,90 +1,68 @@
-import { doc, onSnapshot } from 'firebase/firestore';
 import { atom } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 import { atomFamily } from 'jotai-family';
 
-import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
+import { asError } from '@/shared/lib/clientException';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import { downloadAnalysisRecordsFromStorage } from './analysisRecordsStorage';
-import { type AnalysisRecordsDocument, parseAnalysisDocument } from './schema';
+import { canReadAnalysisRecords } from './privacy';
+import type { AnalysisRecordsDocument } from './schema';
+import { analysisAtomFamily } from './singleAnalysis';
 
-type AnalysisRecordsAtom = {
+type RecordsState = {
   records: AnalysisRecordsDocument | null;
   loading: boolean;
   error: Error | null;
 };
 
-const internalAnalysisRecordsAtomFamily = atomFamily((id: string | undefined) =>
-  withAtomEffect(atom<AnalysisRecordsAtom>({ records: null, loading: true, error: null }), (get, set) => {
-    const firestore = getFirebaseFirestore();
-    const storage = getFirebaseStorage();
-    const authUser = get(authUserAtom);
+const initialState: RecordsState = { records: null, loading: true, error: null };
 
-    if (!id) {
-      set(internalAnalysisRecordsAtomFamily(id), { records: null, loading: false, error: null });
+export const analysisRecordsAtomFamily = atomFamily((id: string | undefined) => {
+  const state = atom(initialState);
+  const readVersion = atom(0);
+  // 同じ解析の原文は不変。タイトル・日付の更新だけでは読み直さない。
+  const readableOwner = atom((get) => {
+    const { analysis } = get(analysisAtomFamily(id));
+    return analysis && (analysis.ownerUid === get(authUserAtom)?.uid || canReadAnalysisRecords(analysis))
+      ? analysis.ownerUid
+      : null;
+  });
+  const subscribed = withAtomEffect(state, (get, set) => {
+    // 本体の通知とファイルの公開は同時とは限らない。再試行時にも現在の閲覧権限を確認する。
+    get(readVersion);
+    // 公開中でもアカウントをまたいで読み込み済みの原文を使い回さない。
+    get(authUserAtom);
+    const ownerUid = get(readableOwner);
+    if (ownerUid === null || !id) {
+      const { loading, error } = get(analysisAtomFamily(id));
+      set(state, { records: null, loading, error });
       return;
     }
-
-    const analysisRef = doc(firestore, FIREBASE_COLLECTIONS.analyses, id);
-
-    // 最新の結果のみを反映するために、onSnapshot のシーケンスを管理する
-    let sequence = 0;
-
-    return onSnapshot(
-      analysisRef,
-      async (snap) => {
-        const currentSequence = ++sequence;
-
-        if (!snap.exists()) {
-          set(internalAnalysisRecordsAtomFamily(id), { records: null, loading: false, error: null });
-          return;
-        }
-
-        const analysis = parseAnalysisDocument(snap.data({ serverTimestamps: 'estimate' }));
-        if (!analysis) {
-          set(internalAnalysisRecordsAtomFamily(id), {
-            records: null,
-            loading: false,
-            error: new Error('Invalid analysis document'),
-          });
-          return;
-        }
-        const isOwner = authUser !== null && authUser.uid === analysis.ownerUid;
-
-        const canViewRecords = (analysis.visibilityLevel !== 'private' && analysis.showRecordDetails) || isOwner;
-        if (!canViewRecords) {
-          set(internalAnalysisRecordsAtomFamily(id), { records: null, loading: false, error: null });
-          return;
-        }
-
-        set(internalAnalysisRecordsAtomFamily(id), (prev) => ({ ...prev, loading: true, error: null }));
-        try {
-          const recordsDocument = await downloadAnalysisRecordsFromStorage(storage, analysis.ownerUid, analysis.id);
-          if (currentSequence !== sequence) return;
-          set(internalAnalysisRecordsAtomFamily(id), { records: recordsDocument, loading: false, error: null });
-        } catch (error) {
-          if (currentSequence !== sequence) return;
-          set(internalAnalysisRecordsAtomFamily(id), {
-            records: null,
-            loading: false,
-            error: error instanceof Error ? error : new Error('Failed to load analysis records'),
-          });
-        }
+    set(state, initialState);
+    let active = true;
+    downloadAnalysisRecordsFromStorage(getFirebaseStorage(), ownerUid, id).then(
+      (records) => {
+        if (active) set(state, { records, loading: false, error: null });
       },
-      (err) => {
-        const error =
-          err.code === 'permission-denied' || err.code === 'not-found' ? null : new Error(err.message, { cause: err });
-        set(internalAnalysisRecordsAtomFamily(id), { records: null, loading: false, error });
+      (reason: unknown) => {
+        if (active)
+          set(state, {
+            records: null,
+            loading: false,
+            error: asError(reason, 'Failed to load analysis records'),
+          });
       },
     );
-  }),
-);
-
-export const analysisRecordsAtomFamily = atomFamily((id: string | undefined) =>
-  atom((get) => get(internalAnalysisRecordsAtomFamily(id))),
-);
-
-// 保存・削除は analyses ドキュメントと同時に行う必要があるため、analysesStore 内で記述する
+    return () => {
+      // 認証変更・非公開化・画面離脱の前に開始された読み取りは、完了しても表示しない。
+      active = false;
+      set(state, initialState);
+    };
+  });
+  return atom(
+    (get) => get(subscribed),
+    (_get, set) => set(readVersion, (version) => version + 1),
+  );
+});
