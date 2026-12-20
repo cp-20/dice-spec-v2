@@ -1,0 +1,87 @@
+import { expect, test } from './explore/fixtures';
+
+test.use({ reducedMotion: 'reduce', viewport: { width: 740, height: 360 } });
+
+test('端末の動きを有効にしても表示中のアップロードやコピーのボタンは動き直さない', async ({ page }) => {
+  for (const [path, label] of [
+    ['/analyze-logs', /クリックしてアップロード/],
+    ['/ccfolia', /クリップボードから読み込む/],
+  ] as const) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path);
+    const control = page.getByRole('button', { name: label });
+    await expect(control).toBeVisible();
+    const spinning = await control.evaluate(
+      (button) =>
+        button.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity).length,
+    );
+    expect.soft(spinning, `${path} の待機中のボタン`).toBe(0);
+    const events = await control.evaluateHandle((button: HTMLElement) => {
+      const changes: string[] = [];
+      button.addEventListener('animationstart', (e) => changes.push(e.animationName));
+      button.addEventListener('transitionrun', (e) => changes.push(e.propertyName));
+      return changes;
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await control.evaluate(async (el) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation.effect?.getTiming().iterations === 1)
+          .map((animation) => animation.finished),
+      );
+    });
+    expect.soft(await events.jsonValue(), path).toEqual([]);
+  }
+});
+
+test('動きを減らす設定では出目と合計をすぐに表示し、画面移動や集計でも移動・拡縮しない', async ({
+  page,
+  checkpoint,
+}) => {
+  await page.goto('/dice');
+  await page.getByRole('button', { name: '3D6', exact: true }).click();
+  const output = page.getByText(/^3D6 =>/);
+  await expect(output).toBeVisible();
+  const visuals = page.getByRole('figure', { name: '出目と合計' }).locator(':scope > *');
+  await expect(visuals).toHaveCount(4);
+  expect
+    .soft(await visuals.evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity)))
+    .toEqual(['1', '1', '1', '1']);
+  await checkpoint('出目と合計');
+
+  await page.getByRole('tab', { name: 'アドバンスド' }).click();
+  await expect(page.getByLabel('ダイスコマンド')).toBeVisible();
+  await checkpoint('タブ切替');
+
+  await page.getByRole('link', { name: 'ログ解析', exact: true }).first().click();
+  await page.locator('#log-file-uploader').setInputFiles('src/features/log-analysis/ccfolia/fixtures/new.json');
+  await expect(page.getByText('ダイスを振った回数').first().locator('..')).toContainText('2回');
+  await page.getByRole('checkbox', { name: '[情報]' }).click();
+  await expect(page.getByText('ダイスを振った回数').first().locator('..')).toContainText('1回');
+  await checkpoint('ログの絞り込み');
+});
+
+test('横向きの小画面で長い文章を入力してもダイアログをスクロールして送信と閉じる操作に届く', async ({
+  page,
+  checkpoint,
+}) => {
+  await page.goto('/dice');
+  const feedback = page.getByRole('button', { name: 'フィードバック' });
+  await feedback.click();
+  const dialog = page.getByRole('dialog', { name: 'フィードバック' });
+  await expect(dialog).toBeVisible();
+  await checkpoint('ダイアログ');
+  await dialog.getByLabel('フィードバック', { exact: true }).fill('動作確認のための入力です。\n'.repeat(24));
+  await checkpoint('入力後');
+  const send = dialog.getByRole('button', { name: '送信' });
+  await send.scrollIntoViewIfNeeded();
+  await expect.soft(send).toBeInViewport({ ratio: 1 });
+  await expect.soft(dialog.getByRole('heading', { name: 'フィードバック' })).toBeInViewport({ ratio: 1 });
+  const close = dialog.getByRole('button', { name: '閉じる', exact: true });
+  await expect.soft(close).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(feedback).toBeFocused();
+});

@@ -1,46 +1,35 @@
-import type { ComponentProps, FC } from 'react';
+import type { ComponentProps, FC, ReactNode } from 'react';
 
 import { Text } from '@/shared/components/Typography/Text';
 
-type PlainTextProps = {
-  text: string;
-};
-
-export const RichText: FC<ComponentProps<'p'> & PlainTextProps> = ({ text, ...props }) => {
-  const children = replaceBr(text).flatMap((child) => (typeof child === 'string' ? replaceLink(child) : child));
-
-  return <Text {...props}>{children}</Text>;
-};
-
-const replaceBr = (text: string) =>
-  text.split('\n').flatMap((text, index) => {
-    if (index === 0) {
-      return text;
-    }
-    // biome-ignore lint/suspicious/noArrayIndexKey: ok
-    return [<br key={index} />, text];
-  });
-
-const replaceLink = (text: string) => {
-  const regex = /https?:\/\/[\w!?/+\-_~;.,*&@#$%()'[\]]+/g;
-
-  const matches = text.match(regex);
-
-  if (matches === null) {
-    return text;
+export const RichText: FC<ComponentProps<'p'> & { text: string }> = ({ text, ...props }) => {
+  const children: ReactNode[] = [];
+  let offset = 0;
+  // 同じURLが複数回現れても、原文の位置で区別する。
+  for (const match of text.matchAll(/\r\n?|\n|https?:\/\/[\w!?/+\-~;.,*&@#$%()'[\]:=]+/g)) {
+    const token = match[0];
+    children.push(text.slice(offset, match.index));
+    children.push(
+      token.startsWith('http') ? (
+        <a
+          key={match.index}
+          href={token}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-slate-500"
+        >
+          {token}
+        </a>
+      ) : (
+        <br key={match.index} />
+      ),
+    );
+    offset = match.index + token.length;
   }
-
-  const links = matches.map((match) => (
-    <a key={match} href={match} target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-500">
-      {match}
-    </a>
-  ));
-
-  return text.split(regex).flatMap((text, index) => {
-    if (index === 0) {
-      return text;
-    }
-
-    return [links[index - 1], text];
-  });
+  return (
+    <Text {...props}>
+      {children}
+      {text.slice(offset)}
+    </Text>
+  );
 };

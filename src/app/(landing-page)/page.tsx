@@ -1,7 +1,7 @@
-import LogoIcon from '/public/icon.svg?react';
 import type { IconProps } from '@tabler/icons-react';
 import { IconDice5, IconSearch, IconTimeline } from '@tabler/icons-react';
 import type { NextPage } from 'next';
+import Image from 'next/image';
 import type { FC } from 'react';
 
 import { CustomLink } from '@/shared/components/elements/CustomLink';
@@ -48,11 +48,20 @@ const LandingPage: NextPage = () => {
       <main className="mx-auto flex w-full max-w-(--breakpoint-lg) flex-1 flex-col items-center gap-16 px-8 py-8 max-sm:px-4">
         <div className="mt-16 flex max-w-full items-center justify-center gap-8 max-md:mt-8 max-md:flex-col max-md:gap-2 max-sm:mt-4">
           <div>
-            <LogoIcon className="size-32 max-sm:h-24 max-sm:w-24" />
+            <Image
+              src="/icon.svg"
+              alt=""
+              width={128}
+              height={128}
+              loading="eager"
+              unoptimized
+              className="size-32 max-sm:h-24 max-sm:w-24"
+            />
           </div>
 
           <div className="flex max-w-full flex-col">
             <h1 className="max-w-full max-md:mx-auto max-md:px-4">
+              <span className="sr-only">ダイススペック</span>
               <TitleLogo className="max-w-full text-slate-800 md:h-16 max-md:w-full" />
             </h1>
 
@@ -62,11 +71,11 @@ const LandingPage: NextPage = () => {
           </div>
         </div>
 
-        <Button className="font-bold" asChild>
+        <Button className="h-auto max-w-full whitespace-normal text-center font-bold" asChild>
           <CustomLink href="/expect">今すぐ使ってみる！</CustomLink>
         </Button>
 
-        <div>
+        <div className="@container max-w-full wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">ダイススペックの機能</H2>
 
           <div className="flex gap-4 max-md:flex-col">
@@ -102,7 +111,7 @@ const LandingPage: NextPage = () => {
           </div>
         </div>
 
-        <div>
+        <div className="@container max-w-full wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">ダイススペックの特長</H2>
 
           <div className="flex gap-4 max-md:flex-col">
@@ -124,7 +133,7 @@ const LandingPage: NextPage = () => {
           </div>
         </div>
 
-        <div>
+        <div className="@container max-w-full wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">クレジット</H2>
 
           <a

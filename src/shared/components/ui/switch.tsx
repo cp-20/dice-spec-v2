@@ -16,7 +16,7 @@ const Switch: React.FC<React.ComponentPropsWithRef<typeof SwitchPrimitives.Root>
   >
     <SwitchPrimitives.Thumb
       className={cn(
-        'pointer-events-none block size-5 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0',
+        'pointer-events-none block size-5 rounded-full bg-background shadow-lg ring-0 motion-safe:transition-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0',
       )}
     />
   </SwitchPrimitives.Root>
