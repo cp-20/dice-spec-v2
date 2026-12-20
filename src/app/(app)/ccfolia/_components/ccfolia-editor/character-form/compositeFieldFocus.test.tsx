@@ -23,7 +23,9 @@ const expectCompositeFieldFocus = (
 };
 
 test('ステータス欄は先頭入力へフォーカスし、空なら追加操作へフォールバックする', () => {
-  const onChange = vi.fn();
+  const onChange = () => {
+    throw new Error('フォーカスの移動で値が変わりました');
+  };
   expectCompositeFieldFocus(
     (ref) => <StatusInput ref={ref} value={[{ key: 'status-1', label: 'HP', value: 1, max: 1 }]} onChange={onChange} />,
     (ref) => <StatusInput ref={ref} value={[]} onChange={onChange} />,
@@ -31,7 +33,9 @@ test('ステータス欄は先頭入力へフォーカスし、空なら追加�
 });
 
 test('パラメータ欄は先頭入力へフォーカスし、空なら追加操作へフォールバックする', () => {
-  const onChange = vi.fn();
+  const onChange = () => {
+    throw new Error('フォーカスの移動で値が変わりました');
+  };
   expectCompositeFieldFocus(
     (ref) => <ParameterInput ref={ref} value={[{ key: 'param-1', label: 'STR', value: '50' }]} onChange={onChange} />,
     (ref) => <ParameterInput ref={ref} value={[]} onChange={onChange} />,

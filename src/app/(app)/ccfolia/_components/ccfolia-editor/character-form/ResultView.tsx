@@ -7,7 +7,6 @@ import { ActionButtonFeedback } from '@/shared/components/ui/action-button-feedb
 import { Button } from '@/shared/components/ui/button';
 import { Textarea } from '@/shared/components/ui/textarea';
 import { toast } from '@/shared/components/ui/use-toast';
-import { isExpectedClipboardFailure } from '@/shared/lib/clientException';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
@@ -16,7 +15,7 @@ import { useTimedFeedback } from '../useTimedFeedback';
 type ResultViewProps = { formResult: string };
 
 export const ResultView: FC<ResultViewProps> = ({ formResult }) => {
-  const { visible: done, show: showDone } = useTimedFeedback(1_000);
+  const { visible: done, show: showDone } = useTimedFeedback(1_000, formResult);
   const headingId = useId();
 
   const handleCopyToClipboard = useCallback(async () => {
@@ -24,7 +23,7 @@ export const ResultView: FC<ResultViewProps> = ({ formResult }) => {
       await navigator.clipboard.writeText(formResult);
     } catch (copyError) {
       console.error('Failed to copy CCFOLIA result', copyError);
-      if (!isExpectedClipboardFailure(copyError)) captureClientException(copyError);
+      captureClientException(copyError);
       toast({ title: 'クリップボードへのコピーに失敗しました', variant: 'destructive' });
       return;
     }

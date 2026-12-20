@@ -23,9 +23,9 @@ import { Input } from '@/shared/components/ui/input';
 import { Textarea } from '@/shared/components/ui/textarea';
 
 import { ColorInput } from './ColorInput';
+import { readNumber } from './inputValues';
 import { ParameterInput } from './ParameterInput';
 import { StatusInput } from './StatusInput';
-import { numberFormatter } from './variableFieldChangeHandler';
 
 type InputFormProps = {
   form: UseFormReturn<CcfoliaEditorCharacter>;
@@ -87,12 +87,10 @@ export const InputForm: FC<InputFormProps> = ({ form, onSubmit, onInvalid, formI
                   <Input
                     ref={field.ref}
                     type="number"
+                    step="any"
                     placeholder="イニシアティブ"
                     value={field.value ?? ''}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      field.onChange(numberFormatter(value));
-                    }}
+                    onChange={(event) => field.onChange(readNumber(event.currentTarget))}
                   />
                 </FormControl>
                 <FormDescription>キャラの行動力を示す値です。キャラの表示順序に影響します。</FormDescription>

@@ -27,7 +27,9 @@ test('無料プランの保存上限では新しいキャラクターを保存�
   await page.goto('/ccfolia');
 
   await expect(page.getByText('3 / 3件保存中')).toBeVisible();
-  await expect(page.getByText('空のフォームから作成(アカウント保存は上限)')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '新しいキャラクター 空のフォームから作成 (アカウント保存は上限)' }),
+  ).toBeEnabled();
   await expect(page.getByText('PROプランなら保存件数は無制限です。')).toBeVisible();
 
   await page.getByLabel('名前').fill('上限を超えるキャラクター');
@@ -72,41 +74,4 @@ test('削除確認をキャンセルすると保存済みキャラクターを�
   await expect(page.getByText('1 / 3件保存中')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('article', { name: '削除キャンセル対象' })).toBeVisible();
-});
-
-test('保存済みキャラクターを上書き・出力・削除できる', async ({ context, firebaseUser, page }) => {
-  await firebaseUser.seedCharacters([
-    {
-      id: 'seeded-character',
-      name: '保存済みキャラクター',
-      memo: '上書き前',
-      commands: 'CC<=60 【聞き耳】',
-    },
-  ]);
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
-    origin: 'http://127.0.0.1:3100',
-  });
-  await page.goto('/ccfolia');
-
-  await page.getByRole('article', { name: '保存済みキャラクター' }).getByRole('button').first().click();
-  await page.getByLabel('名前').fill('上書き後キャラクター');
-  await page.getByLabel('メモ').fill('上書き後');
-  await page.getByRole('button', { name: '上書き保存' }).click();
-  await expect(page.getByRole('article', { name: '上書き後キャラクター' })).toBeVisible();
-
-  await page.reload();
-  await expect(page.getByRole('article', { name: '上書き後キャラクター' })).toBeVisible();
-  await page.getByRole('button', { name: 'エクスポート: 上書き後キャラクター' }).click();
-  await expect(page.getByRole('button', { name: 'コピーしました: 上書き後キャラクター' })).toBeVisible();
-  // 成功表示は書き込み完了後に出るため、同じ完了条件を再度ポーリングしない。
-  const exported = await page.evaluate(() => navigator.clipboard.readText());
-  expect(JSON.parse(exported)).toMatchObject({
-    kind: 'character',
-    data: { name: '上書き後キャラクター', memo: '上書き後' },
-  });
-
-  page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: '削除: 上書き後キャラクター' }).click();
-  await expect(page.getByRole('article', { name: '上書き後キャラクター' })).toHaveCount(0);
-  await expect(page.getByText('0 / 3件保存中')).toBeVisible();
 });

@@ -36,7 +36,7 @@ export const CcfoliaSavedCharactersContent: FC = () => {
           type="button"
           variant="ghost"
           size="sm"
-          className="w-full"
+          className="h-auto min-h-9 w-full whitespace-normal wrap-anywhere"
           onClick={() => void loadMoreCharacters()}
           disabled={characters.loadingMore}
         >

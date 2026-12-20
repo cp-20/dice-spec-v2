@@ -19,17 +19,15 @@ export const ActionButtonFeedback = ({ state, idle, pending, success }: ActionBu
   ];
 
   return (
-    <span className="relative grid min-w-0 place-items-center overflow-y-clip">
+    <span className="relative grid min-w-0 grid-cols-1 place-items-center overflow-y-clip">
       {states.map(({ key, content }) => (
         <span
           key={key}
           aria-hidden={key !== state}
           className={cn(
-            'col-start-1 row-start-1 inline-flex items-center justify-center gap-2 motion-reduce:animate-none',
-            key === 'idle' && state === 'idle' && 'animate-slide-in-top motion-reduce:opacity-100',
-            key === 'idle' && state !== 'idle' && 'animate-slide-out-bottom motion-reduce:opacity-0',
-            key !== 'idle' && key === state && 'animate-popup opacity-0 motion-reduce:opacity-100',
-            key !== 'idle' && key !== state && 'pointer-events-none opacity-0',
+            'col-start-1 row-start-1 inline-flex min-w-0 max-w-full items-center justify-center gap-2 whitespace-normal wrap-anywhere motion-safe:transition-[opacity,translate,scale] motion-safe:duration-200',
+            key !== state && 'pointer-events-none opacity-0 [&_.animate-spin]:animate-none',
+            key !== state && (key === 'idle' ? 'translate-y-1' : 'scale-80'),
           )}
         >
           {content}

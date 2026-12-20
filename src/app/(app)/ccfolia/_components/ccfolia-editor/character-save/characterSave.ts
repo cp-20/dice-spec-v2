@@ -5,24 +5,26 @@ import {
   CcfoliaCharacterConflictError,
   CcfoliaCharacterLimitError,
   CcfoliaCharacterNotFoundError,
-  createCcfoliaCharacterAtom,
-  updateCcfoliaCharacterAtom,
-} from '@/features/ccfolia/firebase/mutations';
+} from '@/features/ccfolia/firebase/errors';
+import { createCcfoliaCharacterAtom, updateCcfoliaCharacterAtom } from '@/features/ccfolia/firebase/mutations';
 import {
-  type CcfoliaCharacterData,
   type CcfoliaEditorCharacter,
   CcfoliaCharacterTooLargeError,
   toCcfoliaCharacterData,
-  toCcfoliaEditorCharacter,
 } from '@/features/ccfolia/model';
 import { toast } from '@/shared/components/ui/use-toast';
-import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
-import { editorContentVersionAtom, formPortAtom, formSnapshotAtom } from '../character-form/editorForm';
+import {
+  editorContentVersionAtom,
+  editorSessionAtom,
+  formPortAtom,
+  formSnapshotAtom,
+} from '../character-form/editorForm';
 import {
   hasUnsavedChangesAtom,
+  hideCharacter,
   remoteConflictAtom,
   canCreateSavedCharacterAtom,
   selectionAtom,
@@ -30,31 +32,12 @@ import {
 import {
   type SaveIntent,
   type SaveOperation,
-  saveFeedbackKey,
   saveOperationKey,
   savingOperationsAtom,
-  successfulSaveFeedbacksAtom,
+  saveFeedbackAtom,
 } from './saveOperation';
 
 export type { SaveIntent } from './saveOperation';
-
-const createSavedEditorBaseline = (
-  data: CcfoliaCharacterData,
-  submittedEditor: CcfoliaEditorCharacter,
-): CcfoliaEditorCharacter => {
-  const baseline = toCcfoliaEditorCharacter(data);
-  return {
-    ...baseline,
-    status: baseline.status.map((status, index) => ({
-      ...status,
-      key: submittedEditor.status[index]?.key ?? status.key,
-    })),
-    params: baseline.params.map((param, index) => ({
-      ...param,
-      key: submittedEditor.params[index]?.key ?? param.key,
-    })),
-  };
-};
 
 const editorValuesMatch = (left: CcfoliaEditorCharacter, right: CcfoliaEditorCharacter) =>
   JSON.stringify(left) === JSON.stringify(right);
@@ -68,7 +51,7 @@ export const reportInvalidEditor = () => {
 };
 
 const canSubmitCharacter = (get: Getter) => {
-  const uid = get(authUserAtom)?.uid ?? null;
+  const { uid } = get(editorSessionAtom);
   const form = get(formSnapshotAtom);
   const accountLoading = get(meLoadingAtom);
   return uid !== null && !accountLoading && form.characterName.trim() !== '';
@@ -78,39 +61,33 @@ export const canCreateCharacterFromEditorAtom = atom(
   (get) => canSubmitCharacter(get) && get(canCreateSavedCharacterAtom),
 );
 
-export const canOverwriteSelectedCharacterAtom = atom((get) => {
+export const overwriteTargetAtom = atom((get) => {
   const selection = get(selectionAtom);
-  const hasUnsavedChanges = get(hasUnsavedChangesAtom);
-  const remoteConflict = get(remoteConflictAtom);
-  return canSubmitCharacter(get) && selection.characterId !== null && hasUnsavedChanges && remoteConflict === null;
+  return selection.characterId !== null &&
+    canSubmitCharacter(get) &&
+    get(hasUnsavedChangesAtom) &&
+    !get(remoteConflictAtom)
+    ? selection
+    : null;
 });
 
 export const saveCharacterAtom = atom(
   null,
   async (get, set, { editor, intent }: { editor: CcfoliaEditorCharacter; intent: SaveIntent }) => {
-    const form = get(formPortAtom);
-    const canSave =
-      intent === 'overwrite' ? get(canOverwriteSelectedCharacterAtom) : get(canCreateCharacterFromEditorAtom);
-    if (!form || !canSave) {
-      return;
-    }
+    const session = get(editorSessionAtom);
+    const { form } = session;
+    const target = intent === 'overwrite' ? get(overwriteTargetAtom) : null;
+    if (!form || (intent === 'overwrite' ? !target : !get(canCreateCharacterFromEditorAtom))) return;
 
-    const operationUid = get(authUserAtom)?.uid ?? null;
     const selection = get(selectionAtom);
     const editorContentVersion = get(editorContentVersionAtom);
     const operation: SaveOperation = { intent, characterId: selection.characterId, editorContentVersion };
     const operationKey = saveOperationKey(operation);
-    const initialFeedbackKey = saveFeedbackKey(intent, selection.characterId);
     if (get(savingOperationsAtom).has(operationKey)) return;
     set(savingOperationsAtom, (current) => new Map(current).set(operationKey, operation));
-    set(successfulSaveFeedbacksAtom, (current) => {
-      if (!current.has(initialFeedbackKey)) return current;
-      const next = new Map(current);
-      next.delete(initialFeedbackKey);
-      return next;
-    });
+    set(saveFeedbackAtom, null);
 
-    const operationIsCurrent = () => (get(authUserAtom)?.uid ?? null) === operationUid && get(formPortAtom) === form;
+    const operationIsCurrent = () => get(editorSessionAtom) === session;
     const operationStillOwnsEditor = () => {
       const currentSelection = get(selectionAtom);
       return (
@@ -126,47 +103,38 @@ export const saveCharacterAtom = atom(
       const data = toCcfoliaCharacterData(submittedEditor);
       let characterId: string;
       let revision: number;
-      if (intent === 'create') {
-        characterId = await set(createCcfoliaCharacterAtom, data);
-        revision = 1;
-      } else {
-        if (selection.characterId === null || selection.revision === null) {
-          throw new CcfoliaCharacterConflictError();
-        }
-        characterId = selection.characterId;
+      if (target) {
+        characterId = target.characterId;
         revision = await set(updateCcfoliaCharacterAtom, {
-          characterId: selection.characterId,
-          expectedRevision: selection.revision,
+          characterId,
+          expectedRevision: target.revision,
           data,
         });
+      } else {
+        characterId = await set(createCcfoliaCharacterAtom, data);
+        revision = 1;
       }
 
       if (!operationIsCurrent()) return;
       sendGoogleAnalyticsEvent('save_ccfolia_character', { action: intent });
-      set(successfulSaveFeedbacksAtom, (current) => {
-        const feedbackKey = saveFeedbackKey(intent, characterId);
-        const previous = current.get(feedbackKey);
-        return new Map(current).set(feedbackKey, {
-          value: intent,
-          invocation: (previous?.invocation ?? 0) + 1,
-          expiresAt: Date.now() + 1_500,
-        });
-      });
       if (operationStillOwnsEditor()) {
         set(selectionAtom, { characterId, revision });
         set(remoteConflictAtom, null);
-        const savedBaseline = createSavedEditorBaseline(data, submittedEditor);
-        form.reset(
-          savedBaseline,
-          editorValuesMatch(form.getValues(), submittedEditor) ? undefined : { keepValues: true },
-        );
+        // 保存時に正規化した欄だけ戻し、行の識別子とフォーカスを保つ。
+        const savedBaseline = { ...submittedEditor, name: data.name, externalUrl: data.externalUrl };
+        const unchanged = editorValuesMatch(form.getValues(), submittedEditor);
+        form.reset(savedBaseline, unchanged ? undefined : { keepValues: true });
+        if (unchanged) set(saveFeedbackAtom, intent);
       }
     } catch (saveError) {
       if (!operationIsCurrent()) return;
       if (saveError instanceof CcfoliaCharacterConflictError || saveError instanceof CcfoliaCharacterNotFoundError) {
         sendGoogleAnalyticsEvent('save_ccfolia_character_error', { action: intent, reason: 'conflict' });
+        // 追加ページは購読していないため、削除済みと分かった時点で一覧から外す。
+        const deleted = saveError instanceof CcfoliaCharacterNotFoundError;
+        if (deleted && target) hideCharacter(set, target.characterId);
         if (operationStillOwnsEditor()) {
-          set(remoteConflictAtom, saveError instanceof CcfoliaCharacterNotFoundError ? 'deleted' : 'updated');
+          set(remoteConflictAtom, deleted ? 'deleted' : 'updated');
           toast({
             title: '別の場所で変更されています',
             description: '最新の状態を確認するか、現在の編集内容を新規キャラクターとして保存してください。',

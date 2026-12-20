@@ -14,9 +14,6 @@ export const saveOperationKey = ({ intent, characterId, editorContentVersion }: 
     ? `overwrite:${characterId ?? 'new-character'}`
     : `create:${characterId ?? 'new-character'}:${editorContentVersion}`;
 
-export const saveFeedbackKey = (intent: SaveIntent, characterId: string | null) =>
-  `${intent}:${characterId ?? 'new-character'}`;
-
 export const savingOperationsAtom = atom<ReadonlyMap<string, SaveOperation>>(new Map());
 
 export const savingCharacterIdsAtom = atom((get) => {
@@ -27,24 +24,10 @@ export const savingCharacterIdsAtom = atom((get) => {
   return characterIds;
 });
 
-export type SaveFeedback = {
-  value: SaveIntent;
-  invocation: number;
-  expiresAt: number;
-};
-
-const successfulSaveFeedbacksStateAtom = atom<ReadonlyMap<string, SaveFeedback>>(new Map());
-export const successfulSaveFeedbacksAtom = withAtomEffect(successfulSaveFeedbacksStateAtom, (get, set) => {
-  const feedbacks = get(successfulSaveFeedbacksStateAtom);
-  if (feedbacks.size === 0) return;
-
-  const delay = Math.max(0, Math.min(...[...feedbacks.values()].map(({ expiresAt }) => expiresAt)) - Date.now());
-  const timeout = setTimeout(() => {
-    set(successfulSaveFeedbacksStateAtom, (current) => {
-      const now = Date.now();
-      const next = new Map([...current].filter(([, feedback]) => feedback.expiresAt > now));
-      return next.size === current.size ? current : next;
-    });
-  }, delay);
+// 並行中の保存は文書別に管理するが、完了表示の対象は現在の編集内容だけ。
+const savedIntentAtom = atom<SaveIntent | null>(null);
+export const saveFeedbackAtom = withAtomEffect(savedIntentAtom, (get, set) => {
+  if (!get(savedIntentAtom)) return;
+  const timeout = setTimeout(() => set(savedIntentAtom, null), 1_500);
   return () => clearTimeout(timeout);
 });
