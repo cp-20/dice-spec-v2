@@ -35,7 +35,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      # カバレッジ計測とは異なる順序で実行し、BCDiceの生成例も増やす。
+      - run: pnpm test:ci
 
   integration-test:
     runs-on: ubuntu-latest
@@ -50,8 +51,15 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           chromium: 'true'
-      - run: pnpm test:browser
-      - run: pnpm test:integration
+      - run: pnpm test:coverage
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage
+          if-no-files-found: ignore
+          retention-days: 7
 
   firebase-rules-test:
     runs-on: ubuntu-latest
@@ -67,7 +75,7 @@ jobs:
         run: |
           if ! git cat-file -e "${CI_BASE_SHA}^{commit}"; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/|^src/(features/(ccfolia/model|user/displayName|log-analysis/model)|shared/lib/env|test/firebaseConfig)\.ts$|^(\.java-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(config|projects|unit)\.ts|\.github/workflows/ci\.yml|\.github/actions/setup/.*)$' > /dev/null; then
+          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/|^src/(features/(ccfolia/model|user/displayName|log-analysis/model)|shared/lib/env|test/firebaseConfig)\.ts$|^(\.(java|node)-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(config|projects|unit)\.ts|\.github/workflows/ci\.yml|\.github/actions/setup/.*)$' > /dev/null; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=false' >> "$GITHUB_OUTPUT"
