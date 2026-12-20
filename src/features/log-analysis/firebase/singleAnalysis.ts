@@ -3,8 +3,8 @@ import { atom } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 import { atomFamily } from 'jotai-family';
 
-import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import { type AnalysisDocument, parseAnalysisDocument } from './schema';

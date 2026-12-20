@@ -13,8 +13,9 @@ import { useCallback, useState } from 'react';
 import * as v from 'valibot';
 
 import { ALL_CHARACTER_ID, type DiceResultForCharacter } from '@/features/log-analysis/model';
-import { getFirebaseFirestore, getFirebaseStorage } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
+import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import {

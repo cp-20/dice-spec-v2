@@ -17,8 +17,8 @@ import {
   CCFOLIA_CHARACTER_SAVE_LIMIT_FREE,
   type CcfoliaCharacterData,
 } from '@/features/ccfolia/model';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import { CcfoliaCharacterConflictError, CcfoliaCharacterLimitError, CcfoliaCharacterNotFoundError } from './errors';
 import {

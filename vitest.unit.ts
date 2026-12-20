@@ -25,7 +25,8 @@ export default {
     pool: 'threads',
     maxWorkers: Math.min(availableParallelism(), 4),
     projects: [
-      { test: suites.app },
+      // DOMと外部サービスを使わないテストだけが、同じワーカー内のモジュールを共有する。
+      { test: { ...suites.app, isolate: false } },
       // グローバルなプロトタイプを拡張するライブラリなどは専用ワーカーで実行する。
       { test: suites.isolated },
       // ファイルごとにグローバルを分け、happy-dom を読み込んだワーカーを再利用する。

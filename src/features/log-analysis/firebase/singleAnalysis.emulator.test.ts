@@ -3,7 +3,7 @@ import { signInAnonymously, signOut } from 'firebase/auth';
 import { Timestamp } from 'firebase/firestore';
 import { createStore } from 'jotai';
 
-import { getFirebaseAuth } from '@/shared/lib/firebase/client';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
 import { analysisAtomFamily } from './singleAnalysis';

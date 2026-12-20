@@ -11,8 +11,8 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 
-import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import { CCFOLIA_CHARACTER_PAGE_SIZE } from '../model';
 import { type CcfoliaCharacterDocument, parseCcfoliaCharacterDocument } from './schema';

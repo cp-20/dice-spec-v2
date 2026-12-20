@@ -55,7 +55,6 @@
     "@types/mdx": "2.0.14",
     "@vinext/cloudflare": "1.5.1",
     "bcdice": "4.10.0",
-    "browser-image-compression": "2.0.2",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",

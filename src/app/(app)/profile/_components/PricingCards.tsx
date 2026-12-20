@@ -1,7 +1,7 @@
 'use client';
 
 import { IconCheck, IconLoader2 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 
 import { useMeStore } from '@/features/account/firebase/accountStore';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
@@ -12,11 +12,10 @@ import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
 import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
 import { Button } from '@/shared/components/ui/button';
-import { toast } from '@/shared/components/ui/use-toast';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
-import { sendEventBeforeNavigation } from '@/shared/lib/googleAnalytics';
-import { captureClientException } from '@/shared/lib/sentryClient';
 import { cn } from '@/shared/lib/shadcn-utils';
+
+import { useBillingNavigation } from './useBillingNavigation';
 
 const MONTHLY_PRICE = PRO_PRICE_JPY.monthly;
 const YEARLY_PRICE = PRO_PRICE_JPY.yearly;
@@ -35,47 +34,34 @@ export const PricingCards = () => {
   const { authUser } = useFirebaseAuth();
   const { me } = useMeStore();
   const [interval, setInterval] = useState<BillingInterval>('yearly');
-  const [loading, setLoading] = useState(false);
+  const { loading, open } = useBillingNavigation(me?.id);
 
-  const handleUpgrade = async () => {
-    setLoading(true);
-    try {
-      const data = await createCheckoutSession({ interval });
-      const value = interval === 'monthly' ? MONTHLY_PRICE : YEARLY_PRICE;
-      sendEventBeforeNavigation(
-        'begin_checkout',
-        {
-          currency: 'JPY',
-          value,
-          items: [{ item_id: `pro_${interval}`, item_name: 'Pro', price: value, quantity: 1 }],
-        },
-        () => {
-          setLoading(false);
-          window.location.href = data.url;
-        },
-      );
-    } catch (error) {
-      console.error('Error upgrading:', error);
-      captureClientException(error);
-      toast({
-        title: 'アップグレードに失敗しました',
-        description: 'もう一度お試しください',
-        variant: 'destructive',
-      });
-      setLoading(false);
-    }
+  const handleUpgrade = (event: MouseEvent<HTMLButtonElement>) => {
+    const value = PRO_PRICE_JPY[interval];
+    void open(event.currentTarget, {
+      createSession: () => createCheckoutSession({ interval }),
+      event: 'begin_checkout',
+      parameters: {
+        currency: 'JPY',
+        value,
+        items: [{ item_id: `pro_${interval}`, item_name: 'Pro', price: value, quantity: 1 }],
+      },
+      errorTitle: 'アップグレードに失敗しました',
+    });
   };
 
   return (
-    <div className="w-full max-w-lg mx-auto space-y-4">
+    <div className="@container w-full max-w-lg mx-auto space-y-4 wrap-anywhere">
       <h2 className="text-2xl font-bold text-center text-slate-900">アップグレードでより便利に</h2>
 
-      <div className="mx-auto flex w-fit items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
+      <div className="mx-auto flex w-fit max-w-full items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
         <button
           type="button"
           onClick={() => setInterval('monthly')}
+          aria-pressed={interval === 'monthly'}
+          disabled={loading}
           className={cn(
-            'rounded-md px-5 py-2 text-sm font-semibold transition-colors',
+            'rounded-md px-5 py-2 text-sm font-semibold transition-colors @max-[18rem]:px-2',
             interval === 'monthly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
           )}
         >
@@ -84,8 +70,10 @@ export const PricingCards = () => {
         <button
           type="button"
           onClick={() => setInterval('yearly')}
+          aria-pressed={interval === 'yearly'}
+          disabled={loading}
           className={cn(
-            'relative rounded-md px-5 py-2 text-sm font-semibold transition-colors',
+            'relative rounded-md px-5 py-2 text-sm font-semibold transition-colors @max-[18rem]:px-2',
             interval === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
           )}
         >
@@ -96,9 +84,9 @@ export const PricingCards = () => {
         </button>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm @max-[18rem]:p-3">
         <div className="space-y-5">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-2">
               <div className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-700">
                 PRO
@@ -133,7 +121,7 @@ export const PricingCards = () => {
                   {feature.note && (
                     <>
                       {' '}
-                      <span className="whitespace-nowrap">({feature.note})</span>
+                      <span className="@xs:whitespace-nowrap">({feature.note})</span>
                     </>
                   )}
                 </div>
@@ -151,8 +139,8 @@ export const PricingCards = () => {
           ) : authUser ? (
             <Button
               onClick={handleUpgrade}
-              disabled={loading}
-              className="w-full h-12 text-base font-semibold rounded-full bg-blue-600 hover:bg-blue-700 transition-colors"
+              disabled={loading || !me}
+              className="w-full h-auto min-h-12 whitespace-normal text-base font-semibold rounded-full bg-blue-600 hover:bg-blue-700 transition-colors"
               size="lg"
             >
               {loading ? (

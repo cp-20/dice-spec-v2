@@ -58,6 +58,14 @@ Vitestは `-t`、Playwrightは `-g` でテスト名も指定できる。
 
 ## 並列実行とデータの分離
 
+Node.jsだけで動く `*.test.ts` は同じワーカーでモジュールを再利用する。
+テスト間で引き継ぐ必要がある状態は作らず、環境変数を変更した場合は必ず元に戻す。
+プロトタイプの拡張など、他のテストに影響するライブラリを読み込む場合は `*.isolated.test.ts` を使う。
+DOMが必要なテストは `*.dom.test.ts` または `*.test.tsx` に置く。
+DOM、Chromium、Firebaseのテストはファイルごとに隔離する。
+実行順による影響は `pnpm test --sequence.shuffle --sequence.seed=42` のようにシードを指定して再現する。
+試行数を増やして実行するには `pnpm test:ci` を使う。
+
 Firebaseの接続先は [結合テスト用](../firebase/firebase-integration.json) と [E2E用](../firebase/firebase-e2e.json) を分ける。
 同じポートにEmulatorを二重起動しない。
 アプリの結合テストはファイルごとに異なる `demo-` プロジェクトとバケットを使い、[共通の初期化処理](../src/test/firebase.ts) で同じRulesを読み込む。
@@ -65,7 +73,7 @@ Firebaseの接続先は [結合テスト用](../firebase/firebase-integration.js
 初期データの投入と結果の確認には管理者権限を使えるが、検証する操作にはアプリと同じ認証とSecurity Rulesを適用する。
 Googleログインのポップアップは公開SDKを `apis.google.com` から読み込み、認証はAuth Emulatorで行う。
 
-[Discord](../src/test/discord.ts)、[Sentry](../src/test/sentry.ts) のHTTPエミュレータはローカルで動く。
+[Stripe](../src/test/billing.ts)、[Discord](../src/test/discord.ts)、[Sentry](../src/test/sentry.ts) のHTTPエミュレータはローカルで動く。
 テスト用のURLやメールアドレスには `dicespec.test` とそのサブドメイン、または `.invalid` を使う。
 ローカルの接続先には `localhost`、`127.0.0.1`、`::1` を使える。
 本番データや実課金には接続しない。
