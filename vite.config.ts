@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
 import mdx from '@mdx-js/rollup';
+import transformImports from '@rolldown/plugin-transform-imports';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { staticAssetsAdapter } from '@vinext/cloudflare/cache/static-assets-adapter';
 import { imagesOptimizer } from '@vinext/cloudflare/images/images-optimizer';
@@ -12,9 +13,11 @@ import { defineConfig } from 'vite';
 import { patchCssModules } from 'vite-css-modules';
 import svgr from 'vite-plugin-svgr';
 
-import { buildEnv } from './src/shared/lib/env.ts';
+import { bcdicePlugins } from './scripts/bcdice-vite.ts';
+import { buildEnv, testEnv } from './src/shared/lib/env.ts';
 
-const sentryAuthToken = buildEnv.sentryAuthToken;
+const emulatorBuild = Boolean(testEnv?.emulators);
+const sentryAuthToken = emulatorBuild ? undefined : buildEnv.sentryAuthToken;
 
 // Workers の nodejs_compat で gRPC 版が選ばれないよう、アプリのバンドルにだけ Web 版を指定する。
 // Node.js のテストや管理ツールでは標準の Node 版を利用する。
@@ -25,13 +28,27 @@ const firestoreBrowser = path.resolve(
   firebase(firestoreManifest).exports['.'].browser.import,
 );
 
+// vinext が各環境で探索するアプリのファイルから、隣に置いたテストを除く。
+const appSources = { optimizeDeps: { entries: ['!src/**/*.test.*'] } };
+
 export default defineConfig({
   resolve: { alias: [{ find: /^@firebase\/firestore$/, replacement: firestoreBrowser }] },
+  environments: { client: appSources, rsc: appSources, ssr: appSources },
+  optimizeDeps: {
+    // 個別のアイコンを新しい依存と判定して初回操作中に画面を再読み込みさせない。
+    exclude: ['@tabler/icons-react', 'lucide-react'],
+    rolldownOptions: { plugins: bcdicePlugins() },
+  },
   plugins: [
     patchCssModules({ exportMode: 'default' }),
     // vinext が自動登録する MDX プラグインは mdx-components.tsx を読まないため、明示的に登録する。
     { enforce: 'pre', ...mdx({ providerImportSource: '@/mdx-components' }) },
     svgr(),
+    // アイコンの再エクスポートをすべて変換しないよう、使用するファイルだけを読み込む。
+    transformImports({
+      '@tabler/icons-react': { transform: '@tabler/icons-react/dist/esm/icons/{{member}}.mjs' },
+      'lucide-react': { transform: 'lucide-react/icons/{{kebabCase member}}' },
+    }),
     vinext({
       cache: { cdn: staticAssetsAdapter() },
       prerender: { routes: '*' },
@@ -43,14 +60,16 @@ export default defineConfig({
         childEnvironments: ['ssr'],
       },
     }),
-    sentryVitePlugin({
-      org: 'cp20',
-      project: 'javascript-nextjs',
-      authToken: sentryAuthToken,
-      silent: !buildEnv.ci,
-      sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map', '.cloudflare/output/**/*.map'] },
-      bundleSizeOptimizations: { excludeDebugStatements: true },
-    }),
+    !emulatorBuild &&
+      sentryVitePlugin({
+        org: 'cp20',
+        project: 'javascript-nextjs',
+        authToken: sentryAuthToken,
+        telemetry: false,
+        silent: !buildEnv.ci,
+        sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map', '.cloudflare/output/**/*.map'] },
+        bundleSizeOptimizations: { excludeDebugStatements: true },
+      }),
   ],
   build: {
     // Safari 16.4未満でも依存コードのstatic初期化ブロックを解析できるように変換する。

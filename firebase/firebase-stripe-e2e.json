@@ -8,7 +8,9 @@
   "storage": { "rules": "storage.rules" },
   "emulators": {
     "auth": { "host": "127.0.0.1", "port": 19199 },
-    "firestore": { "host": "127.0.0.1", "port": 18181 },
+    "firestore": { "host": "127.0.0.1", "port": 18181, "websocketPort": 19250 },
+    "hub": { "host": "127.0.0.1", "port": 14401 },
+    "logging": { "host": "127.0.0.1", "port": 14501 },
     "storage": { "host": "127.0.0.1", "port": 9299 },
     "ui": { "enabled": false },
     "singleProjectMode": true

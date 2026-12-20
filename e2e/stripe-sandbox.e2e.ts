@@ -1,8 +1,6 @@
 import Stripe from 'stripe';
 
-import { testEnv } from '@/shared/lib/env';
-
-import { test, expect } from './fixtures/firebase';
+import { test, expect, firestoreDocumentUrl } from './fixtures/firebase';
 
 const key = process.env.STRIPE_E2E_SECRET_KEY;
 if (!key || (!key.startsWith('sk_test_') && !key.startsWith('rk_test_'))) {
@@ -19,8 +17,7 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
   expect(customer.livemode).toBe(false);
   let price: Stripe.Price | undefined;
   let subscription: Stripe.Subscription | undefined;
-  const firebase = testEnv!.firebase;
-  const userUrl = `http://${firebase.emulators.firestore.host}:${firebase.emulators.firestore.e2ePort}/v1/projects/${firebase.projectId}/databases/${firebase.firestoreDatabaseId}/documents/users/${firebaseUser.uid}`;
+  const userUrl = firestoreDocumentUrl(`users/${firebaseUser.uid}`);
   const readUser = async () => {
     const response = await request.get(userUrl, { headers: { Authorization: 'Bearer owner' } });
     expect(response.ok()).toBe(true);

@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, ChevronRight, Lock, Sparkles } from 'lucide-react';
+import { CircleCheck, ChevronRight, Lock, Sparkles } from 'lucide-react';
 import type { FC } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
@@ -112,7 +112,7 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                     <tr key={summary.skillName} className="border-b border-slate-100 last:border-b-0">
                       <td className="py-2 pr-4 text-slate-900">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2
+                          <CircleCheck
                             className={summary.successCount > 0 ? 'size-4 text-emerald-600' : 'size-4 text-slate-300'}
                             aria-hidden
                           />

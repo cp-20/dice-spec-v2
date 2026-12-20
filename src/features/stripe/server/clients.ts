@@ -2,7 +2,7 @@ import { createFirestoreClient } from 'firebase-rest-firestore';
 import type Stripe from 'stripe';
 
 import type { BillingInterval } from '@/features/stripe/contract';
-import { runtimeEnv, testEnv } from '@/shared/lib/env';
+import { clientEnv, runtimeEnv, testEnv } from '@/shared/lib/env';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 
 let stripePromise: Promise<Stripe> | null = null;
@@ -24,11 +24,11 @@ const getFirestoreClient = () => {
 
   const emulatorHost = runtimeEnv.firebase.emulatorHost;
   if (emulatorHost && testEnv) {
-    if (!testEnv.firebase.projectId.startsWith('demo-')) throw new Error('Emulator requires a demo project');
+    if (!clientEnv.firebaseProjectId.startsWith('demo-')) throw new Error('Emulator requires a demo project');
     const emulator = new URL(`http://${emulatorHost}`);
     firestoreClient = createFirestoreClient({
-      projectId: testEnv.firebase.projectId,
-      databaseId: testEnv.firebase.firestoreDatabaseId,
+      projectId: clientEnv.firebaseProjectId,
+      databaseId: clientEnv.firebaseFirestoreDatabaseId,
       clientEmail: '',
       privateKey: '',
       useEmulator: true,

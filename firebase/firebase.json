@@ -12,8 +12,11 @@
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",
-      "port": 18080
+      "port": 18080,
+      "websocketPort": 9150
     },
+    "hub": { "host": "127.0.0.1", "port": 4400 },
+    "logging": { "host": "127.0.0.1", "port": 4500 },
     "storage": {
       "host": "127.0.0.1",
       "port": 9199

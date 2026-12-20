@@ -48,6 +48,9 @@ jobs:
           distribution: temurin
           java-version-file: .java-version
       - uses: ./.github/actions/setup
+        with:
+          chromium: 'true'
+      - run: pnpm test:browser
       - run: pnpm test:integration
 
   firebase-rules-test:
@@ -64,7 +67,7 @@ jobs:
         run: |
           if ! git cat-file -e "${CI_BASE_SHA}^{commit}"; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/([^/]+\.rules(\.test\.ts)?|firebase\.json|test/.*)$|^src/shared/lib/env\.ts$|^(\.java-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|\.github/actions/setup/.*)$' > /dev/null; then
+          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/|^src/(shared/lib/env|test/firebaseConfig)\.ts$|^(\.java-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(config|projects|unit)\.ts|\.github/workflows/ci\.yml|\.github/actions/setup/.*)$' > /dev/null; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=false' >> "$GITHUB_OUTPUT"
@@ -93,13 +96,9 @@ jobs:
           java-version-file: .java-version
         background: true
       - uses: ./.github/actions/setup
-      - wait: java
-      - name: Cache Playwright browsers
-        uses: actions/cache@v5
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm exec playwright install --with-deps chromium
+          chromium: 'true'
+      - wait: java
       - run: pnpm test:e2e
       - name: Upload Playwright artifacts
         if: failure()

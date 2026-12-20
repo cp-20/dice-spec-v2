@@ -1,11 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-import firebaseConfig from './firebase/firebase-stripe-e2e.json' with { type: 'json' };
-
-// 通常の E2E・開発用 Emulator と同時に実行できるポートを使う。
-process.env.TEST_FIREBASE_AUTH_EMULATOR_PORT = String(firebaseConfig.emulators.auth.port);
-process.env.TEST_FIREBASE_FIRESTORE_E2E_PORT = String(firebaseConfig.emulators.firestore.port);
-process.env.TEST_FIREBASE_STORAGE_EMULATOR_PORT = String(firebaseConfig.emulators.storage.port);
+// テストのワーカーとアプリサーバーの両方で Sandbox 専用の接続先を選ぶ。
+process.env.STRIPE_E2E = 'true';
 const { default: config } = await import('./playwright.config');
 const webServer = config.webServer;
 if (!webServer || Array.isArray(webServer)) throw new Error('E2E server configuration is required');
@@ -22,6 +18,5 @@ export default defineConfig({
     command: 'node e2e/stripe-server.mjs',
     timeout: 300_000,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-    env: { ...webServer.env, STRIPE_E2E: 'true' },
   },
 });
