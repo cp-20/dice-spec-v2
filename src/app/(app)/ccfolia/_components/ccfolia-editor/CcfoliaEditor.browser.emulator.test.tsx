@@ -135,7 +135,6 @@ const overwriteAfterRemoteChange = async (store: ReturnType<typeof createStore>,
     const [account] = await Promise.all([getDocFromServer(doc(db, 'users', firebase.uid())), writing]);
     expect(account.data()?.id).toBe(store.get(meAtom)?.id);
   });
-  await expectNotice('別の場所で変更されています');
 };
 
 test('上書きと新規保存を区別し、削除確認のキャンセル時は編集も保存内容も保持する', async () => {
@@ -274,8 +273,10 @@ test.each([false, true])(
     await selectSaved(store, await screen.findByRole('button', { name: /^最後の探索者/ }));
     edit('未保存の編集');
     const remove = () => firebase.remove(path(id));
-    if (writing) await overwriteAfterRemoteChange(store, remove);
-    else await act(remove);
+    if (writing) {
+      await overwriteAfterRemoteChange(store, remove);
+      await expectNotice('別の場所で変更されています');
+    } else await act(remove);
     await waitFor(() => expect(store.get(selectedCharacterQueryAtom).exists).toBe(false));
     const resume = await screen.findByRole('button', { name: '現在の内容を新規として編集' });
     expect(store.get(remoteConflictAtom)).toBe('deleted');
@@ -732,6 +733,22 @@ test('各欄が上限内でも合計800,000バイトを超えたら保存せず�
   expect(events('save_ccfolia_character_error')[0]?.[2]).toEqual({ action: 'create', reason: 'too_large' });
 });
 
+test('再接続時に次の版が送信内容と同じなら、上書きの完了を表示し次の編集をその版から保存できる', async () => {
+  const { store } = await mountEditor('原本');
+  await selectSaved(store, button(/^原本/));
+  edit('同じ編集');
+  const latest = { ...character('character-0', '同じ編集'), revision: 2 };
+  await overwriteAfterRemoteChange(store, () => firebase.seed(path(latest.id), latest));
+  await screen.findByRole('button', { name: '保存しました' });
+  expect(screen.queryByText('別の場所で変更されています')).toBeNull();
+  expect(store.get(hasUnsavedChangesAtom)).toBe(false);
+  expect(await read(latest.id)).toEqual(latest);
+
+  edit('次の編集');
+  await act(async () => save(store));
+  expect(await read(latest.id)).toMatchObject({ name: '次の編集', revision: 3 });
+});
+
 test.each(['updated', 'deleted'] as const)(
   '同期待ちの間に別端末が原本を変更したら、上書き・削除を中断し手元の編集を残す (%s)',
   async (conflict) => {
@@ -743,6 +760,7 @@ test.each(['updated', 'deleted'] as const)(
     await overwriteAfterRemoteChange(store, () =>
       latest ? firebase.seed(path(first.id), latest) : firebase.remove(path(first.id)),
     );
+    await expectNotice('別の場所で変更されています');
     // トランザクションの応答と、接続再開後の一覧・選択文書の通知は別々に届く。
     await waitFor(() => {
       expect(store.get(savedCharactersAtom).characters).toEqual(latest ? [latest] : []);

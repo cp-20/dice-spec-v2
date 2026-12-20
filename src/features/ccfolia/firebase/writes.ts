@@ -11,11 +11,13 @@ import {
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
+import * as v from 'valibot';
 
 import {
   CCFOLIA_CHARACTER_SCHEMA_VERSION,
   CCFOLIA_CHARACTER_SAVE_LIMIT_FREE,
   type CcfoliaCharacterData,
+  ccfoliaCharacterDataSchema,
 } from '@/features/ccfolia/model';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
@@ -74,41 +76,57 @@ export type CharacterVersion = {
   expectedRevision: number;
 };
 
-const requireVersion = (snapshot: DocumentSnapshot, expectedRevision: number) => {
+export type UpdateCcfoliaCharacter = CharacterVersion & { data: CcfoliaCharacterData };
+
+// 保存スキーマで管理用の項目を除き、オブジェクトのキー順だけをそろえる。
+const characterContents = (data: CcfoliaCharacterData) => JSON.stringify(v.parse(ccfoliaCharacterDataSchema, data));
+
+const getWriteTarget = (snapshot: DocumentSnapshot, input: CharacterVersion | UpdateCcfoliaCharacter) => {
   if (!snapshot.exists()) throw new CcfoliaCharacterNotFoundError();
   const current = parseCcfoliaCharacterDocument(snapshot.data(), snapshot.id);
-  if (current.revision !== expectedRevision) throw new CcfoliaCharacterConflictError();
-  return current;
+  if (current.revision === input.expectedRevision) return current;
+  if (
+    'data' in input &&
+    current.revision === input.expectedRevision + 1 &&
+    characterContents(current) === characterContents(input.data)
+  ) {
+    return null;
+  }
+  throw new CcfoliaCharacterConflictError();
 };
 
-const changeCharacter = async <T>(
+const changeCharacter = async (
   uid: string,
-  { characterId, expectedRevision }: CharacterVersion,
-  change: (transaction: Transaction, ref: DocumentReference, current: CcfoliaCharacterDocument) => T,
-): Promise<T> => {
+  input: CharacterVersion | UpdateCcfoliaCharacter,
+  change: (transaction: Transaction, ref: DocumentReference, current: CcfoliaCharacterDocument) => void,
+) => {
   const firestore = getFirebaseFirestore();
-  const ref = doc(firestore, FIREBASE_COLLECTIONS.users, uid, FIREBASE_COLLECTIONS.ccfoliaCharacters, characterId);
+  const ref = doc(
+    firestore,
+    FIREBASE_COLLECTIONS.users,
+    uid,
+    FIREBASE_COLLECTIONS.ccfoliaCharacters,
+    input.characterId,
+  );
   try {
-    return await runTransaction(firestore, async (transaction) => {
-      const current = requireVersion(await transaction.get(ref), expectedRevision);
-      return change(transaction, ref, current);
+    await runTransaction(firestore, async (transaction) => {
+      const current = getWriteTarget(await transaction.get(ref), input);
+      if (current) change(transaction, ref, current);
     });
   } catch (error) {
     // 同時更新時、トランザクションの再試行より先に Rules の版チェックで拒否されることがある。
     // 最新版を読めない場合や版が変わっていない場合は、元の権限エラーを維持する。
     if (error instanceof FirebaseError && error.code === 'permission-denied') {
       const latest = await getDocFromServer(ref).catch(() => null);
-      if (latest) requireVersion(latest, expectedRevision);
+      if (latest && !getWriteTarget(latest, input)) return;
     }
     throw error;
   }
 };
 
-export type UpdateCcfoliaCharacter = CharacterVersion & { data: CcfoliaCharacterData };
-
-export const updateCcfoliaCharacter = (uid: string, input: UpdateCcfoliaCharacter) =>
-  changeCharacter(uid, input, (transaction, ref, current) => {
-    const nextRevision = current.revision + 1;
+export const updateCcfoliaCharacter = async (uid: string, input: UpdateCcfoliaCharacter) => {
+  const nextRevision = input.expectedRevision + 1;
+  await changeCharacter(uid, input, (transaction, ref, current) => {
     transaction.set(ref, {
       ...input.data,
       id: input.characterId,
@@ -117,8 +135,9 @@ export const updateCcfoliaCharacter = (uid: string, input: UpdateCcfoliaCharacte
       createdAt: current.createdAt,
       updatedAt: serverTimestamp(),
     });
-    return nextRevision;
   });
+  return nextRevision;
+};
 
 export const deleteCcfoliaCharacter = async (uid: string, input: CharacterVersion) => {
   const userRef = doc(getFirebaseFirestore(), FIREBASE_COLLECTIONS.users, uid);

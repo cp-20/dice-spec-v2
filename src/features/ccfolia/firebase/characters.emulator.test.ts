@@ -58,7 +58,47 @@ test('更新を保存・再取得し、作成日時とrevisionを保持して省
   expect(saved!.updatedAt.toMillis()).toBeGreaterThan(2_000);
 });
 
-test('同じrevisionからの並行更新では一方だけを保存する', async () => {
+test('上書きの再送で次の版の内容が一致すれば、版や更新日時を変えずに成功する', async () => {
+  const data = { ...characterData, name: '探索者', clipboardExtensions: { secret: true, angle: 30 } };
+  const input = { characterId: 'character-1', expectedRevision: 3, data };
+  await updateCcfoliaCharacter(firebase.uid(), input);
+  const saved = await readCharacter(input.characterId);
+  await expect(
+    updateCcfoliaCharacter(firebase.uid(), {
+      ...input,
+      data: { ...data, clipboardExtensions: { angle: 30, secret: true } },
+    }),
+  ).resolves.toBe(4);
+  expect(await readCharacter(input.characterId)).toEqual(saved);
+
+  for (const different of [
+    { ...data, status: data.status.toReversed() },
+    { ...data, clipboardExtensions: { angle: 30, secret: false } },
+    { ...characterData, name: data.name },
+  ]) {
+    await expect(updateCcfoliaCharacter(firebase.uid(), { ...input, data: different })).rejects.toBeInstanceOf(
+      CcfoliaCharacterConflictError,
+    );
+  }
+  expect(await readCharacter(input.characterId)).toEqual(saved);
+});
+
+test('同じ内容の同時保存はどちらも成功し、版は1つだけ進む', async () => {
+  const save = () =>
+    updateCcfoliaCharacter(firebase.uid(), { characterId: 'character-1', expectedRevision: 3, data: characterData });
+  expect(await Promise.all([save(), save()])).toEqual([4, 4]);
+  expect(await readCharacter('character-1')).toMatchObject({ ...characterData, revision: 4 });
+});
+
+test('2版以上進んでいる場合は同じ内容でも競合とする', async () => {
+  const input = { characterId: 'character-1', expectedRevision: 3, data: characterData };
+  await updateCcfoliaCharacter(firebase.uid(), input);
+  await updateCcfoliaCharacter(firebase.uid(), { ...input, expectedRevision: 4 });
+  await expect(updateCcfoliaCharacter(firebase.uid(), input)).rejects.toBeInstanceOf(CcfoliaCharacterConflictError);
+  expect(await readCharacter(input.characterId)).toMatchObject({ ...characterData, revision: 5 });
+});
+
+test('同じ版からの異なる内容の並行更新では一方だけを保存する', async () => {
   const results = await Promise.allSettled(
     ['更新A', '更新B'].map((name) =>
       updateCcfoliaCharacter(firebase.uid(), {
