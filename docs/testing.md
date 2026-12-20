@@ -35,7 +35,7 @@ pnpm test:e2e
 
 対象を絞るときは、`pnpm test`、`pnpm test:browser`、`pnpm test:integration`、`pnpm test:e2e` の後ろにファイル名の一部を付ける。
 Vitestは `-t`、Playwrightは `-g` でテスト名も指定できる。
-たとえば `pnpm test:integration analysisPersistence -t '原文ファイルがなくても'` は、対象の結合テスト1件だけを実行し、Emulatorの起動と終了も行う。
+`pnpm test:integration` は対象を絞った場合もエミュレータを自動で起動し、検証後に停止する。
 
 開発サーバーや依存関係の設定を変更したときは `pnpm test:e2e:dev` も実行する。
 事前バンドルを作り直し、初回の操作が再読み込みで消えないことを確認する。通常のE2Eと同じポートを使うため、別々に実行する。

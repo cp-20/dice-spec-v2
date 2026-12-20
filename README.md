@@ -1,6 +1,6 @@
 # ダイススペック
 
-![](/public/ogp.png)
+![ダイススペック](public/ogp.png)
 
 ## 概要
 
