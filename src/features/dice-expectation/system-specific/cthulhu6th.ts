@@ -1,7 +1,6 @@
-import type { DistributionResult } from './types';
 import { clamp } from './utils';
 
-export const calculateCthulhu6thOpposedRoll = (active: number, passive: number): DistributionResult => {
+export const calculateCthulhu6thOpposedRoll = (active: number, passive: number) => {
   const target = clamp(50 + (active - passive) * 5, 5, 95);
   const success = target / 100;
 

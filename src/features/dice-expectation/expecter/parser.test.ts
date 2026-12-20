@@ -1,21 +1,18 @@
 import { ParserError, parseDiceCommand } from './parser';
 
+const integer = (value: number) => ({ type: 'number', value: BigInt(value) });
+
 describe('parseDiceCommand', () => {
-  test('単純な数字をパースできる', () => {
-    expect(parseDiceCommand('123')).toEqual({ type: 'number', value: 123 });
+  test.each(['123', ' 123 ', '\t123\t'])('前後の空白を取り除いて整数を読み取る (%s)', (input) => {
+    expect(parseDiceCommand(input)).toEqual(integer(123));
   });
 
-  test('スペースが含まれている数字をパースできる', () => {
-    expect(parseDiceCommand(' 123 ')).toEqual({
-      type: 'number',
-      value: 123,
-    });
-  });
-
-  test('タブ文字が含まれている数字をパースできる', () => {
-    expect(parseDiceCommand('\t123\t')).toEqual({
-      type: 'number',
-      value: 123,
+  test('整数と比較値の桁を丸めずに読み取る', () => {
+    expect(parseDiceCommand('9007199254740993 <= 0.30000000000000000001')).toEqual({
+      type: 'comparing',
+      expression: { type: 'number', value: BigInt('9007199254740993') },
+      sign: '<=',
+      target: '0.30000000000000000001',
     });
   });
 
@@ -41,8 +38,8 @@ describe('parseDiceCommand', () => {
     expect(parseDiceCommand('1 + 2')).toEqual({
       type: 'operation',
       operator: '+',
-      left: { type: 'number', value: 1 },
-      right: { type: 'number', value: 2 },
+      left: integer(1),
+      right: integer(2),
     });
   });
 
@@ -50,8 +47,8 @@ describe('parseDiceCommand', () => {
     expect(parseDiceCommand('1 - 2')).toEqual({
       type: 'operation',
       operator: '-',
-      left: { type: 'number', value: 1 },
-      right: { type: 'number', value: 2 },
+      left: integer(1),
+      right: integer(2),
     });
   });
 
@@ -59,12 +56,12 @@ describe('parseDiceCommand', () => {
     expect(parseDiceCommand('1 + 2 * 3')).toEqual({
       type: 'operation',
       operator: '+',
-      left: { type: 'number', value: 1 },
+      left: integer(1),
       right: {
         type: 'operation',
         operator: '*',
-        left: { type: 'number', value: 2 },
-        right: { type: 'number', value: 3 },
+        left: integer(2),
+        right: integer(3),
       },
     });
   });
@@ -76,10 +73,10 @@ describe('parseDiceCommand', () => {
       left: {
         type: 'operation',
         operator: '+',
-        left: { type: 'number', value: 1 },
-        right: { type: 'number', value: 2 },
+        left: integer(1),
+        right: integer(2),
       },
-      right: { type: 'number', value: 3 },
+      right: integer(3),
     });
   });
 
@@ -87,7 +84,7 @@ describe('parseDiceCommand', () => {
     expect(parseDiceCommand('1 + 2d6')).toEqual({
       type: 'operation',
       operator: '+',
-      left: { type: 'number', value: 1 },
+      left: integer(1),
       right: { type: 'dice', kind: 'normal', num: 2, faces: 6 },
     });
   });
@@ -102,10 +99,10 @@ describe('parseDiceCommand', () => {
         left: {
           type: 'operation',
           operator: '+',
-          left: { type: 'number', value: 1 },
+          left: integer(1),
           right: { type: 'dice', kind: 'normal', num: 2, faces: 3 },
         },
-        right: { type: 'number', value: 2 },
+        right: integer(2),
       },
       right: { type: 'dice', kind: 'normal', num: 10, faces: 6 },
     });
@@ -117,10 +114,10 @@ describe('parseDiceCommand', () => {
       expression: {
         type: 'operation',
         operator: '+',
-        left: { type: 'number', value: 1 },
+        left: integer(1),
         right: { type: 'dice', kind: 'normal', num: 2, faces: 6 },
       },
-      target: 10,
+      target: '10',
       sign: '>=',
     });
   });
