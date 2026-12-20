@@ -205,11 +205,18 @@ const dropAvatar = (file: File) => {
   expect(event.defaultPrevented).toBe(true);
 };
 
-const savedAvatar = async () => {
-  await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('アバター画像').disabled).toBe(false));
+const saveAvatar = async (file: File, select = upload) => {
+  const displayed = () => button('ユーザーメニュー').querySelector('img')?.src;
+  const before = displayed();
+  select(file);
+  // 保存完了と購読中のプロフィールへの反映は別々に届く。
+  await waitFor(() => {
+    expect(displayed()).toContain('avatars%2F' + firebase.uid() + '%2Favatar-');
+    expect(displayed()).not.toBe(before);
+    expect(screen.getByLabelText<HTMLInputElement>('アバター画像').disabled).toBe(false);
+  });
   const url = (await read('users/' + firebase.uid()))?.avatarUrl;
-  expect(url).toContain('avatars%2F' + firebase.uid() + '%2Favatar-');
-  await waitFor(() => expect(button('ユーザーメニュー').querySelector('img')?.src).toBe(url));
+  expect(url).toBe(displayed());
   return ref(getFirebaseStorage(), url);
 };
 
@@ -250,10 +257,7 @@ test.each(['image/png', 'image/jpeg', 'image/webp'])(
   'アバター %s を中央から正方形に切り抜いて保存し、メニューから参照できる',
   async (type) => {
     await mount();
-    const file = await avatarFile(type);
-    if (type === 'image/webp') dropAvatar(file);
-    else upload(file);
-    const avatar = await savedAvatar();
+    const avatar = await saveAvatar(await avatarFile(type), type === 'image/webp' ? dropAvatar : upload);
     expect(await getMetadata(avatar)).toMatchObject({ contentType: type, size: expect.any(Number) });
     const blob = await getBlob(avatar);
     expect(blob.size).toBeLessThanOrEqual(1024 * 1024);
@@ -293,8 +297,7 @@ test('アバターの登録を拒否されたときは保存済みのプロフ�
     expect(screen.getByLabelText<HTMLInputElement>('アバター画像').disabled).toBe(false);
     expect(await read(path)).toMatchObject({ avatarUrl: '', name: '更新前' });
   });
-  upload(file);
-  await savedAvatar();
+  await saveAvatar(file);
 });
 
 test('Firestoreがアバターの変更を拒否しても、保存済みのURLで元の画像を読み直せる', async () => {
@@ -328,8 +331,7 @@ test('旧パスのアバターから2回変更すると、プロフィールと�
   await mount({ avatarUrl, analysisCount: 1 });
   const paths = new Set([legacy.fullPath]);
   for (const type of ['image/jpeg', 'image/webp']) {
-    upload(await avatarFile(type));
-    const saved = await savedAvatar();
+    const saved = await saveAvatar(await avatarFile(type));
     expect(paths.has(saved.fullPath)).toBe(false);
     paths.add(saved.fullPath);
     expect((await getMetadata(saved)).contentType).toBe(type);
@@ -345,8 +347,7 @@ test('旧画像の削除だけ通信が途切れても、アバターの変更�
   await mount({ avatarUrl });
   window.dataLayer = [];
   await withStorageDisconnected('DELETE', undefined, async () => {
-    upload(await avatarFile('image/jpeg'));
-    const saved = await savedAvatar();
+    const saved = await saveAvatar(await avatarFile('image/jpeg'));
     expect((await getMetadata(saved)).contentType).toBe('image/jpeg');
     expect((await getMetadata(ref(storage, avatarUrl))).contentType).toBe('image/png');
     expect(screen.queryByText(/アバターのアップロードに失敗しました/)).toBeNull();
