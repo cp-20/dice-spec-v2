@@ -1,7 +1,7 @@
 import { BlogImage } from '../../_components/BlogImage';
-import { BlogLink } from '../../_components/BlogLink';
 import { PreDefinedExpectResultDistributionChart } from '@/app/(app)/expect/_components/ExpectResultDistributionChart';
 import { diceExpecter } from '@/features/dice-expectation/expecter';
+import { systemNamesWithEdition } from '@/features/log-analysis/model';
 import { WithCaption } from '@/mdx-components';
 import { FeedbackForm } from '@/shared/components/elements/FeedbackForm';
 import { GameSystemRequestForm } from '@/shared/components/elements/GameSystemRequestForm';
@@ -68,7 +68,7 @@ TRPGのちょっとしたツールを集めたサービスで、例えばダイ�
 
 **BCDice** っていうココフォリアでも使われてるダイスロールエンジンを使ってるから、普段のセッションと同じ感覚でダイスを振れちゃう！　わざわざダイスを振るためにココフォリアとかを開きたくないよ～って人にオススメ！
 
-<BlogImage src="diceroll-advanced-screenshot.png" alt="" width={736} height={495} border />
+<BlogImage src="diceroll-advanced-screenshot.png" alt="" width={905} height={703} border />
 
 <BlogImage src="smile.png" alt="" width={256} height={256} />
 
@@ -76,14 +76,17 @@ TRPGのちょっとしたツールを集めたサービスで、例えばダイ�
 
 [第5回](/blogs/stats-for-trpg/5-analysis-over-session) で見たようなセッションを通した分析を、自動でやってくれるツール！！　ココフォリアのセッションログを投げるだけで勝手に分析してくれるから、めちゃめちゃ便利！！！　分析結果はぜひSNSにシェアしてね～～！
 
-<BlogImage src="log-analysis-screenshot.png" alt="" width={736} height={495} border />
+<BlogImage src="log-analysis-screenshot.png" alt="" width={938} height={995} border />
 
-今はこの4つのシステムに対応してるよ！
+ログ解析は次のシステムに対応してるよ！
 
-- **旧クトゥルフ神話TRPG (6版)**
-- **新クトゥルフ神話TRPG (7版)**
-- **エモクロアTRPG**
-- **シノビガミ**
+<ul aria-label="対応するゲームシステム" className="list-disc pl-5 mt-6 mb-4">
+  {systemNamesWithEdition.map((name) => (
+    <li key={name} className="mb-2 font-bold">
+      {name}
+    </li>
+  ))}
+</ul>
 
 この他のシステムも対応して欲しい人は、↓のフォームからリクエストしてね！！
 

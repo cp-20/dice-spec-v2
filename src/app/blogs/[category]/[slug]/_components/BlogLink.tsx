@@ -3,7 +3,8 @@ import Image from 'next/image';
 
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
-import { contents } from '../_contents/contents';
+import { type ContentArticle } from '../../../contents';
+import { getCategory } from '../../../routes';
 
 type Props = {
   category: string;
@@ -11,11 +12,15 @@ type Props = {
 };
 
 export const BlogLink: React.FC<Props> = ({ category, slug }) => {
-  const categoryContents = contents.find((c) => c.category === category);
-  if (!categoryContents) throw new Error(`Category not found: ${category}`);
+  const categoryContents = getCategory(category);
   const article = categoryContents.articles.find((a) => a.slug === slug);
   if (!article) throw new Error(`Article not found: ${category}/${slug}`);
 
+  return <NextArticle category={category} article={article} />;
+};
+
+export const NextArticle = ({ category, article }: { category: string; article: ContentArticle }) => {
+  const { slug } = article;
   if (!article.isPublished) {
     return (
       <div className="w-full flex flex-col border rounded-md overflow-hidden">

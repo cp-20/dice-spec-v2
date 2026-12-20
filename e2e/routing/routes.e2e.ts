@@ -1,6 +1,19 @@
+import { contents } from '../../src/app/blogs/contents';
 import { expect, test } from '../fixtures/app';
 
-const invalidPaths = ['/xx/dice', '/no-such', '/xx/blogs', '/api/dice', '/ja/dice'];
+const draftPaths = contents.flatMap(({ category, articles }) =>
+  articles.filter((article) => !article.isPublished).map((article) => `/blogs/${category}/${article.slug}`),
+);
+const invalidPaths = [
+  ...draftPaths,
+  '/xx/dice',
+  '/no-such',
+  '/xx/blogs',
+  '/api/dice',
+  '/ja/dice',
+  '/blogs/missing-category',
+  '/blogs/stats-for-trpg/not-published',
+];
 
 for (const path of invalidPaths) {
   test(`${path} は初期 HTML に復帰導線のある 404 を返す`, async ({ browser, baseURL }) => {
