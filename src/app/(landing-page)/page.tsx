@@ -1,9 +1,8 @@
-import type { IconProps } from '@tabler/icons-react';
 import { IconDice5, IconSearch, IconTimeline } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 import Image from 'next/image';
-import type { FC } from 'react';
 
+import { systemNamesWithEdition } from '@/features/log-analysis/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { JsonLd } from '@/shared/components/elements/JsonLd';
 import { TitleLogo } from '@/shared/components/elements/TitleLogo';
@@ -25,12 +24,6 @@ export const generateMetadata: MetadataGenerator = async () => {
   });
 };
 export const viewport = viewportGenerator();
-
-const featureIcons: Record<string, FC<IconProps>> = {
-  expect: IconSearch,
-  dice: IconDice5,
-  'analyze-logs': IconTimeline,
-};
 
 const LandingPage: NextPage = () => {
   return (
@@ -75,34 +68,36 @@ const LandingPage: NextPage = () => {
           <CustomLink href="/expect">今すぐ使ってみる！</CustomLink>
         </Button>
 
-        <div className="@container max-w-full wrap-anywhere">
+        <div className="@container w-full wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">ダイススペックの機能</H2>
 
           <div className="flex gap-4 max-md:flex-col">
             {[
               {
                 key: 'expect',
+                icon: IconSearch,
                 title: 'ダイス予測',
                 description:
                   'ダイスの期待値などを計算します。ダイスを振るときに、どういう結果が出るのかを予測できます。',
               },
               {
                 key: 'dice',
+                icon: IconDice5,
                 title: 'ダイスロール',
                 description:
                   '1D6・2D6・1D100などの基本的なダイスから複雑な式まで振れます。クトゥルフ神話TRPGやシノビガミなど、ゲームシステム特有の判定にも対応しています。',
               },
               {
                 key: 'analyze-logs',
+                icon: IconTimeline,
                 title: 'ログ解析',
-                description:
-                  'ココフォリアのログを分析してダイスの平均値や偏差値を計算します。「このセッションはダイス運悪かった気がするけど実際どうなんだろう？」と思っているあなた、ぜひ一度使ってみてください！　クトゥルフ神話TRPG、新クトゥルフTRPG、エモクロア、シノビガミに対応しています。',
+                description: `ココフォリアのログから出目の平均や偏差値、技能ごとの成功率を集計します。${systemNamesWithEdition.join('、')}に対応しています。`,
               },
-            ].map(({ key, title, description }) => (
+            ].map(({ key, icon, title, description }) => (
               <LinkableIconPanel
                 key={key}
                 href={`/${key}`}
-                icon={featureIcons[key]}
+                icon={icon}
                 label={title}
                 contents={description}
                 className="md:flex-1"
@@ -111,7 +106,7 @@ const LandingPage: NextPage = () => {
           </div>
         </div>
 
-        <div className="@container max-w-full wrap-anywhere">
+        <div className="w-full wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">ダイススペックの特長</H2>
 
           <div className="flex gap-4 max-md:flex-col">
@@ -133,7 +128,7 @@ const LandingPage: NextPage = () => {
           </div>
         </div>
 
-        <div className="@container max-w-full wrap-anywhere">
+        <div className="w-full text-center wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">クレジット</H2>
 
           <a

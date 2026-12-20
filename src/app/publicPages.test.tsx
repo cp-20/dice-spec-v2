@@ -22,7 +22,7 @@ import sitemap from './sitemap';
 const html = (node: ReactNode) => new DOMParser().parseFromString(renderToStaticMarkup(node), 'text/html');
 const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
-test('紹介記事と使い方には、ログ解析で選べる全システムをクトゥルフの版数付きで案内する', async () => {
+test('トップページ、紹介記事、使い方で、ログ解析で選べる全システムをクトゥルフの版数付きで案内する', async () => {
   const article = html(
     await Article({ params: Promise.resolve({ category: 'stats-for-trpg', slug: '6-tool-introduction' }) }),
   );
@@ -33,6 +33,7 @@ test('紹介記事と使い方には、ログ解析で選べる全システム�
   expect(names).toContain('クトゥルフ神話TRPG (6版)');
   expect(names).toContain('新クトゥルフ神話TRPG (7版)');
   expect(html(<LogAnalysisGuide />).body.textContent).toContain(names.join('、'));
+  expect(html(<Landing />).querySelector('main a[href="/analyze-logs"]')?.textContent).toContain(names.join('、'));
 });
 
 test('見出しと画像を省略した場合はサイト名と共通画像を使い、検索とリンク追跡を別に指定できる', () => {

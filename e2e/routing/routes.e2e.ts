@@ -34,6 +34,16 @@ for (const path of invalidPaths) {
   });
 }
 
+test('トップページではPC幅でもスマホ幅でも機能と特長のカード、クレジットを読める', async ({ page }) => {
+  await page.goto('/');
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const name of ['ダイススペックの機能', 'ダイススペックの特長', 'クレジット']) {
+      await expect(page.getByRole('heading', { name }), `画面幅${width}px`).toBeVisible();
+    }
+  }
+});
+
 for (const path of ['/en/blogs', '/blogs']) {
   test(`${path} は正常に開ける`, async ({ page }) => {
     expect((await page.goto(path))?.status()).toBe(200);
