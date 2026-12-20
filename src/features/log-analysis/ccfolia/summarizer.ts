@@ -3,17 +3,19 @@ import type { DiceResultSummary, MessageParserResult, SystemStats } from '@/feat
 export type { DiceResultSummary } from '@/features/log-analysis/model';
 
 export const summarizeResults = (results: MessageParserResult[], stats: SystemStats): DiceResultSummary => {
-  const numberResults = results.flatMap(({ results }) => results);
   const diceRollCount = results.length;
-  const diceCount = numberResults.length;
-
-  const successCount = results.filter(({ evaluationStatus }) => evaluationStatus === 'success').length;
-  const failureCount = results.filter(({ evaluationStatus }) => evaluationStatus === 'failure').length;
-  const evaluatedCount = successCount + failureCount;
+  let diceCount = 0;
+  let total = 0;
+  let successCount = 0;
+  let evaluatedCount = 0;
+  for (const { results: dice, evaluationStatus } of results) {
+    for (const value of dice) total += value;
+    diceCount += dice.length;
+    if (evaluationStatus === 'success') successCount++;
+    if (evaluationStatus !== 'other') evaluatedCount++;
+  }
   const successRate = evaluatedCount === 0 ? 0 : (successCount / evaluatedCount) * 100;
-
-  const average = numberResults.reduce((acc, number) => acc + number, 0) / diceCount;
-
+  const average = total / diceCount;
   const SD = Math.sqrt(stats.variance / diceCount);
   const deviationScore = ((stats.better === 'low' ? -1 : 1) * (average - stats.average) * 10) / SD + 50;
 

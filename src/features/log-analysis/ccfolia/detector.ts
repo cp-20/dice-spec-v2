@@ -1,21 +1,21 @@
-import type { System } from './';
+import { type System, systemIds } from '../model';
 import { formatMessage } from './messageFormatter';
-import { parsers } from './messageParser';
+import { parseMessage } from './messageParser';
 import { isSwordWorld25Message } from './messageParser/swordWorld25';
 import type { StructuredLog } from './structuredLog';
 
 export const detectSystem = (logs: StructuredLog[]): System | null => {
   const messages = logs.flatMap((log) => formatMessage(log.message));
-  const maybeDiceLogs = messages.filter((m) => m.includes('＞'));
+  const maybeDiceLogs = messages.filter((m) => m.includes('＞') || m.includes('→'));
 
-  const scores = Object.entries(parsers)
-    .map(([system, parser]) => ({
-      system: system as System,
+  const scores = systemIds
+    .map((system) => ({
+      system,
       score: maybeDiceLogs.filter((message) =>
-        system === 'SwordWorld2.5' ? isSwordWorld25Message(message) : !!parser(message),
+        system === 'SwordWorld2.5' ? isSwordWorld25Message(message) : !!parseMessage(system, message),
       ).length,
     }))
-    .toSorted((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score);
 
   const topScore = scores[0];
   const secondScore = scores[1];

@@ -87,6 +87,7 @@ test('新HTMLとJSONの重複を除き、同一ファイル内の繰り返しと
   const logs = parseJsonLog(json);
   const repeated = [logs[0], logs[0], { ...logs[0], createdAt: logs[0].createdAt! + 1 }];
   expect(mergeStructuredLogs([parseHtmlLog(newHtml), logs])).toMatchObject({ logs, duplicateCount: 2 });
+  expect(mergeStructuredLogs([repeated])).toEqual({ logs: repeated, duplicateCount: 0 });
   const merged = mergeStructuredLogs([repeated, repeated]);
   expect(merged.logs).toHaveLength(3);
   expect(merged.duplicateCount).toBe(3);
@@ -155,4 +156,32 @@ test('ZIPは読み込むログの展開後の合計で上限を判定する', as
   expect(file.size).toBeLessThan(total);
   await expect(importLogFile(file, { maxBytes: total })).resolves.toMatchObject({ name: 'session.zip' });
   await expect(importLogFile(file, { maxBytes: total - 1 })).rejects.toMatchObject({ code: 'too-large' });
+});
+
+test.each([
+  '<html><body>文章</body></html>',
+  '<article class="message" data-channel="main"><div class="message-text">発言</div></article>',
+  '<article class="message system"><div class="message-text">HP更新</div></article>',
+  '<article class="message system" data-channel="main"></article>',
+  '<article class="message system" data-channel="main"><time datetime="不明"></time><div class="message-text">状態</div></article>',
+])('HTMLの要素や時刻が壊れたファイルは判定の集計前に拒否する %#', async (source) => {
+  const html = source.startsWith('<html>') ? source : `<main class="message-list">${source}</main>`;
+  await expect(importLogFile(new File([html], 'bad.html'))).rejects.toMatchObject({ code: 'invalid' });
+});
+
+test('空の発言者名と独自タブ名の欠落は代替名で補い、独自タブを標準タブと取り違えない', () => {
+  const original = JSON.parse(json).messages[0];
+  const message = { ...original, name: '', channel: '独自ID', channelName: '' };
+  expect(parseJsonLog(JSON.stringify({ messages: [message] }))[0]).toMatchObject({
+    character: 'noname',
+    tab: '[独自ID]',
+  });
+  expect(
+    parseHtmlLog(
+      '<main class="message-list"><article class="message system" data-channel="独自ID"><div class="message-text">変更</div></article></main>',
+    )[0].tab,
+  ).toBe('[独自ID]');
+  expect(parseHtmlLog('<p><span>[constructor]</span><span>人</span><span>本文</span></p>')[0].tab).toBe(
+    '[constructor]',
+  );
 });

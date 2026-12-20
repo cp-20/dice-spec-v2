@@ -11,8 +11,9 @@ const diceRange: Record<System, [min: number, max: number]> = {
 };
 
 test.each(Object.entries(diceRange) as [System, [number, number]][])(
-  '%s の出目は最小値から最大値まで分布に数えられる',
-  (system, results) => {
+  '%s の分布には最小値と最大値を含め、保存済みの範囲外の値は含めない',
+  (system, [min, max]) => {
+    const results = [min - 1, min, max, max + 1];
     const { data } = aggregateResults(
       [{ evaluation: '', evaluationStatus: 'other', results, target: -1, skillName: null }],
       system,
@@ -20,5 +21,6 @@ test.each(Object.entries(diceRange) as [System, [number, number]][])(
 
     expect(data[0]).toBe(1);
     expect(data[data.length - 1]).toBe(1);
+    expect(data.reduce((total, count) => total + count, 0)).toBe(2);
   },
 );

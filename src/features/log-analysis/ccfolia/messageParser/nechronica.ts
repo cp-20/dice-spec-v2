@@ -1,20 +1,22 @@
 import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/model';
 
-import { normalizeParentheses } from './normalize';
+import { normalizeParentheses, parseDiceList } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
-// match[1]: ダイス結果
-// match[2]: 評価
+// match[1]: ダイス数 (省略時は1)
+// match[2]: ダイス結果
+// match[3]: 評価
 const nechronicaRegex =
-  /\((?:(?:\d*)N[CA][+-]?\d*|(?:\d*)R10(?:[+-]\d+)*(?:\[[01]\])?)\) [＞→] \[([0-9,、 ]+)\](?:[+-]\d+)* [＞→] -?\d+\[[0-9,、 -]+\] [＞→] (大成功|成功|失敗|大失敗)(?: [＞→] .+)?$/;
+  /\((\d*)(?:N[CA](?:[+-]\d+)?|R10(?:[+-]\d+)*(?:\[[01]\])?)\) +[＞→] +\[([0-9,、 ]+)\](?:[+-]\d+)* +[＞→] +-?\d+\[(-?\d+(?: *[,、] *-?\d+)*)\] +[＞→] +(大成功|成功|失敗|大失敗)(?: +[＞→] +.+)?$/;
 
 export const nechronicaParser: SystemMessageParser = (message) => {
   const normalizedMessage = normalizeParentheses(message);
   const match = normalizedMessage.match(nechronicaRegex);
   if (match === null) return null;
 
-  const results = match[1].split(/[、,]\s*/u).map((result) => Number.parseInt(result, 10));
-  const evaluation = match[2];
+  const results = parseDiceList(match[2], Number(match[1] || 1), 10);
+  if (!results || match[3].split(/[,、]/u).length !== results.length) return null;
+  const evaluation = match[4];
   const skillName = extractSkillNameFromMessage(normalizedMessage);
 
   return {
