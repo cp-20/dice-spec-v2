@@ -9,7 +9,7 @@
 末尾に `--json` を付けると、ファイル名と行番号も取得できる。
 静的に読み取るため、パラメータ化したテストは代表の名前だけが表示される。入力ごとの期待値は該当箇所で確認する。対象ファイルは[テスト実行と共通の設定](../vitest.projects.ts)で決まる。
 準備処理には `emulator.seed()` のように役割が分かる名前を使う。`testEnv.seed()` のように `test` で始まる呼び出しはテスト名として拾われることがある。
-ブラウザでの一連の操作は `pnpm test:e2e --list` で探せる。
+ブラウザでの一連の操作は `pnpm test:e2e --list`、条件を変えて回遊するテストは `pnpm explore --list` で探せる。
 
 | 確かめたいこと                                             | テストの場所                                                     | コマンド                |
 | ---------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------- |
@@ -22,7 +22,7 @@
 
 ## 初回の準備と実行
 
-Node.js 24とpnpmを使う。
+[環境セットアップ](../README.md#環境セットアップ) に沿ってNode.jsとpnpmを用意する。
 Firebase Emulatorには [指定バージョンのJava](../.java-version)、ブラウザを使うテストにはChromiumも必要になる。
 
 ```sh
@@ -44,6 +44,23 @@ FirefoxやWebKitでも同じ操作を検証するときは、`pnpm exec playwrig
 標準のChromiumでは全件を実行する。CDPによる文字サイズの変更やクリップボードの権限付与を使うテストは `*.chromium.e2e.ts` に分ける。
 オフラインの検証には [通信を切断するフィクスチャ](../e2e/fixtures/offline.ts) の `setOffline` を使う。FirefoxではブラウザをオフラインにするだけではService Workerからの通信が残るため、テストごとに配信元への接続も切る。
 
+## 条件を変えて回遊する
+
+`pnpm explore` は本番用ビルドとローカルのエミュレータを起動し、操作の順序と入力を生成する。利用できる端末は [探索設定](../playwright.explore.config.ts) または `pnpm explore --list` で確認する。使うシードは起動時に決まり、全端末が同じ入力を使う。出目と通信の順序は固定しない。
+
+```sh
+pnpm explore
+EXPLORE_SEED=37 pnpm explore --project=phone --repeat-each=3
+pnpm exec playwright install webkit firefox
+EXPLORE_BROWSER=webkit EXPLORE_SEED=37 pnpm explore --project=phone
+EXPLORE_BROWSER=firefox EXPLORE_SEED=37 pnpm explore --project=phone
+pnpm bench:browser --repeat-each=3
+```
+
+`--repeat-each=3` は37、38、39のようにシードを1つずつ進める。失敗時は出力にあるシード、端末、テスト名を指定し、繰り返しなしで再現する。画像とトレースは `exploration-results/` に残り、`pnpm exec playwright show-trace <trace.zipのパス>` で確認できる。`EXPLORE_SHOTS=1` を指定すると成功時も各チェックの画像を保存する。複数人やエージェントが並行する手順と一時テストの書き方は [探索的テスト](../.agents/skills/exploratory-testing/SKILL.md) を参照する。再現した不具合は最小の入力と操作に絞り、通常のテストに加える。
+
+`pnpm bench:browser` は新しいブラウザコンテキストで順番に計測する。実行中は他の負荷を減らし、同じ環境で複数回測った中央値を比較する。`BENCH` 行には水和を確認するまでの時間、初期通信が落ち着くまでのJavaScriptの件数と展開後のサイズ、操作開始から結果の描画までの時間を出力する。数値は端末や同時実行数に左右されるため、CIでは不要な依存の読み込みやレイアウトなど再現可能な性質を検証する。
+
 ## 仕様をテストにする
 
 - テスト名には入力や操作と期待する結果を書く。内部の呼び出し順を固定せず、画面の表示、保存内容、HTTP応答など、利用側から観測できる結果を検証する。
@@ -63,7 +80,7 @@ FirefoxやWebKitでも同じ操作を検証するときは、`pnpm exec playwrig
 依存ライブラリの更新時には、現行版で生成した結果と、過去版の実例の両方を照合する。
 
 `pnpm test` では実際のBCDiceで少数の例を生成し、計算結果を代表的な入力で検証する。
-エンジン、解析、計算を更新したときは、`pnpm test:properties` で試行数を増やす。
+エンジン、解析、計算を更新したときは、`pnpm test:properties` でCIと同じ試行数を実行する。
 このとき、[BCDiceの全ゲームシステム](../src/shared/lib/bcdice/loader.isolated.test.ts) を実際に読み込み、共通のダイスを振れることも確認する。
 試行数と対象の条件は [BCDiceの出力](../src/features/log-analysis/ccfolia/bcdice.isolated.test.ts)、[ダイスの和と差](../src/features/dice-expectation/expecter/signedDice.test.ts)、[確率の丸め](<../src/app/(app)/expect/_components/systemSpecific/percent.test.ts>) のテストで確認できる。
 
@@ -86,10 +103,12 @@ Node.jsだけで動く `*.test.ts` は同じワーカーでモジュールを再
 DOMが必要なテストは `*.dom.test.ts` または `*.test.tsx` に置く。
 DOM、Chromium、Firebaseのテストはファイルごとに隔離する。
 実行順による影響は `pnpm test --sequence.shuffle --sequence.seed=42` のようにシードを指定して再現する。
-試行数を増やして実行するには `pnpm test:ci` を使う。
+CIと同じ順序と試行数で実行するには `pnpm test:ci` を使う。
 
 Firebaseの接続先は [結合テスト用](../firebase/firebase-integration.json) と [E2E用](../firebase/firebase-e2e.json) を分ける。
 同じポートにEmulatorを二重起動しない。
+本番用ビルドを共有するときは `pnpm explore:serve` を1つ起動し、同じマシンで `EXPLORE_SHARED=1 pnpm test:e2e` や `EXPLORE_SHARED=1 pnpm explore` を並行して実行できる。
+共有中に実装を変更したらサーバーを起動し直す。通常のE2Eは起動時に同じブラウザの前回の結果を消すため、並行実行ではブラウザを分けるか、`--output` で別々の出力先を指定する。
 アプリの結合テストはファイルごとに異なる `demo-` プロジェクトとバケットを使い、[共通の初期化処理](../src/test/firebase.ts) で同じRulesを読み込む。
 文書とファイルは各テストの終了時に破棄する。
 初期データの投入と結果の確認には管理者権限を使えるが、検証する操作にはアプリと同じ認証とSecurity Rulesを適用する。
