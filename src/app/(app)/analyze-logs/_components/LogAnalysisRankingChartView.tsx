@@ -2,9 +2,10 @@
 
 /* oxlint-disable jsx_a11y/prefer-tag-over-role -- SVG 全体を一つの画像として読み上げる */
 
-import type { FC } from 'react';
+import { type FC, useId } from 'react';
 
 import { calcNormalCDF, calcNormalDistribution } from '@/shared/lib/normalDistribution';
+import { round } from '@/shared/lib/round';
 
 const mean = 50;
 const sd = 10;
@@ -20,6 +21,8 @@ const padding = 20;
 const domainMin = 20;
 const domainMax = 80;
 const samples = 480;
+const transition =
+  'motion-safe:transition-[x,width,transform] motion-safe:duration-800 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]';
 
 const horizontalMargin = 48;
 
@@ -37,7 +40,6 @@ const scaleY = (y: number) => baselineY - (y / maxY) * (height - padding * 7);
 const curvePath = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${fixed(scaleX(x))} ${fixed(scaleY(pdf(x)))}`).join(' ');
 
 const makeAreaPath = (segment: number[]) => {
-  if (segment.length < 2) return '';
   const top = segment.map((x) => `${fixed(scaleX(x))},${fixed(scaleY(pdf(x)))}`).join(' ');
   const last = segment[segment.length - 1];
   const first = segment[0];
@@ -47,10 +49,11 @@ const makeAreaPath = (segment: number[]) => {
 const areaAll = makeAreaPath(xs);
 
 export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> = ({ score, className }) => {
+  const clipId = useId();
   const scoreX = scaleX(Math.max(domainMin, Math.min(domainMax, score)));
   const leftWidth = Math.max(0, scoreX - padding);
   const rightWidth = Math.max(0, width - padding - scoreX);
-  const percentage = score && (1 - calcNormalCDF(score, mean, sd)) * 100;
+  const percentage = ((1 - calcNormalCDF(score, mean, sd)) * 100).toFixed(1);
 
   return (
     <div className={className}>
@@ -58,10 +61,10 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
         width="100%"
         viewBox={`-${horizontalMargin} 0 ${width + horizontalMargin * 2} ${height}`}
         role="img"
-        aria-label={`score = ${score}`}
+        aria-label={`偏差値${round(score, 2)} (上位${percentage}%)`}
       >
         <defs>
-          <clipPath id="pdfClip" clipPathUnits="userSpaceOnUse">
+          <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
             <path d={areaAll} />
           </clipPath>
         </defs>
@@ -75,10 +78,8 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
           height={height}
           fill="#334155"
           fillOpacity={0.5}
-          clipPath="url(#pdfClip)"
-          style={{
-            transition: 'width 800ms cubic-bezier(.2,.8,.2,1)',
-          }}
+          clipPath={`url(#${clipId})`}
+          className={transition}
         />
         <rect
           x={scoreX}
@@ -87,21 +88,14 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
           height={height}
           fill="#64748b"
           fillOpacity={0.2}
-          clipPath="url(#pdfClip)"
-          style={{
-            transition: 'x 800ms cubic-bezier(.2,.8,.2,1), width 800ms cubic-bezier(.2,.8,.2,1)',
-          }}
+          clipPath={`url(#${clipId})`}
+          className={transition}
         />
 
-        {/* PDF curve */}
+        {/* 確率密度関数 */}
         <path d={curvePath} fill="none" stroke="#11182777" strokeWidth={1} />
 
-        <g
-          style={{
-            transform: `translate(${scoreX}px)`,
-            transition: 'transform 800ms cubic-bezier(.2,.8,.2,1)',
-          }}
-        >
+        <g className={transition} style={{ transform: `translate(${scoreX}px)` }}>
           <line x1={0} x2={0} y1={padding * 5} y2={baselineY} stroke="#111827" strokeWidth={2} />
           <polygon
             points={`${-6},${padding * 5} ${6},${padding * 5} 0,${padding * 5 + 8}`}
@@ -114,7 +108,7 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
           </text>
           <text x={8} y={padding * 5 - 12} textAnchor="middle" fill="#111827">
             <tspan fontSize={48} fontWeight="bold">
-              {percentage.toFixed(1)}
+              {percentage}
             </tspan>
 
             <tspan fontSize={16} fontWeight="normal">
@@ -124,7 +118,7 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
           </text>
         </g>
 
-        {/* ticks and labels */}
+        {/* 目盛りとラベル */}
         <g fill="#6b7280" fontSize={10} fontFamily="sans-serif" textAnchor="middle">
           {[20, 35, 50, 65, 80].map((t) => (
             <g key={t}>

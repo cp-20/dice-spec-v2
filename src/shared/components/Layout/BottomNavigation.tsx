@@ -41,9 +41,10 @@ const BottomNavigationLink: FC<CustomLinkProps & SideNavigationLinkProps> = ({
   ...props
 }) => (
   <CustomLink
+    aria-current={isActive ? 'page' : undefined}
     className={twMerge(
       clsx(
-        'flex-1 flex flex-col justify-center items-center gap-0.5 p-1 hover:bg-slate-50 active:bg-slate-100',
+        'min-w-0 flex-1 flex flex-col justify-center items-center gap-0.5 p-1 hover:bg-slate-50 active:bg-slate-100',
         isActive && 'bg-slate-100 hover:bg-slate-100',
       ),
       className,
@@ -51,6 +52,6 @@ const BottomNavigationLink: FC<CustomLinkProps & SideNavigationLinkProps> = ({
     {...props}
   >
     <Icon />
-    <span className="text-xs font-bold text-pretty text-center">{children}</span>
+    <span className="wrap-anywhere text-xs font-bold text-pretty text-center">{children}</span>
   </CustomLink>
 );

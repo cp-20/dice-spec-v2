@@ -96,8 +96,8 @@ test('ログの読み込みと絞り込みに合わせて縦・横の棒グラ�
   await page.goto('/analyze-logs');
   const distribution = page.getByRole('img', { name: '出目の分布', exact: true });
   const evaluation = page.getByRole('img', { name: '判定結果の内訳', exact: true });
-  await expect(distribution).toBeVisible();
-  await expect(evaluation).toBeVisible();
+  await expect(distribution).toHaveCount(0);
+  await expect(evaluation).toHaveCount(0);
 
   await page.locator('#log-file-uploader').setInputFiles({
     name: 'new.html',
@@ -137,4 +137,40 @@ test('ログの読み込みと絞り込みに合わせて縦・横の棒グラ�
 
   await page.getByRole('button', { name: '解析結果をシェア', exact: true }).click();
   await expect(page.getByRole('img', { name: '解析結果シェア画像のプレビュー' })).toBeVisible();
+});
+
+test('未ログインの投稿URLから個別のOG画像を取得でき、投稿前のプレビューと一致する', async ({
+  page,
+  context,
+  request,
+}) => {
+  await page.goto('/analyze-logs');
+  await page.locator('#log-file-uploader').setInputFiles({
+    name: 'new.html',
+    mimeType: 'text/html',
+    buffer: readFileSync(new URL('../src/features/log-analysis/ccfolia/fixtures/new.html', import.meta.url)),
+  });
+  await page.getByRole('button', { name: '解析結果をシェア' }).click();
+  const dialog = page.getByRole('dialog', { name: '解析結果をシェア' });
+  await dialog.getByLabel('シナリオ名 (任意)').fill('朝の探索');
+  const preview = dialog.getByAltText('解析結果シェア画像のプレビュー');
+  await expect(preview).toBeVisible();
+  const data = (await preview.getAttribute('src'))!;
+  // 投稿画面への遷移先だけを検証し、外部には送信しない。
+  const intentPattern = /^https:\/\/twitter\.com\/intent\/tweet\?/;
+  await context.route(intentPattern, (route) => route.abort('blockedbyclient'));
+  const intent = context.waitForEvent('request', (req) => intentPattern.test(req.url()));
+  await dialog.getByRole('button', { name: 'Xでシェア' }).click();
+  const sharedUrl = new URL(new URL((await intent).url()).searchParams.get('url')!);
+  expect(sharedUrl.search).toMatch(/^\?ogp=og_[A-Za-z0-9_-]{32}$/);
+  await page.goto(sharedUrl.pathname + sharedUrl.search);
+  const metadata = page.locator('meta[property="og:image"]');
+  await expect(metadata).toHaveAttribute(
+    'content',
+    /^http:\/\/127\.0\.0\.1:\d+\/v0\/b\/.*shared-images%2Fanalyze-logs%2F/,
+  );
+  const response = await request.get((await metadata.getAttribute('content'))!);
+  expect(response.ok()).toBe(true);
+  expect(response.headers()['content-type']).toBe('image/png');
+  expect((await response.body()).toString('base64') === data.split(',')[1]).toBe(true);
 });

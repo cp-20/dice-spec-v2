@@ -11,7 +11,7 @@ export const CharacterStats: FC = () => {
   const { analysis } = useAtomValue(currentAnalysisAtom);
   const result = useAtomValue(selectedCharacterResultAtom);
 
-  if (result === null || analysis === null) return null;
+  if (result === undefined || analysis === null) return null;
 
   return (
     <div className="space-y-4 @container">

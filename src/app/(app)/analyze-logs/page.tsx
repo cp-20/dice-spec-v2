@@ -1,47 +1,33 @@
-import { IconChevronsRight, IconTimeline } from '@tabler/icons-react';
+import { IconTimeline } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
 import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
 import { PageTitle } from '@/app/(app)/_components/PageTitle';
 import { mixedEnv } from '@/shared/lib/env';
 import { SHARED_IMAGE_SCOPES, storagePaths } from '@/shared/lib/firebase/storage/paths';
+import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 import { AnalyzeLogsErrorAlert } from './_components/AnalyzeLogsErrorAlert';
 import { CharacterSelect } from './_components/CharacterSelect';
-import {
-  DeferredAnalysisSavePanel,
-  DeferredDiceLogSummary,
-  DeferredLogAnalysisShareButton,
-} from './_components/DeferredAnalysisSections';
-import { DiceLogList } from './_components/DiceLogList';
+import { DeferredAnalysisSections } from './_components/DeferredAnalysisSections';
 import { GameSystemSelect } from './_components/GameSystemSelect';
-import { LogAnalysisCharts } from './_components/LogAnalysisCharts';
 import { LogAnalysisGuide } from './_components/LogAnalysisGuide';
-import { LogAnalysisRankingChart } from './_components/LogAnalysisRankingChart';
-import { LogAnalysisStats } from './_components/LogAnalysisStats';
 import { LogTabSelect } from './_components/LogTabSelect';
 import { decodeOgImageId } from './_components/og';
 import { UploadLogFileButton } from './_components/UploadLogFileButton';
 
-// @opennextjs/aws のバグによって `%2F` のエンコーディングが勝手に `/` に変換されるので、`/` を含むパスだと上手く行かない
-// ので、id だけをエンコードすることで回避する (その方がURLも短くなる)
-// ref: https://github.com/opennextjs/opennextjs-aws/issues/1133
+// 新規の共有では画像IDだけを受け取り、発行済みのStorage URLも引き続き解決する。
 const getOgImageUrl = (ogp: string | string[] | undefined) => {
   if (typeof ogp !== 'string') return undefined;
 
-  const legacyOgImageRegex = new RegExp(
-    `^https://firebasestorage.googleapis.com/v0/b/${mixedEnv.firebaseStorageBucket}/o/.+`,
-  );
-
-  if (legacyOgImageRegex.test(ogp)) {
-    return ogp;
-  }
+  const legacyPrefix = `https://firebasestorage.googleapis.com/v0/b/${mixedEnv.firebaseStorageBucket}/o/`;
+  if (ogp.startsWith(legacyPrefix) && ogp.length > legacyPrefix.length) return ogp;
 
   const decodedId = decodeOgImageId(ogp);
   if (decodedId !== null) {
     const path = storagePaths.getSharedImagePath(SHARED_IMAGE_SCOPES['analyze-logs'], decodedId);
-    return `https://firebasestorage.googleapis.com/v0/b/${mixedEnv.firebaseStorageBucket}/o/${encodeURIComponent(path)}?alt=media`;
+    return `${storageObjectUrl(path)}?alt=media`;
   }
 
   return undefined;
@@ -90,23 +76,7 @@ const AnalyzeLogsPage: NextPage = () => (
       <AnalyzeLogsErrorAlert />
     </div>
 
-    <div className="grid place-content-center">
-      <IconChevronsRight className="rotate-90" size="64" />
-    </div>
-
-    <div className="space-y-4">
-      <div className="grid grid-cols-2">
-        <LogAnalysisStats />
-        <LogAnalysisRankingChart />
-      </div>
-      <DeferredLogAnalysisShareButton />
-      <DeferredAnalysisSavePanel />
-      <LogAnalysisCharts />
-    </div>
-
-    <DeferredDiceLogSummary />
-
-    <DiceLogList />
+    <DeferredAnalysisSections />
   </div>
 );
 

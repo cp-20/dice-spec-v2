@@ -1,12 +1,14 @@
-import { atom } from 'jotai';
+import { useAtom } from 'jotai';
 import { picklist } from 'valibot';
 
-import { useLocalStorageAtom } from '@/shared/lib/useLocalStorage';
+import { atomWithLocalStorage } from '@/shared/lib/atomWithLocalStorage';
 
 import type { ShareDestination } from '../shareUrl';
 
-const shareDestinationAtom = atom<ShareDestination>('X');
-const shareDestinationSchema = picklist(['X', 'Bluesky']);
+const shareDestinationAtom = atomWithLocalStorage<ShareDestination>(
+  'analysis-share-destination',
+  'X',
+  picklist(['X', 'Bluesky']),
+);
 
-export const useShareDestination = () =>
-  useLocalStorageAtom('analysis-share-destination', shareDestinationAtom, shareDestinationSchema, 'X');
+export const useShareDestination = () => useAtom(shareDestinationAtom);

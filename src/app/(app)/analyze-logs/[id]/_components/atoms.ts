@@ -1,12 +1,14 @@
-import { atom, useSetAtom } from 'jotai';
+import { atom, useAtom, useSetAtom } from 'jotai';
 import { useParams } from 'next/navigation';
 import { useEffect } from 'react';
 
-import { systems } from '@/features/log-analysis/ccfolia/messageParser';
 import { analysisRecordsAtomFamily } from '@/features/log-analysis/firebase/analysisRecordsStore';
+import { canReadAnalysisRecords } from '@/features/log-analysis/firebase/privacy';
 import { analysisAtomFamily } from '@/features/log-analysis/firebase/singleAnalysis';
+import { systemNames } from '@/features/log-analysis/model';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
+import { createCharacterSelection } from '../../_components/characterSelection';
 import { ALL_CHARACTER_ID } from '../../_components/constants';
 
 const internalAnalysisIdAtom = atom<string | undefined>(undefined);
@@ -14,18 +16,22 @@ const internalAnalysisIdAtom = atom<string | undefined>(undefined);
 export const analysisIdAtom = atom((get) => get(internalAnalysisIdAtom));
 
 export const useAnalysisIdSync = () => {
-  const params = useParams<{ id: string }>();
-  const setAnalysisId = useSetAtom(internalAnalysisIdAtom);
+  const id = useParams<{ id: string }>()?.id;
+  const [currentId, setAnalysisId] = useAtom(internalAnalysisIdAtom);
+  const setCharacterId = useSetAtom(selectedCharacterIdAtom);
 
   useEffect(() => {
-    setAnalysisId(params?.id);
-  }, [params?.id, setAnalysisId]);
+    setAnalysisId(id);
+    setCharacterId(ALL_CHARACTER_ID);
+  }, [id, setAnalysisId, setCharacterId]);
+
+  // URL が変わった直後の描画で前の解析や編集ダイアログを表示しない。
+  return currentId === id;
 };
 
 export const currentAnalysisAtom = atom((get) => {
   const id = get(analysisIdAtom);
-  const result = get(analysisAtomFamily(id));
-  return result;
+  return get(analysisAtomFamily(id));
 });
 
 export const isOwnerAtom = atom((get) => {
@@ -38,24 +44,17 @@ export const canViewRecordsAtom = atom((get) => {
   const { analysis } = get(currentAnalysisAtom);
   const isOwner = get(isOwnerAtom);
   if (analysis === null) return false;
-  return analysis.showRecordDetails || isOwner;
+  return canReadAnalysisRecords(analysis) || isOwner;
 });
 
 export const systemNameAtom = atom((get) => {
   const { analysis } = get(currentAnalysisAtom);
-  return analysis?.systemId && systems[analysis?.systemId]?.name;
+  return analysis && systemNames[analysis.systemId];
 });
 
-export const selectedCharacterIdAtom = atom<string>(ALL_CHARACTER_ID);
-
-export const selectedCharacterResultAtom = atom((get) => {
-  const { analysis } = get(currentAnalysisAtom);
-  const selectedCharacterId = get(selectedCharacterIdAtom);
-
-  if (analysis === null) return null;
-
-  return analysis.characterResults.find((c) => c.id === selectedCharacterId) ?? null;
-});
+export const { selectedResultAtom: selectedCharacterResultAtom, selectedCharacterIdAtom } = createCharacterSelection(
+  (get) => get(currentAnalysisAtom).analysis?.characterResults,
+);
 
 export const charactersAtom = atom((get) => {
   const { analysis } = get(currentAnalysisAtom);
@@ -65,18 +64,17 @@ export const charactersAtom = atom((get) => {
   return analysis.characterResults.map((c) => ({ id: c.id, name: c.name }));
 });
 
+export const currentAnalysisRecordsStateAtom = atom(
+  (get) => get(analysisRecordsAtomFamily(get(analysisIdAtom))),
+  (get, set) => set(analysisRecordsAtomFamily(get(analysisIdAtom))),
+);
+
 export const currentAnalysisRecordsAtom = atom((get) => {
-  const id = get(analysisIdAtom);
   const characterId = get(selectedCharacterIdAtom);
-  const { records } = get(analysisRecordsAtomFamily(id));
+  const { records } = get(currentAnalysisRecordsStateAtom);
 
   if (records === null) return null;
 
   const characterRecord = records.characterRecords.find((c) => c.characterId === characterId);
   return characterRecord?.records ?? null;
-});
-
-export const currentAnalysisRecordsStateAtom = atom((get) => {
-  const id = get(analysisIdAtom);
-  return get(analysisRecordsAtomFamily(id));
 });

@@ -14,7 +14,7 @@ export const SideNavigation: FC<ComponentProps<'nav'> & SideNavigationProps> = (
   <nav aria-label="全機能" className={twMerge('flex w-60 flex-col border-r', className)} {...props}>
     {navLinks.map(({ label, href, icon }) => (
       <SideNavigationLink key={href} icon={icon} href={href} isActive={href === active}>
-        <span>{label}</span>
+        <span className="wrap-anywhere">{label}</span>
       </SideNavigationLink>
     ))}
   </nav>
@@ -33,9 +33,10 @@ const SideNavigationLink: FC<CustomLinkProps & SideNavigationLinkProps> = ({
   ...props
 }) => (
   <CustomLink
+    aria-current={isActive ? 'page' : undefined}
     className={twMerge(
       clsx(
-        'flex w-full items-center gap-1 rounded-none px-4 py-2 transition-colors duration-100 hover:bg-slate-50 active:bg-slate-100',
+        'flex w-full items-center gap-1 rounded-none px-4 py-2 transition-colors duration-100 hover:bg-slate-50 active:bg-slate-100 [&>svg]:shrink-0',
         isActive && 'bg-slate-100 hover:bg-slate-100',
       ),
       className,

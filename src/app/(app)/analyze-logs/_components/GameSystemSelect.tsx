@@ -1,48 +1,66 @@
 'use client';
 
 import { IconMessageReply } from '@tabler/icons-react';
-import type { FC } from 'react';
+import { type FC, useRef, useState } from 'react';
 
-import { systems } from '@/features/log-analysis/ccfolia/messageParser';
-import type { System } from '@/features/log-analysis/model';
-import { Button } from '@/shared/components/ui/button';
+import { type System, systemIds, systemNames } from '@/features/log-analysis/model';
+import { GameSystemRequestForm } from '@/shared/components/elements/GameSystemRequestForm';
+import { Dialog, DialogContent } from '@/shared/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
 
-import { useGameSystemRequestDialog } from './GameSystemRequest';
 import { useLogAnalysisSystem } from './hooks/useLogAnalysis';
 
 export const GameSystemSelect: FC = () => {
   const { system, changeSystem } = useLogAnalysisSystem();
-  const { open, render } = useGameSystemRequestDialog();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
 
   return (
     <div>
-      {/** biome-ignore lint/a11y/noLabelWithoutControl: aria-labelledby に紐づいてる */}
-      <label id="gamesystem-select-label" className="text-sm mb-1 font-bold block">
+      <label htmlFor="gamesystem-select" className="text-sm mb-1 font-bold block">
         ゲームシステムを選択
       </label>
       <Select
-        value={system ?? undefined}
-        onValueChange={(val) => changeSystem(val as System)}
-        aria-labelledby="gamesystem-select-label"
+        value={system ?? ''}
+        onValueChange={(value) => {
+          if (value === 'request') setRequestOpen(true);
+          else changeSystem(value as System);
+        }}
       >
-        <SelectTrigger className="w-full font-bold" aria-label="ゲームシステムを選択">
+        <SelectTrigger ref={trigger} className="w-full font-bold" id="gamesystem-select">
           <SelectValue placeholder={<span className="text-slate-500">ゲームシステムを選択</span>} />
         </SelectTrigger>
-        <SelectContent>
-          {Object.values(systems).map((system) => (
-            <SelectItem key={system.id} value={system.id}>
-              {system.name}
+        <SelectContent
+          onCloseAutoFocus={(event) => {
+            if (requestOpen) event.preventDefault();
+          }}
+        >
+          {systemIds.map((id) => (
+            <SelectItem key={id} value={id}>
+              {systemNames[id]}
             </SelectItem>
           ))}
-          <div className="h-1" />
-          <Button variant="outline" onClick={open} className="flex flex-wrap gap-2 w-full">
-            <IconMessageReply className="size-5 shrink-0" />
-            <span className="text-balance">他ゲームシステム対応をリクエスト</span>
-          </Button>
+          <SelectItem value="request" className="mt-1 border-t">
+            <span className="flex items-center gap-2">
+              <IconMessageReply className="size-5 shrink-0" />
+              他ゲームシステム対応をリクエスト
+            </span>
+          </SelectItem>
         </SelectContent>
       </Select>
-      {render()}
+      <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
+        <DialogContent
+          className="sm:max-w-2xl"
+          title="他ゲームシステム対応をリクエスト"
+          description="対応してほしいゲームシステムをお知らせください。"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            trigger.current?.focus();
+          }}
+        >
+          <GameSystemRequestForm hideHeader onSubmitted={() => setRequestOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
