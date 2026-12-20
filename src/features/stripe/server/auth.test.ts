@@ -1,109 +1,56 @@
-import { getAuthenticatedUser, getBearerToken } from './auth';
-import * as logger from './logger';
+import { FirebaseUserError, getBearerToken, getBillingIdentity, readFirebaseUser } from './auth';
 
-const originalFetch = globalThis.fetch;
-const originalConsoleError = console.error;
-const originalFirebaseWebApiKey = process.env.FIREBASE_WEB_API_KEY;
-
-beforeEach(() => {
-  process.env.FIREBASE_WEB_API_KEY = 'test-api-key';
-  console.error = () => undefined;
+test.each(['Bearer', 'bearer', 'BEARER'])('%s に続くトークンを取り出す', (scheme) => {
+  expect(getBearerToken(scheme + ' token')).toBe('token');
 });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  console.error = originalConsoleError;
-  vi.restoreAllMocks();
-  if (originalFirebaseWebApiKey === undefined) delete process.env.FIREBASE_WEB_API_KEY;
-  else process.env.FIREBASE_WEB_API_KEY = originalFirebaseWebApiKey;
+test.each([
+  undefined,
+  '',
+  'Basic token',
+  'Bearer',
+  'Bearer  token',
+  'Bearer token extra',
+  'Bearer token  extra',
+  'Bearer t\token',
+])('不正な認証ヘッダー %s を拒否する', (value) => {
+  expect(getBearerToken(value)).toBeNull();
 });
 
-describe('getBearerToken', () => {
-  test('Bearerトークンだけを取り出す', () => {
-    expect(getBearerToken('Bearer token')).toBe('token');
-    expect(getBearerToken('bearer token')).toBe('token');
-  });
-
-  test('形式が不正なAuthorizationヘッダーを拒否する', () => {
-    expect(getBearerToken(undefined)).toBeNull();
-    expect(getBearerToken('Basic token')).toBeNull();
-    expect(getBearerToken('Bearer token extra')).toBeNull();
+test('ユーザーが返らない場合と、名前やアドレスがなくてもIDがある場合を区別する', async () => {
+  expect(await readFirebaseUser(Response.json({ users: [] }))).toBeNull();
+  expect(await readFirebaseUser(Response.json({}))).toBeNull();
+  expect(await readFirebaseUser(Response.json({ users: [{ localId: 'one' }, { localId: 'two' }] }))).toEqual({
+    localId: 'one',
   });
 });
 
-describe('getAuthenticatedUser', () => {
-  test('Firebase APIキーがない場合はサービスエラーとして記録する', async () => {
-    delete process.env.FIREBASE_WEB_API_KEY;
-    const scheduleStripeLog = vi.spyOn(logger, 'scheduleStripeLog').mockImplementation(() => undefined);
+test('認証照会が成功しても、IDのないユーザーや空のリストから顧客を作成できない', async () => {
+  for (const users of [[], [{ email: 'one@dicespec.test' }], [{ localId: '' }]]) {
+    const user = await readFirebaseUser(Response.json({ users }));
+    expect(() => getBillingIdentity(user)).toThrow(FirebaseUserError);
+  }
+});
 
-    expect(await getAuthenticatedUser('Bearer token', 'checkout')).toBeNull();
-    expect(scheduleStripeLog).toHaveBeenCalledWith(
-      expect.objectContaining({ level: 'error', eventType: 'checkout', error: expect.any(Error) }),
-    );
-  });
+test.each(['INVALID_ID_TOKEN', 'USER_NOT_FOUND'])('%s は利用者に起因する認証失敗として扱う', async (message) => {
+  await expect(readFirebaseUser(Response.json({ error: { message } }, { status: 400 }))).rejects.toBeInstanceOf(
+    FirebaseUserError,
+  );
+});
 
-  test('Firebase APIキーが無効な場合はサービスエラーとして記録する', async () => {
-    globalThis.fetch = (async () =>
-      Response.json(
-        { error: { message: 'API key not valid. Please pass a valid API key.' } },
-        { status: 400 },
-      )) as unknown as typeof fetch;
-    const scheduleStripeLog = vi.spyOn(logger, 'scheduleStripeLog').mockImplementation(() => undefined);
+test.each([
+  'API key not valid. Please pass a valid API key.',
+  'Requests from referer <empty> are blocked.',
+  'SERVICE_UNAVAILABLE',
+])('%s はサービス障害として扱う', async (message) => {
+  const result = readFirebaseUser(Response.json({ error: { message } }, { status: 403 }));
+  await expect(result).rejects.toThrow('status 403');
+  await expect(result).rejects.not.toBeInstanceOf(FirebaseUserError);
+});
 
-    expect(await getAuthenticatedUser('Bearer token', 'checkout')).toBeNull();
-    expect(scheduleStripeLog).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', eventType: 'checkout' }));
-  });
-
-  test('Firebase APIキーの制限違反はサービスエラーとして記録する', async () => {
-    globalThis.fetch = (async () =>
-      Response.json(
-        {
-          error: {
-            message: 'Requests from referer <empty> are blocked.',
-            details: [{ reason: 'API_KEY_HTTP_REFERRER_BLOCKED' }],
-          },
-        },
-        { status: 403 },
-      )) as unknown as typeof fetch;
-    const scheduleStripeLog = vi.spyOn(logger, 'scheduleStripeLog').mockImplementation(() => undefined);
-
-    expect(await getAuthenticatedUser('Bearer token', 'checkout')).toBeNull();
-    expect(scheduleStripeLog).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', eventType: 'checkout' }));
-  });
-
-  test.each(['INVALID_ID_TOKEN', 'USER_NOT_FOUND'])('%s は利用者エラーとして記録する', async (errorCode) => {
-    globalThis.fetch = (async () =>
-      Response.json({ error: { message: errorCode } }, { status: 400 })) as unknown as typeof fetch;
-    const scheduleStripeLog = vi.spyOn(logger, 'scheduleStripeLog').mockImplementation(() => undefined);
-
-    expect(await getAuthenticatedUser('Bearer token', 'checkout')).toBeNull();
-    expect(scheduleStripeLog).toHaveBeenCalledWith(
-      expect.objectContaining({ level: 'warning', eventType: 'checkout' }),
-    );
-  });
-
-  test('エラーレスポンスの本文を読めない場合はサービスエラーとして記録する', async () => {
-    const body = new ReadableStream({
-      start(controller) {
-        controller.error(new Error('body read failed'));
-      },
-    });
-    globalThis.fetch = (async () => new Response(body, { status: 500 })) as unknown as typeof fetch;
-    const scheduleStripeLog = vi.spyOn(logger, 'scheduleStripeLog').mockImplementation(() => undefined);
-
-    expect(await getAuthenticatedUser('Bearer token', 'checkout')).toBeNull();
-    expect(scheduleStripeLog).toHaveBeenCalledWith(
-      expect.objectContaining({ level: 'error', eventType: 'checkout', error: expect.any(Error) }),
-    );
-  });
-
-  test('成功レスポンスのJSONを解析できない場合はサービスエラーとして記録する', async () => {
-    globalThis.fetch = (async () => new Response('{', { status: 200 })) as unknown as typeof fetch;
-    const scheduleStripeLog = vi.spyOn(logger, 'scheduleStripeLog').mockImplementation(() => undefined);
-
-    expect(await getAuthenticatedUser('Bearer token', 'checkout')).toBeNull();
-    expect(scheduleStripeLog).toHaveBeenCalledWith(
-      expect.objectContaining({ level: 'error', eventType: 'checkout', error: expect.any(Error) }),
-    );
-  });
+test('不正なJSONや読み取り済みの本文はサービス障害として扱う', async () => {
+  const response = new Response('Bad Gateway', { status: 502 });
+  await expect(readFirebaseUser(response)).rejects.toThrow('status 502');
+  await expect(readFirebaseUser(response)).rejects.not.toBeInstanceOf(FirebaseUserError);
+  await expect(readFirebaseUser(new Response('{'))).rejects.not.toBeInstanceOf(FirebaseUserError);
 });

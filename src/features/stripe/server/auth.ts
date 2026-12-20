@@ -1,16 +1,14 @@
-import { runtimeEnv } from '@/shared/lib/env';
+import { runtimeEnv, testEnv } from '@/shared/lib/env';
 
 import { scheduleStripeLog } from './logger';
 
-type IdentityToolkitLookupResponse = {
-  users?: Array<{
-    localId?: string;
-    email?: string;
-    displayName?: string;
-  }>;
+type FirebaseUser = {
+  localId?: string;
+  email?: string;
+  displayName?: string;
 };
 
-class FirebaseUserError extends Error {}
+export class FirebaseUserError extends Error {}
 
 const isFirebaseUserError = (body: string): boolean => {
   try {
@@ -22,31 +20,45 @@ const isFirebaseUserError = (body: string): boolean => {
 };
 
 export const getBearerToken = (authorizationHeader: string | undefined) => {
-  if (!authorizationHeader) return null;
+  return authorizationHeader?.match(/^Bearer (\S+)$/i)?.[1] ?? null;
+};
 
-  const [scheme, token, extra] = authorizationHeader.split(' ');
-  if (!scheme || !token || extra || scheme.toLowerCase() !== 'bearer') return null;
-  return token;
+export const getFirebaseLookupUrl = () => {
+  const emulator = testEnv?.emulators;
+  const origin = emulator
+    ? `${emulator.authUrl}/identitytoolkit.googleapis.com`
+    : 'https://identitytoolkit.googleapis.com';
+  return `${origin}/v1/accounts:lookup?key=${runtimeEnv.firebase.webApiKey}`;
 };
 
 const lookupFirebaseUserByIdToken = async (idToken: string) => {
-  const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${runtimeEnv.firebase.webApiKey}`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    },
-  );
+  const response = await fetch(getFirebaseLookupUrl(), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ idToken }),
+  });
 
+  return readFirebaseUser(response);
+};
+
+export const readFirebaseUser = async (response: Response) => {
   if (!response.ok) {
     const body = await response.text();
     const message = `Firebase ID token verification failed with status ${response.status}: ${body}`;
     throw isFirebaseUserError(body) ? new FirebaseUserError(message) : new Error(message);
   }
 
-  const payload = (await response.json()) as IdentityToolkitLookupResponse;
+  const payload = (await response.json()) as { users?: FirebaseUser[] };
   return payload.users?.[0] ?? null;
+};
+
+export const getBillingIdentity = (user: FirebaseUser | null) => {
+  if (!user?.localId) throw new FirebaseUserError('No Firebase user was resolved from ID token');
+  return {
+    uid: user.localId,
+    email: user.email ?? 'unknown@dicespec.app',
+    name: user.displayName ?? 'unknown',
+  };
 };
 
 export const getAuthenticatedUser = async (authorizationHeader: string | undefined, eventType: string) => {
@@ -58,20 +70,11 @@ export const getAuthenticatedUser = async (authorizationHeader: string | undefin
 
   try {
     const user = await lookupFirebaseUserByIdToken(idToken);
-    if (!user?.localId) {
-      scheduleStripeLog({ level: 'warning', eventType, message: 'No Firebase user was resolved from ID token' });
-      return null;
-    }
-
-    if (!user.email || !user.displayName) {
+    const identity = getBillingIdentity(user);
+    if (!user?.email || !user.displayName) {
       scheduleStripeLog({ level: 'warning', eventType, message: 'Authenticated user is missing email or name' });
     }
-
-    return {
-      uid: user.localId,
-      email: user.email ?? 'unknown@dicespec.app',
-      name: user.displayName ?? 'unknown',
-    };
+    return identity;
   } catch (error) {
     console.error('Failed to verify Firebase ID token:', error);
     scheduleStripeLog({

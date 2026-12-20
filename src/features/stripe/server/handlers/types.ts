@@ -1,12 +1,6 @@
 import type Stripe from 'stripe';
 
-type UserDocument = Record<string, unknown>;
-
-type GetUserById = (userId: string) => Promise<UserDocument | null>;
-
-type UpdateUserById = (userId: string, data: Record<string, unknown>) => Promise<void>;
-
-type GetSubscriptionById = (subscriptionId: string) => Promise<Stripe.Subscription>;
+import type { SubscriptionChange } from '../billingStore';
 
 export type SubscriptionPayload = Stripe.Subscription;
 
@@ -15,12 +9,6 @@ export type InvoicePayload = Stripe.Invoice;
 export type SubscriptionUpdatedPayload = {
   subscription: SubscriptionPayload;
   previousAttributes?: Record<string, unknown>;
-};
-
-export type HandlerDeps = {
-  getUserById: GetUserById;
-  updateUserById: UpdateUserById;
-  getSubscriptionById: GetSubscriptionById;
 };
 
 type HandlerLogLevel = 'info' | 'success' | 'warning';
@@ -46,7 +34,7 @@ export class StripeWebhookHandlerError extends Error {
     eventType: string;
     userId?: string;
     details?: Record<string, unknown>;
-    fatal?: boolean;
+    fatal: boolean;
     cause?: unknown;
   }) {
     super(params.message);
@@ -54,7 +42,7 @@ export class StripeWebhookHandlerError extends Error {
     this.eventType = params.eventType;
     this.userId = params.userId;
     this.details = params.details;
-    this.fatal = params.fatal ?? false;
+    this.fatal = params.fatal;
     this.cause = params.cause;
   }
 }
@@ -63,6 +51,7 @@ export type HandlerResult =
   | {
       ok: true;
       log?: HandlerLog;
+      change?: SubscriptionChange;
     }
   | {
       ok: false;

@@ -76,7 +76,10 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
     // 顧客削除で途中失敗時も契約を終了する。価格・商品はアーカイブする。
     await stripe.customers.del(customer.id);
     if (price) {
-      await stripe.products.update(String(price.product), { default_price: '', active: false });
+      await stripe.products.update(typeof price.product === 'string' ? price.product : price.product.id, {
+        default_price: '',
+        active: false,
+      });
       await stripe.prices.update(price.id, { active: false });
     }
   }
