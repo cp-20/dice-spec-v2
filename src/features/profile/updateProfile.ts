@@ -67,5 +67,6 @@ export const updateProfile = async (firestore: Firestore, uid: string, changes: 
     for (const analysis of group) batch.update(analysis.ref, { owner });
     await batch.commit();
   }
-  return previousAvatarUrl;
+  // トランザクションの再試行では、すでに新しいURLを読み取ることがある。
+  return previousAvatarUrl === owner.avatarUrl ? undefined : previousAvatarUrl;
 };

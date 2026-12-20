@@ -81,6 +81,20 @@ test('同じ画像欄を続けて更新すると、各保存が実際に置き�
   expect(previous).not.toContain(current);
 });
 
+test('保存済みのアバターURLで再試行しても、その画像を削除対象にせず、未反映の解析を同期する', async () => {
+  const id = firebase.uid();
+  const avatarUrl = 'https://example.invalid/current.png';
+  await firebase.seedUser({ avatarUrl, analysisCount: 1 });
+  await firebase.seedMany([seedAnalysis('saved', id)]);
+  const firestore = getFirebaseFirestore();
+
+  expect(await updateProfile(firestore, id, { avatarUrl })).toBeUndefined();
+  expect((await read('analyses/saved'))?.owner.avatarUrl).toBe(avatarUrl);
+  expect(await updateProfile(firestore, id, { name: '変更後' })).toBeUndefined();
+  expect(await read('users/' + id)).toMatchObject({ name: '変更後', avatarUrl });
+  expect((await read('analyses/saved'))?.owner).toMatchObject({ name: '変更後', avatarUrl });
+});
+
 test('プロフィールの再試行では反映済みの作成者の日時を変えず、未反映分と旧形式だけを同期する', async () => {
   const id = firebase.uid();
   await firebase.seedUser({ name: '変更後', avatarUrl: null, analysisCount: 7 });
