@@ -21,10 +21,13 @@ for (const route of ['/dice', '/expect', '/analyze-logs', '/ccfolia', '/pricing'
     await page.waitForLoadState('networkidle');
     expect(prefetched).toEqual([]);
     const sources = await Promise.all(scripts.map((response) => response.text()));
-    // チャンク名はビルドごとに変わる。実際に読み込んだSDKの接続先で判定する。
-    expect(sources.some((source) => source.includes('identitytoolkit.googleapis.com'))).toBe(true);
-    expect(sources.some((source) => source.includes('firestore.googleapis.com'))).toBe(false);
-    expect(sources.some((source) => source.includes('firebasestorage.googleapis.com'))).toBe(false);
+    // 共通モジュールには全SDKの名前があるため、各SDKが持つ接続先の文字列リテラルを調べる。
+    const hosts = sources.flatMap((source) =>
+      Array.from(source.matchAll(/["'`]([\w.-]+\.googleapis\.com)["'`]/g), ([, host]) => host),
+    );
+    expect(hosts).toContain('identitytoolkit.googleapis.com');
+    expect(hosts).not.toContain('firestore.googleapis.com');
+    expect(hosts).not.toContain('firebasestorage.googleapis.com');
 
     if (route === '/ccfolia' || route === '/blogs') return;
     const link = page.locator('nav:visible a[href="/ccfolia"]');
