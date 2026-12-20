@@ -30,7 +30,7 @@ const AppLayout: FC<AppLayout> = ({ children }) => {
       <Header account={<AuthWidget />} />
       <div className="flex min-h-0 flex-1">
         <SideNavigation active={active} className="h-full max-md:w-fit max-md:hidden" />
-        <div className="overflow-y-auto flex-1 h-full">
+        <div data-page-scroll className="relative min-w-0 flex-1 overflow-y-auto">
           <div className="flex h-full flex-col">
             <main className="flex-1 p-8 max-sm:px-4 w-full max-w-6xl mx-auto">{children}</main>
             <Footer className="max-sm:hidden" />

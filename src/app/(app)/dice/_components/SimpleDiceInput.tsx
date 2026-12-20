@@ -17,7 +17,7 @@ export const SimpleDiceInput: FC = () => {
   const { input, changeCount, rollInput } = useSimpleDiceInput();
 
   return (
-    <div className="grid h-12 grid-cols-3 gap-3">
+    <div className="grid auto-rows-[3rem] grid-cols-3 gap-3 @max-xs:grid-cols-2 @max-[16rem]:grid-cols-1">
       <div className="flex items-center rounded-md border">
         <Button
           variant="ghost"
@@ -42,7 +42,7 @@ export const SimpleDiceInput: FC = () => {
         </Button>
       </div>
       <FacesSelect />
-      <Button className="h-full text-base font-semibold" onClick={rollInput}>
+      <Button className="h-full text-base font-semibold @max-xs:col-span-full" onClick={rollInput}>
         振る
       </Button>
     </div>
@@ -70,20 +70,20 @@ const FacesSelect: FC = () => {
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          className="h-full justify-between px-3 text-xl font-semibold tabular-nums"
+          className="h-full justify-between gap-1 px-2 text-xl font-semibold tabular-nums"
           aria-label={`ダイスの面数: ${input.faces}`}
         >
           D{input.faces}
           <IconChevronDown className="size-4 text-slate-500" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-64 space-y-3 p-3">
-        <div className="grid grid-cols-3 gap-2">
+      <PopoverContent className="@container w-64 space-y-3 p-3">
+        <div className="grid grid-cols-3 gap-2 @max-[13rem]:grid-cols-2">
           {facesOptions.map((faces) => (
             <Button
               key={faces}
               variant="outline"
-              className={cn('h-11 font-semibold', faces === input.faces && 'border-slate-400 bg-slate-100')}
+              className={cn('h-11 px-1 font-semibold', faces === input.faces && 'border-slate-400 bg-slate-100')}
               aria-pressed={faces === input.faces}
               onClick={() => select(faces)}
             >
@@ -92,15 +92,15 @@ const FacesSelect: FC = () => {
           ))}
         </div>
         <form
-          className="flex gap-2"
+          className="flex gap-2 @max-[13rem]:flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            const faces = Math.trunc(Number(customFaces));
-            if (!Number.isNaN(faces)) select(faces);
+            select(Number(customFaces));
           }}
         >
           <Input
             type="number"
+            required
             inputMode="numeric"
             {...SIMPLE_DICE_FACES_RANGE}
             value={customFaces}

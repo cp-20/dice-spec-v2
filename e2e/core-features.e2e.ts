@@ -27,13 +27,6 @@ const additionalLogHtml = `<!DOCTYPE html>
   </body>
 </html>`;
 
-test('シンプルダイスを振ると結果を表示する', async ({ page }) => {
-  await page.goto('/dice');
-  await page.getByRole('button', { name: '1D6', exact: true }).click();
-
-  await expect(page.getByText(/^1D6 => [1-6]\[[1-6]\] => [1-6]$/)).toBeVisible();
-});
-
 test('個数と面数を選んで好きなダイスを振れる', async ({ page }) => {
   await page.goto('/dice');
   // プリセットを振ると個数と面数にも反映する。

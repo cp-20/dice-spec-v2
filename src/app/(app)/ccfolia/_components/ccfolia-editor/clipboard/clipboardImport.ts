@@ -5,8 +5,8 @@ import { parseCcfoliaClipboardCharacter } from '@/features/ccfolia/model';
 import { toast } from '@/shared/components/ui/use-toast';
 import { isExpectedClipboardFailure } from '@/shared/lib/clientException';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
 import { formPortAtom } from '../character-form/editorForm';
 import {

@@ -1,12 +1,13 @@
-import D3 from '/public/assets/images/D3.svg?react';
-import D4 from '/public/assets/images/D4.svg?react';
-import D6 from '/public/assets/images/D6.svg?react';
-import D8 from '/public/assets/images/D8.svg?react';
-import D12 from '/public/assets/images/D12.svg?react';
-import D20 from '/public/assets/images/D20.svg?react';
 import clsx from 'clsx';
 import type { ComponentProps, FC, ReactNode } from 'react';
 import { twMerge } from 'tailwind-merge';
+
+import D3 from '@/shared/assets/D3.svg?react';
+import D4 from '@/shared/assets/D4.svg?react';
+import D6 from '@/shared/assets/D6.svg?react';
+import D8 from '@/shared/assets/D8.svg?react';
+import D12 from '@/shared/assets/D12.svg?react';
+import D20 from '@/shared/assets/D20.svg?react';
 
 import styles from './Dice.module.css';
 
@@ -72,7 +73,7 @@ export const DiceD20: FC<DiceProps> = ({ count, ...props }) => <DiceD10Base coun
 
 export const DiceD100: FC<DiceProps> = ({ count, className, ...props }) => (
   <div className={twMerge('h-12', className)} {...props}>
-    <DiceD10Base count={count === 100 ? '00' : `0${Math.floor(count / 10)}`} />
+    <DiceD10Base count={String(Math.floor((count % 100) / 10) * 10).padStart(2, '0')} />
     <DiceD10Base count={count % 10} className="-ml-3" />
   </div>
 );

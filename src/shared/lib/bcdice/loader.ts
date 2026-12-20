@@ -6,7 +6,8 @@ const loader = new DynamicLoader();
 
 export const gameSystems = loader
   .listAvailableGameSystems()
-  .toSorted((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+  .slice()
+  .sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
 
 export const gameSystemsById = new Map(gameSystems.map((system) => [system.id, system]));
 

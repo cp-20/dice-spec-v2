@@ -6,12 +6,11 @@ import { Button } from '@/shared/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
 import { captureClientException } from '@/shared/lib/sentryClient';
 import { sendGameSystemRequest } from '@/shared/lib/webhook';
 
 export const useGameSystemRequestDialog = () => {
-  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [system, setSystem] = useState('');
   const [logFile, setLogFile] = useState<File | null>(null);

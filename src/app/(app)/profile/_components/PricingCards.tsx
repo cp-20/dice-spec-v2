@@ -12,11 +12,11 @@ import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
 import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
 import { Button } from '@/shared/components/ui/button';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendEventBeforeNavigation } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 import { cn } from '@/shared/lib/shadcn-utils';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 const MONTHLY_PRICE = PRO_PRICE_JPY.monthly;
 const YEARLY_PRICE = PRO_PRICE_JPY.yearly;
@@ -32,12 +32,10 @@ const proFeatures = [
 ];
 
 export const PricingCards = () => {
-  const { toast } = useToast();
   const { authUser } = useFirebaseAuth();
   const { me } = useMeStore();
   const [interval, setInterval] = useState<BillingInterval>('yearly');
   const [loading, setLoading] = useState(false);
-  const { sendEventBeforeNavigation } = useGoogleAnalytics();
 
   const handleUpgrade = async () => {
     setLoading(true);

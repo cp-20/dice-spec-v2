@@ -33,22 +33,21 @@ export const sendGoogleAnalyticsEvent = (event: string, input: EventInput = {}) 
   }
 };
 
-const sendGoogleAnalyticsEventBeforeNavigation = (event: string, parameters: EventParameters, navigate: () => void) => {
+export const sendEventBeforeNavigation = (event: string, parameters: EventParameters, navigate: () => void) => {
   if (!window.googleAnalyticsLoaded) {
     navigate();
     return;
   }
 
   let navigated = false;
-  let timeoutId: number | undefined;
   const navigateOnce = () => {
     if (navigated) return;
     navigated = true;
-    if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    window.clearTimeout(timeoutId);
     navigate();
   };
 
-  timeoutId = window.setTimeout(navigateOnce, NAVIGATION_EVENT_TIMEOUT);
+  const timeoutId = window.setTimeout(navigateOnce, NAVIGATION_EVENT_TIMEOUT);
   const sent = sendGoogleAnalyticsEvent(event, {
     ...parameters,
     transport_type: 'beacon',
@@ -57,8 +56,3 @@ const sendGoogleAnalyticsEventBeforeNavigation = (event: string, parameters: Eve
   });
   if (!sent) navigateOnce();
 };
-
-export const useGoogleAnalytics = () => ({
-  sendEvent: sendGoogleAnalyticsEvent,
-  sendEventBeforeNavigation: sendGoogleAnalyticsEventBeforeNavigation,
-});

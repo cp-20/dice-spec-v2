@@ -71,6 +71,9 @@ test('確率分布は離散的な出目でも目標範囲を塗り分け、再�
   await page.getByRole('button', { name: '計算', exact: true }).click();
   await expect(chart.locator('circle[fill="#64748b"]')).toHaveCount(1);
   await expect(chart.locator('text').filter({ hasText: /^7$/ })).toBeVisible();
+  const labels = chart.locator('text').filter({ hasText: /%$/ });
+  await expect(labels.first()).toHaveText('0%');
+  await expect(labels.last()).toHaveText('100%');
 });
 
 test('密な確率分布は点マーカーを増やさず、狭い画面でもコンテナ内に収まる', async ({ page }) => {

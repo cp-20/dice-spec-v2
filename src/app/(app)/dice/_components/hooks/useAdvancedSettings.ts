@@ -1,23 +1,19 @@
-import { atom } from 'jotai';
+import { useAtom } from 'jotai';
 
 import { type AdvancedSettings, AdvancedSettingsFormSchema } from '@/app/(app)/dice/_components/advancedSettingsSchema';
-import { useLocalStorageAtom } from '@/shared/lib/useLocalStorage';
+import { atomWithLocalStorage } from '@/shared/lib/atomWithLocalStorage';
 
-const advancedSettingsAtom = atom<AdvancedSettings>({
-  showHelp: true,
-  playSound: false,
-  volume: 50,
-});
+const advancedSettingsAtom = atomWithLocalStorage<AdvancedSettings>(
+  'dice-advanced-settings',
+  {
+    showHelp: true,
+    playSound: false,
+    volume: 50,
+  },
+  AdvancedSettingsFormSchema,
+);
 
 export const useAdvancedSettings = () => {
-  const [advancedSettings, setAdvancedSettings] = useLocalStorageAtom(
-    'dice-advanced-settings',
-    advancedSettingsAtom,
-    AdvancedSettingsFormSchema,
-  );
-
-  return {
-    advancedSettings,
-    setAdvancedSettings,
-  };
+  const [advancedSettings, setAdvancedSettings] = useAtom(advancedSettingsAtom);
+  return { advancedSettings, setAdvancedSettings };
 };

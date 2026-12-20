@@ -17,8 +17,8 @@ import {
 } from '@/features/ccfolia/model';
 import { toast } from '@/shared/components/ui/use-toast';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
 import { editorContentVersionAtom, formPortAtom, formSnapshotAtom } from '../character-form/editorForm';
 import {

@@ -6,12 +6,13 @@ import { NavigationProgress } from '@/shared/components/elements/NavigationProgr
 import { ServiceWorkerRegistration } from '@/shared/components/elements/ServiceWorkerRegistration';
 import { WebVitals } from '@/shared/components/elements/WebVitals';
 import { GoogleAnalytics } from '@/shared/components/GoogleAnalytics';
+import { clientEnv, testEnv } from '@/shared/lib/env';
 
 const RootLayout: FC<{ children: ReactNode }> = ({ children }) => {
   return (
     <html lang="ja" className="h-full">
       <body className={clsx('h-full flex flex-col text-slate-700 font-(family-name:--font-main)')}>
-        <GoogleAnalytics />
+        {!testEnv && <GoogleAnalytics measurementId={clientEnv.googleAnalyticsId} />}
         <WebVitals />
         <NavigationProgress />
         <ServiceWorkerRegistration />

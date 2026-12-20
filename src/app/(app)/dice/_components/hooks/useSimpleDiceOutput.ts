@@ -1,6 +1,6 @@
-import { atom, useAtom } from 'jotai';
+import { atom, useAtomValue } from 'jotai';
 
-type simpleDiceOutputAtom = {
+type SimpleDiceOutput = {
   key: string;
   // dice はダイスの面数
   result: { dice: string; result: number[] }[];
@@ -8,13 +8,10 @@ type simpleDiceOutputAtom = {
   resultStr: string;
 };
 
-const simpleDiceOutputHistoryAtom = atom<simpleDiceOutputAtom[]>([]);
+// 個々のダイスを描画するのは最新の1回だけ。履歴は全出目と合計を含む表示文を新しい順に残す。
+export const simpleDiceOutputAtom = atom<{
+  latestOutput: SimpleDiceOutput | null;
+  history: Pick<SimpleDiceOutput, 'key' | 'resultStr'>[];
+}>({ latestOutput: null, history: [] });
 
-export const useSimpleDiceOutput = () => {
-  const [history, setHistory] = useAtom(simpleDiceOutputHistoryAtom);
-  const setOutput = (output: simpleDiceOutputAtom) => {
-    setHistory((prev) => [...prev, output]);
-  };
-  const latestOutput = history[history.length - 1] ?? null;
-  return { latestOutput, history, setOutput };
-};
+export const useSimpleDiceOutput = () => useAtomValue(simpleDiceOutputAtom);

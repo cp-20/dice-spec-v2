@@ -2,40 +2,40 @@
 
 import { areaY } from '@tanstack/charts/area';
 import { crosshair } from '@tanstack/charts/crosshair';
+import { dot } from '@tanstack/charts/dot';
+import { focusGroupX, focusNearestX } from '@tanstack/charts/focus';
 import { lineY } from '@tanstack/charts/line';
-import { Chart } from '@tanstack/charts/react/core';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { scalePoint } from '@tanstack/charts/scales/point';
 import { defineChart } from '@tanstack/charts/scene';
 import { type FC, useMemo } from 'react';
 
-import type { DiceExpecterResult } from '@/features/dice-expectation/expecter';
-import { chartRenderer, commonChartAxis, commonChartOption, probabilityFormat } from '@/shared/lib/commonChartOption';
+import type { SuccessExpectResult } from '@/features/dice-expectation/expecter';
+import { InteractiveChart } from '@/shared/components/elements/InteractiveChart';
+import { commonChartAxis, commonChartOption, probabilityFormat } from '@/shared/lib/commonChartOption';
 
-export const ExpectResultDistributionChartView: FC<{ result: DiceExpecterResult }> = ({ result }) => {
+const target = { fill: 'rgba(51, 65, 85, 0.5)', stroke: '#334155' };
+const central = { fill: 'rgba(100, 116, 139, 0.5)', stroke: '#64748b' };
+const tail = { fill: 'rgba(100, 116, 139, 0.2)', stroke: '#94a3b8' };
+
+export const ExpectResultDistributionChartView: FC<{ result: SuccessExpectResult; command?: string }> = ({
+  result,
+  command,
+}) => {
   const definition = useMemo(() => {
-    if (!result.success) return null;
-
     const points = Object.entries(result.distribution)
       .sort(([a], [b]) => Number(a) - Number(b))
       .map(([value, probability]) => ({ value, probability }));
 
-    const color = (left: number, right: number) => {
-      if (
-        result.withTarget &&
-        ((result.target.sign === '<=' && right <= result.target.value) ||
-          (result.target.sign === '>=' && left >= result.target.value))
-      ) {
-        return 'rgba(51, 65, 85, 0.5)';
+    const color = (left: number, right = left) => {
+      if (result.withTarget && result.target.boundary !== null) {
+        const { sign, boundary } = result.target;
+        if (sign === '<=' ? right <= boundary : left >= boundary) return target;
       }
-      if (left >= result.CI.min && right <= result.CI.max) return 'rgba(100, 116, 139, 0.5)';
-      return 'rgba(100, 116, 139, 0.2)';
+      return left >= result.CI.min && right <= result.CI.max ? central : tail;
     };
 
-    const segments: { points: typeof points; color: string }[] = [];
-    if (points.length === 1) {
-      segments.push({ points, color: color(Number(points[0].value), Number(points[0].value)) });
-    }
+    const segments: { points: typeof points; color: typeof target }[] = [];
     for (let i = 1; i < points.length; i++) {
       const left = points[i - 1];
       const right = points[i];
@@ -45,27 +45,33 @@ export const ExpectResultDistributionChartView: FC<{ result: DiceExpecterResult 
       else segments.push({ points: [left, right], color: segmentColor });
     }
 
+    // 線の両端を使って点も描くと、達成する出目が1つのときに色が付かず、区間の境界では点が重なる。
+    // 点が重なる密な分布は線だけで描き、SVG要素数を抑える。
+    const markers =
+      points.length <= 100
+        ? [tail, central, target].map((style) =>
+            dot(
+              points.filter(({ value }) => color(Number(value)) === style),
+              {
+                x: 'value',
+                y: 'probability',
+                fill: style.stroke,
+                r: 2.5,
+              },
+            ),
+          )
+        : [];
+
     return defineChart({
       ...commonChartOption,
       // 密な分布でもフォーカス用の要素を出目ごとに生成せず、ガイドを1つ描く。
       focusRing: false,
       marks: [
-        ...segments.flatMap(({ points: segmentPoints, color: segmentColor }) => [
-          areaY(segmentPoints, { x: 'value', y: 'probability', fill: segmentColor, fillOpacity: 0.55 }),
-          lineY(segmentPoints, {
-            x: 'value',
-            y: 'probability',
-            stroke:
-              segmentColor === 'rgba(51, 65, 85, 0.5)'
-                ? '#334155'
-                : segmentColor === 'rgba(100, 116, 139, 0.5)'
-                  ? '#64748b'
-                  : '#94a3b8',
-            strokeWidth: 2.5,
-            // 点が重なる密な分布は線だけで描き、SVG要素数を抑える。
-            points: points.length <= 100,
-          }),
+        ...segments.flatMap(({ points: segmentPoints, color: { fill, stroke } }) => [
+          areaY(segmentPoints, { x: 'value', y: 'probability', fill, fillOpacity: 0.55 }),
+          lineY(segmentPoints, { x: 'value', y: 'probability', stroke, strokeWidth: 2.5 }),
         ]),
+        ...markers,
         crosshair({
           y: false,
           stroke: '#94a3b8',
@@ -78,15 +84,17 @@ export const ExpectResultDistributionChartView: FC<{ result: DiceExpecterResult 
         x: { ...commonChartAxis, grid: false, scale: scalePoint<string>().domain(points.map(({ value }) => value)) },
         y: {
           ...commonChartAxis,
-          scale: scaleLinear,
-          nice: 5,
+          scale: scaleLinear()
+            .domain([0, points.reduce((max, point) => Math.max(max, point.probability), 0)])
+            .nice(5),
           axis: {
             ...commonChartAxis.axis,
             ticks: { ...commonChartAxis.axis.ticks, format: (value: number) => probabilityFormat.format(value) },
           },
         },
       },
-      focus: 'nearest-x',
+      // 点・線・塗りを別々に選ばず、タップも矢印キーも同じ出目を1つの候補にする。
+      focus: { ...focusNearestX, navigation: (points) => focusGroupX.navigation(points) },
       tooltip: {
         ...commonChartOption.tooltip,
         content: ([point]) => ({
@@ -97,25 +105,6 @@ export const ExpectResultDistributionChartView: FC<{ result: DiceExpecterResult 
     });
   }, [result]);
 
-  if (!definition || !result.success) return <div className="h-75" />;
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <span className="font-medium">確率分布</span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-sm bg-slate-400/50" />
-          信頼区間 (P95): {result.CI.min}~{result.CI.max}
-        </span>
-        {result.withTarget && (
-          <span className="inline-flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-sm bg-slate-700/70" />
-            目標範囲: {result.target.value}
-            {result.target.sign === '>=' ? '以上' : '以下'}
-          </span>
-        )}
-      </div>
-      <Chart definition={definition} renderer={chartRenderer} height={300} ariaLabel="確率分布" />
-    </div>
-  );
+  // 式を変えた直後に前の出目を選択できないよう、読み込み状態を保ったまま描画だけを作り直す。
+  return <InteractiveChart key={command} definition={definition} ariaLabel="確率分布" />;
 };

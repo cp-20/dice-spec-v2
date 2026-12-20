@@ -22,7 +22,7 @@ export const generateMetadata: MetadataGenerator = async () => {
 
 export const viewport = viewportGenerator();
 
-const DicePage: NextPage = async () => {
+const DicePage: NextPage = () => {
   return (
     <div className="space-y-12">
       <div>
@@ -38,7 +38,7 @@ const DicePage: NextPage = async () => {
         simpleTabContent={
           <div className="space-y-12">
             <SimpleDiceOutput />
-            <div className="max-w-xl space-y-3">
+            <div className="@container max-w-xl space-y-3">
               <SimpleDiceInput />
               <SimpleDiceQuickInput />
             </div>

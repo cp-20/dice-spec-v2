@@ -4,8 +4,8 @@ import { IconUpload, IconX } from '@tabler/icons-react';
 import { type FC, useCallback, useRef } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
-import { useToast } from '@/shared/components/ui/use-toast';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
+import { toast } from '@/shared/components/ui/use-toast';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
 import { useDropzone } from './hooks/useDropzone';
 import { useLogFiles } from './hooks/useLogAnalysis';
@@ -20,9 +20,7 @@ const uploadErrors = {
 
 export const UploadLogFileButton: FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { toast } = useToast();
   const { logFiles, isImporting, importFiles, clearLogs } = useLogFiles();
-  const { sendEvent } = useGoogleAnalytics();
 
   const dropHandler = useCallback(
     async (files: File[]) => {
@@ -36,10 +34,10 @@ export const UploadLogFileButton: FC = () => {
           variant: 'destructive',
         });
       }
-      sendEvent('upload_log', { file_count: files.length - failures.length });
+      sendGoogleAnalyticsEvent('upload_log', { file_count: files.length - failures.length });
       if (inputRef.current) inputRef.current.value = '';
     },
-    [importFiles, isImporting, sendEvent, toast],
+    [importFiles, isImporting],
   );
 
   const { containerProps, inputProps, isDraggedOver } = useDropzone(dropHandler);

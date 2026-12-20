@@ -17,7 +17,7 @@ export const BottomNavigation: FC<ComponentProps<'nav'> & BottomNavigationProps>
   className,
   ...props
 }) => (
-  <nav className={twMerge('flex border-t', className)} {...props}>
+  <nav aria-label="主要機能" className={twMerge('flex border-t', className)} {...props}>
     {navLinks
       .filter((link) => !link.sideNavOnly)
       .map(({ label, href, icon }) => (

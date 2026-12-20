@@ -2,14 +2,14 @@ import { useAtomValue } from 'jotai';
 import { nanoid } from 'nanoid';
 import { useCallback, useTransition } from 'react';
 
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
 import { getFirebaseStorage } from '@/shared/lib/firebase/client';
 import { SHARED_IMAGE_SCOPES } from '@/shared/lib/firebase/storage/paths';
 import { uploadSharedImageToStorage } from '@/shared/lib/firebase/storage/sharedImages';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { round } from '@/shared/lib/round';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { encodeOgImageId } from '../og';
 import { getShareUrl, type ShareDestination } from '../shareUrl';
@@ -21,11 +21,9 @@ export const useShareAnalysisResultImage = () => {
   const [isSharingImage, startTransition] = useTransition();
   const storage = getFirebaseStorage();
   const { authUser } = useFirebaseAuth();
-  const { toast } = useToast();
   const { character } = useCharacterSelect();
   const result = useCharacterLogAnalysis(character);
   const sharingImageDataUrl = useAtomValue(sharingImageDataUrlAtom);
-  const { sendEvent } = useGoogleAnalytics();
 
   const shareImage = useCallback(
     (destination: ShareDestination, onCompleted?: () => void) => {
@@ -57,17 +55,17 @@ export const useShareAnalysisResultImage = () => {
               imageId,
               sharingImageDataUrl,
             );
-            sendEvent('shareImage', imageUrl);
+            sendGoogleAnalyticsEvent('shareImage', imageUrl);
             url += `?ogp=${encodeOgImageId(imageId)}`;
           } else {
-            sendEvent('shareImage', '');
+            sendGoogleAnalyticsEvent('shareImage', '');
           }
 
           window.open(getShareUrl(destination, text, url), '_blank', 'noopener,noreferrer');
 
           onCompleted?.();
         } catch (err) {
-          sendEvent('shareImageFailed');
+          sendGoogleAnalyticsEvent('shareImageFailed');
           console.error(err);
           captureClientException(err);
 
@@ -79,7 +77,7 @@ export const useShareAnalysisResultImage = () => {
         }
       });
     },
-    [authUser, result, sendEvent, sharingImageDataUrl, storage, toast],
+    [authUser, result, sharingImageDataUrl, storage],
   );
 
   return { isSharingImage, shareImage };

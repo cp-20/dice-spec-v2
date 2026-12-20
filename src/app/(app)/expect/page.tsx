@@ -18,11 +18,9 @@ const inlineCommandRegex = /`((?:[^`]|\\`)+)`/g;
 const insertInlineCommand = (value: string) => {
   const result = [];
 
-  let match = null;
   let index = 0;
   let key = 0;
-  // biome-ignore lint/suspicious/noAssignInExpressions: hack
-  while ((match = inlineCommandRegex.exec(value)) !== null) {
+  for (const match of value.matchAll(inlineCommandRegex)) {
     const [inlineCommand] = match;
     result.push(<Fragment key={key++}>{value.slice(index, match.index)}</Fragment>);
     result.push(<InlineCommand key={key++}>{inlineCommand.slice(1, -1)}</InlineCommand>);
