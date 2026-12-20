@@ -11,3 +11,20 @@ test('配信対象には本番ビルドのJSと公開ファイルが入り、配
   expect(icon.status()).toBe(200);
   expect(manifest['/icon.svg']).toEqual(describeAsset('/icon.svg', await icon.body()));
 });
+
+test('画像配信は512pxのPNGを指定幅のWebPに変換する', async ({ page, request }) => {
+  const response = await request.get('/_next/image?url=%2Ficon-512.png&w=128&q=75', {
+    headers: { Accept: 'image/webp' },
+  });
+  expect(response.headers()['content-type']).toBe('image/webp');
+  const size = await page.evaluate(
+    async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    },
+    'data:image/webp;base64,' + (await response.body()).toString('base64'),
+  );
+  expect(size).toEqual([128, 128]);
+});
