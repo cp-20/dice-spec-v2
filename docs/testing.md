@@ -10,7 +10,7 @@
 
 ## インテグレーションテスト
 
-外部サービスを必要としないテストは `pnpm test`、Firebase に接続する `*.emulator.test.ts` は `pnpm test:integration` で実行する。後者は Java 21 以上が必要で、Firebase CLI が Auth・Firestore Emulator の起動と終了を管理する。CI でも実行する。接続先は [firebase/firebase-integration.json](../firebase/firebase-integration.json) を正本とし、E2E・Rules 用とは別のポートを使う。データ初期化が競合しないよう、テストファイルは直列に実行する。
+外部サービスを必要としないテストは `pnpm test`、Firebase に接続する `*.emulator.test.ts` は `pnpm test:integration` で実行する。後者は [指定バージョンのJava](../.java-version) が必要で、Firebase CLI が Auth・Firestore Emulator の起動と終了を管理する。CI でも実行する。接続先は [firebase/firebase-integration.json](../firebase/firebase-integration.json) を正本とし、E2E・Rules 用とは別のポートを使う。データ初期化が競合しないよう、テストファイルは直列に実行する。
 
 テストは専用の demo プロジェクトを使い、認証ユーザーとデータをテストごとに分離し、終了時に破棄する。初期データの投入だけ Rules を無効化してよいが、検証対象の操作はアプリの実装と Rules を通す。エミュレータが起動できない場合は失敗させ、スキップやモックへ自動的に切り替えない。
 
@@ -25,15 +25,8 @@
 
 ## Firebase Rules テスト
 
-Firebase Emulator を使う Rules テストは、次のファイルが変更された場合に実行する。
-
-- `firebase/*.rules`
-- `firebase/*.rules.test.ts`
-- `firebase/test/**`
-- `firebase/firebase.json`
-- `src/shared/lib/env.ts` のテスト用 Firebase 設定
-
-アプリケーション実装や通常の単体テストだけを変更した場合は再実行しない。通常のテストと Rules テストは次のコマンドで分けて実行する。
+CIでFirebase Rulesのテストを実行する条件は、[CIの変更検出](../.github/workflows/ci.yml) で定義する。
+通常のテストとRulesのテストは次のコマンドで分けて実行する。
 
 ```sh
 pnpm test
@@ -44,7 +37,7 @@ Firebase Emulator の環境変数とデフォルト値は [src/shared/lib/env.ts
 
 ## Stripe E2E
 
-`STRIPE_E2E_SECRET_KEY` に専用 Stripe Sandbox のテストキーを設定して `pnpm test:e2e:stripe` を実行する。Java 21 以上と Stripe CLI が必要。Firebase Emulator・Stripe CLI の Webhook 転送・Workers の本番ビルドを起動し、実際の Sandbox 契約作成と解約から Firestore 更新、ブラウザ表示、再読み込み後の状態まで検証する。署名の欠落・不正な署名による契約状態の変更も拒否されることを確認する。
+`STRIPE_E2E_SECRET_KEY` に専用 Stripe Sandbox のテストキーを設定して `pnpm test:e2e:stripe` を実行する。[指定バージョンのJava](../.java-version) と Stripe CLI が必要。Firebase Emulator・Stripe CLI の Webhook 転送・Workers の本番ビルドを起動し、実際の Sandbox 契約作成と解約から Firestore 更新、ブラウザ表示、再読み込み後の状態まで検証する。署名の欠落・不正な署名による契約状態の変更も拒否されることを確認する。
 
 通常の E2E と接続ポートを分け、設定は [firebase/firebase-stripe-e2e.json](../firebase/firebase-stripe-e2e.json) を正本とする。実行ごとに顧客・商品・価格を作り、終了時に顧客と契約を削除して商品と価格をアーカイブする。本番キーは拒否し、接続障害や認証切れはテストを失敗させる。試用期間内に解約するため、決済完了画面や有料請求の成功までは検証しない。
 

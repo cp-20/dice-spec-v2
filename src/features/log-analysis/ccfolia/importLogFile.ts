@@ -32,32 +32,32 @@ const readFile = (file: File) =>
     reader.readAsArrayBuffer(file);
   });
 
-export const importLogFile = async (file: File): Promise<ImportedLogFile> => {
+export const importLogFile = async (file: File, { maxBytes = MAX_LOG_FILE_BYTES } = {}): Promise<ImportedLogFile> => {
   const zip = /\.zip$/i.test(file.name);
   if (!zip && !isLogName(file.name)) throw new LogImportError('unsupported');
-  if (file.size > MAX_LOG_FILE_BYTES) throw new LogImportError('too-large');
+  if (file.size > maxBytes) throw new LogImportError('too-large');
   const bytes = new Uint8Array(await readFile(file));
   let sources: StructuredLog[][];
   if (zip) {
     const { unzip } = await import('fflate');
     const entries = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
       let total = 0;
-      try {
-        unzip(
-          bytes,
-          {
-            filter: (entry) => {
-              if (!isLogName(entry.name) || entry.name.split('/').some((part) => part.startsWith('.'))) return false;
-              total += entry.originalSize;
-              if (total > MAX_LOG_FILE_BYTES) throw new LogImportError('too-large');
-              return true;
-            },
+      unzip(
+        bytes,
+        {
+          filter: (entry) => {
+            if (!isLogName(entry.name) || entry.name.split('/').some((part) => part.startsWith('.'))) return false;
+            total += entry.originalSize;
+            if (total > maxBytes) throw new LogImportError('too-large');
+            return true;
           },
-          (error, data) => (error ? reject(new LogImportError('invalid')) : resolve(data)),
-        );
-      } catch (error) {
-        reject(error instanceof LogImportError ? error : new LogImportError('invalid'));
-      }
+        },
+        (error, data) => (error ? reject(error) : resolve(data)),
+      );
+    }).catch((error: unknown) => {
+      // fflate はサイズ判定で投げた例外も展開エラーと同じコールバックで返す。
+      if (error instanceof LogImportError) throw error;
+      throw new LogImportError('invalid');
     });
     const logEntries = Object.entries(entries);
     const allTabs = logEntries.filter(([name]) => /\[すべて\](?:_\d+)?\.html?$/i.test(name));

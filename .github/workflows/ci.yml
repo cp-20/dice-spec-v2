@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version-file: .java-version
       - uses: ./.github/actions/setup
       - run: pnpm test:integration
 
@@ -64,7 +64,7 @@ jobs:
         run: |
           if ! git cat-file -e "${CI_BASE_SHA}^{commit}"; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/([^/]+\.rules(\.test\.ts)?|firebase\.json|test/.*)$|^src/shared/lib/env\.ts$|^(package\.json|pnpm-lock\.yaml|\.github/actions/setup/.*)$' > /dev/null; then
+          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/([^/]+\.rules(\.test\.ts)?|firebase\.json|test/.*)$|^src/shared/lib/env\.ts$|^(\.java-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|\.github/actions/setup/.*)$' > /dev/null; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           else
             echo 'changed=false' >> "$GITHUB_OUTPUT"
@@ -75,7 +75,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version-file: .java-version
       - uses: ./.github/actions/setup
         if: steps.changes.outputs.changed == 'true'
       - if: steps.changes.outputs.changed == 'true'
@@ -90,7 +90,7 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version-file: .java-version
         background: true
       - uses: ./.github/actions/setup
       - wait: java

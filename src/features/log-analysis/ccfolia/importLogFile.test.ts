@@ -4,7 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 
 import { detectSystem } from './detector';
 import { parseHtmlLog } from './htmlParser';
-import { importLogFile, MAX_LOG_FILE_BYTES } from './importLogFile';
+import { importLogFile } from './importLogFile';
 import { analyzeCcfoliaLog } from './index';
 import { parseJsonLog } from './jsonParser';
 import { mergeStructuredLogs } from './structuredLog';
@@ -145,14 +145,17 @@ for (const [file, code] of [
   });
 }
 
-test('大きすぎるファイルとZIP展開サイズを読み込み前に拒否する', async () => {
-  const file = new File(['x'], 'large.json');
-  Object.defineProperty(file, 'size', { value: MAX_LOG_FILE_BYTES + 1 });
-  await expect(importLogFile(file)).rejects.toMatchObject({ code: 'too-large' });
-  const data = zipSync({ 'large.json': strToU8('{}') });
-  const view = new DataView(data.buffer);
-  for (let i = 0; i < data.length - 4; i++) {
-    if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, MAX_LOG_FILE_BYTES + 1, true);
-  }
-  await expect(importLogFile(new File([data], 'large.zip'))).rejects.toMatchObject({ code: 'too-large' });
+test('ファイルは上限と同じバイト数まで読み込める', async () => {
+  const file = new File([json], 'log.json');
+  await expect(importLogFile(file, { maxBytes: file.size })).resolves.toMatchObject({ name: 'log.json' });
+  await expect(importLogFile(file, { maxBytes: file.size - 1 })).rejects.toMatchObject({ code: 'too-large' });
+});
+
+test('ZIPは読み込むログの展開後の合計で上限を判定する', async () => {
+  const log = json + ' '.repeat(1024);
+  const file = archive({ 'first.json': log, 'second.json': log, '.hidden.json': log, 'note.txt': log });
+  const total = strToU8(log).length * 2;
+  expect(file.size).toBeLessThan(total);
+  await expect(importLogFile(file, { maxBytes: total })).resolves.toMatchObject({ name: 'session.zip' });
+  await expect(importLogFile(file, { maxBytes: total - 1 })).rejects.toMatchObject({ code: 'too-large' });
 });

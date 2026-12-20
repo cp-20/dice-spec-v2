@@ -12,7 +12,6 @@ export const getStripeClient = () => {
     ({ default: Stripe }) =>
       new Stripe(runtimeEnv.stripe.secretKey, {
         httpClient: Stripe.createFetchHttpClient(),
-        apiVersion: '2026-10-28.endive',
       }),
   );
   return stripePromise;
