@@ -51,11 +51,13 @@ async function bootstrapAssets(version) {
     if (!entry) throw new Error(`旧アセットの一覧が見つかりません: ${name}`);
     return Buffer.from(entry.content_base64, 'base64').toString('utf8');
   });
-  const paths = [...new Set([...modules.join('\n').matchAll(/"\/?(_next\/static\/[^"\\]+)"/g)].map((m) => `/${m[1]}`))];
+  const paths = [
+    ...new Set([...modules.join('\n').matchAll(/"\/?(_next\/static\/[^"\\]+)"/g)].map((m) => `/${m[1]}`)),
+  ].filter(isClientAsset);
   if (paths.length === 0) throw new Error('旧アセットの一覧が空のため、デプロイを中止しました。');
   const current = {};
   // 同時取得数を制限し、初回の移行で配信先へ集中アクセスしない。
-  const pending = paths.filter(isClientAsset).values();
+  const pending = paths.values();
   await Promise.all(
     Array.from({ length: 8 }, async () => {
       for (const path of pending) {
