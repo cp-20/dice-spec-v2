@@ -29,12 +29,14 @@ afterEach(async () => {
   await webhook('DELETE');
 });
 
-test('フィードバックは空白だけでは送信できず、名前が空なら未入力で届く。成功後だけ入力を消す', async () => {
+test('埋め込みフォームは表示時にフォーカスを奪わず、空白だけの送信を防いで成功後だけ入力を消す', async () => {
+  const focused = document.activeElement;
   render(
     <BrowserApp>
       <FeedbackForm />
     </BrowserApp>,
   );
+  expect(document.activeElement).toBe(focused);
   fill('フィードバック', '   ');
   expect(submit().disabled).toBe(true);
   fireEvent.submit(submit().form!);
