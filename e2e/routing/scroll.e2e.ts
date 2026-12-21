@@ -80,6 +80,12 @@ for (const viewport of [
     await expect(first).toBeInViewport();
     await expect(header).toBeInViewport({ ratio: 1 });
     await expect(nav).toBeInViewport({ ratio: 1 });
+    if (viewport.width < 768) {
+      const tops = await nav
+        .locator('a svg')
+        .evaluateAll((icons) => icons.map((icon) => icon.getBoundingClientRect().top));
+      expect.soft(Math.max(...tops) - Math.min(...tops), '下部ナビのアイコンが横一列に揃う').toBeLessThan(1);
+    }
     const top = await header.boundingBox();
     const start = await nav.boundingBox();
 

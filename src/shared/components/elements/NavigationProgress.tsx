@@ -86,12 +86,12 @@ const NavigationProgressInner = () => {
     };
   }, [pathname, search]);
 
-  const scale = status === 'complete' ? 1 : status === 'running' ? 0.85 : 0.08;
+  const scale = status === 'starting' ? 0.08 : status === 'running' ? 0.85 : 1;
 
   return (
     <div
       aria-hidden={status === 'idle'}
-      className={`pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] transition-opacity duration-150 ${status === 'idle' ? 'opacity-0' : 'opacity-100'}`}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] motion-safe:transition-opacity ${status === 'idle' ? 'opacity-0' : 'opacity-100'}`}
     >
       <progress aria-label="ページを読み込み中" className="sr-only" />
       <div

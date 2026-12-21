@@ -72,7 +72,10 @@ test('内部リンクとクエリの変更は遷移開始からURL反映後ま�
   fireEvent.click(screen.getByText('絞り込み'));
   await waitFor(() => expect(indicator()?.nextElementSibling?.getAttribute('style')).toContain('scaleX(0.85)'));
   act(() => history.replaceState(null, '', '/expect?sort=name'));
+  const bar = indicator()!.nextElementSibling!;
   await waitFor(() => expect(indicator()).toBeNull());
+  // 消える途中で進捗が先頭に巻き戻らない。
+  expect(bar.getBoundingClientRect().width).toBeCloseTo(bar.parentElement!.getBoundingClientRect().width, 0);
 });
 
 test('履歴移動でパスや検索条件がすぐに反映されたら、遅れて待機表示を始めない', async () => {
