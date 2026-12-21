@@ -1,3 +1,4 @@
+import { InlineCommand } from '@/app/(app)/_components/InlineCommand';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
 const examples = [
@@ -14,40 +15,41 @@ export const DiceRollGuide = () => (
     <summary className="cursor-pointer font-medium">ダイスの書き方と使い方</summary>
     <div className="mt-4 space-y-4 text-sm">
       <p>「xDy」はy面ダイスをx個振って合計する書き方です。</p>
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b">
-            <th scope="col" className="py-3 pr-4">
-              ダイス式
-            </th>
-            <th scope="col" className="py-3 pr-4">
-              意味
-            </th>
-            <th scope="col" className="py-3 pr-4">
-              出目の範囲
-            </th>
-            <th scope="col" className="py-3">
-              主な用途
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {examples.map(({ command, meaning, range, usage }) => (
-            <tr key={command} className="border-b">
-              <th scope="row" className="py-2 pr-4 font-mono">
-                {command}
+      <section className="overflow-x-auto" aria-label="ダイス式と用途">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b">
+              <th scope="col" className="py-3 pr-4">
+                ダイス式
               </th>
-              <td className="py-2 pr-4">{meaning}</td>
-              <td className="py-2 pr-4 tabular-nums">{range}</td>
-              <td className="py-2">{usage}</td>
+              <th scope="col" className="py-3 pr-4">
+                意味
+              </th>
+              <th scope="col" className="py-3 pr-4">
+                出目の範囲
+              </th>
+              <th scope="col" className="py-3">
+                主な用途
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        アドバンスドモードでは、ゲームシステムを選んで固有の判定を振れます。たとえばクトゥルフ神話TRPG(6版)は
-        <code className="font-mono">CCB&lt;=50</code>、新クトゥルフ神話TRPG(7版)は
-        <code className="font-mono">CC&lt;=50</code>
+          </thead>
+          <tbody>
+            {examples.map(({ command, meaning, range, usage }) => (
+              <tr key={command} className="border-b">
+                <th scope="row" className="py-2 pr-4 font-mono whitespace-nowrap">
+                  {command}
+                </th>
+                <td className="py-2 pr-4">{meaning}</td>
+                <td className="py-2 pr-4 tabular-nums">{range}</td>
+                <td className="py-2">{usage}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <p className="leading-7">
+        アドバンスドモードでは、ゲームシステムを選んで固有の判定を振れます。たとえばクトゥルフ神話TRPG (6版) は
+        <InlineCommand>CCB&lt;=50</InlineCommand>、新クトゥルフ神話TRPG (7版) は<InlineCommand>CC&lt;=50</InlineCommand>
         と入力します。
       </p>
       <p>

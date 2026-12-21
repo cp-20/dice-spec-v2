@@ -2,9 +2,17 @@ import * as v from 'valibot';
 
 const billingIntervalSchema = v.picklist(['monthly', 'yearly']);
 export type BillingInterval = v.InferOutput<typeof billingIntervalSchema>;
-export const isBillingInterval = (value: unknown): value is BillingInterval => v.is(billingIntervalSchema, value);
+export const billingIntervalLabels: Record<BillingInterval, string> = { monthly: '月額', yearly: '年額' };
 
-// Stripe の価格と一致させる表示・計測用の金額 (円)
+export const checkoutStatusRequestSchema = v.object({
+  sessionId: v.pipe(v.string(), v.maxLength(255), v.regex(/^cs_[A-Za-z0-9_-]+$/)),
+});
+
+export type CheckoutStatus =
+  | { status: 'unavailable' | 'pending' }
+  | { status: 'confirmed'; subscriptionId: string; interval: BillingInterval; amount: number };
+
+// 料金表に表示する割引前の金額 (円)。購入イベントには決済ごとの確定額を使う。
 export const PRO_PRICE_JPY: Record<BillingInterval, number> = { monthly: 300, yearly: 3000 };
 
 export const checkoutRequestSchema = v.object({

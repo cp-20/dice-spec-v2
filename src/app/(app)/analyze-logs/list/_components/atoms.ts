@@ -1,16 +1,16 @@
 import { IconSortAscending, IconSortAscendingNumbers } from '@tabler/icons-react';
 import { atom } from 'jotai';
 
+import { createCharacterSelection } from '@/app/(app)/analyze-logs/_components/characterSelection';
 import { ALL_CHARACTER_ID, ALL_CHARACTER_NAME } from '@/app/(app)/analyze-logs/_components/constants';
-import { systems } from '@/features/log-analysis/ccfolia/messageParser';
-import type { AnalysisDocument } from '@/features/log-analysis/firebase/schema';
 import { myAnalysesAtom } from '@/features/log-analysis/firebase/userAnalyses';
+import { systemIds, systemNames } from '@/features/log-analysis/model';
 import { ALL_SYSTEM_ID, type AnalysisSort, type AnalysisSystemFilter } from '@/features/log-analysis/query';
 
 interface SortOptionItem {
-  value: string;
+  value: AnalysisSort;
   label: string;
-  icon: typeof IconSortAscending | typeof IconSortAscendingNumbers;
+  icon: typeof IconSortAscending;
 }
 
 export const sortOptions = [
@@ -27,19 +27,21 @@ export const sortOptions = [
 export type SortOption = AnalysisSort;
 export { ALL_SYSTEM_ID };
 
-export const systemOptions = [{ id: ALL_SYSTEM_ID, name: '' }, ...Object.values(systems)] as const;
+export const systemOptions = [
+  { id: ALL_SYSTEM_ID, name: '' },
+  ...systemIds.map((id) => ({ id, name: systemNames[id] })),
+] as const;
 
 export type SystemFilterOption = AnalysisSystemFilter;
 
 const baseActiveTabAtom = atom<'public' | 'mine'>('mine');
 
 export const selectedSystemAtom = atom<SystemFilterOption>(ALL_SYSTEM_ID);
-export const selectedCharacterIdAtom = atom(ALL_CHARACTER_ID);
 export const sortOptionAtom = atom<SortOption>('newest');
 
 export const activeTabAtom = atom(
   (get) => get(baseActiveTabAtom),
-  (get, set, newValue: 'public' | 'mine' | string) => {
+  (get, set, newValue: string) => {
     if (newValue !== 'public' && newValue !== 'mine') return;
 
     const prevValue = get(baseActiveTabAtom);
@@ -55,6 +57,7 @@ export const activeTabAtom = atom(
 );
 
 export const allCharactersAtom = atom((get) => {
+  if (get(baseActiveTabAtom) === 'public') return [];
   const allAnalyses = get(myAnalysesAtom);
   const characterMap = new Map<string, { name: string; count: number }>();
 
@@ -79,45 +82,28 @@ export const allCharactersAtom = atom((get) => {
   return [{ id: ALL_CHARACTER_ID, name: ALL_CHARACTER_NAME, count: 0 }, ...characters];
 });
 
-// Filtering and sorting logic for my analyses
-const filterAnalysesBySystem = (analyses: AnalysisDocument[], systemId: string) => {
-  if (systemId === ALL_SYSTEM_ID) {
-    return analyses;
-  }
-  return analyses.filter((analysis) => analysis.systemId === systemId);
-};
-
-const filterAnalysesByCharacter = (analyses: AnalysisDocument[], characterId: string) => {
-  if (characterId === ALL_CHARACTER_ID) {
-    return analyses;
-  }
-  return analyses.filter((analysis) => analysis.characterResults.some((character) => character.id === characterId));
-};
-
-const sortAnalyses = (analyses: AnalysisDocument[], sortOption: SortOption) => {
-  const sorted = [...analyses];
-
-  switch (sortOption) {
-    case 'newest':
-      return sorted.sort((a, b) => b.sessionDate.toMillis() - a.sessionDate.toMillis());
-    case 'oldest':
-      return sorted.sort((a, b) => a.sessionDate.toMillis() - b.sessionDate.toMillis());
-    case 'deviationScoreDesc':
-      return sorted.sort((a, b) => b.primaryDeviationScore - a.primaryDeviationScore);
-    case 'deviationScoreAsc':
-      return sorted.sort((a, b) => a.primaryDeviationScore - b.primaryDeviationScore);
-    default:
-      return sorted;
-  }
-};
+export const { selectedCharacterIdAtom } = createCharacterSelection((get) => get(allCharactersAtom));
 
 export const filteredAndSortedMyAnalysesAtom = atom((get) => {
-  const allAnalyses = get(myAnalysesAtom);
-  const selectedSystem = get(selectedSystemAtom);
-  const selectedCharacter = get(selectedCharacterIdAtom);
-  const sortOption = get(sortOptionAtom);
+  const system = get(selectedSystemAtom);
+  const characterId = get(selectedCharacterIdAtom);
+  const sort = get(sortOptionAtom);
 
-  const filteredBySystem = filterAnalysesBySystem(allAnalyses, selectedSystem);
-  const filteredByCharacter = filterAnalysesByCharacter(filteredBySystem, selectedCharacter);
-  return sortAnalyses(filteredByCharacter, sortOption);
+  // 表示とソートで同じ集計値を使う。先に絞り込み、比較のたびにキャラを探し直さない。
+  const cards = get(myAnalysesAtom).flatMap((analysis) => {
+    if (system !== ALL_SYSTEM_ID && analysis.systemId !== system) return [];
+    const character = analysis.characterResults.find((result) => result.id === characterId);
+    return character ? [{ analysis, deviationScore: character.summary.deviationScore }] : [];
+  });
+
+  switch (sort) {
+    case 'newest':
+      return cards.sort((a, b) => b.analysis.sessionDate.toMillis() - a.analysis.sessionDate.toMillis());
+    case 'oldest':
+      return cards.sort((a, b) => a.analysis.sessionDate.toMillis() - b.analysis.sessionDate.toMillis());
+    case 'deviationScoreDesc':
+      return cards.sort((a, b) => b.deviationScore - a.deviationScore);
+    case 'deviationScoreAsc':
+      return cards.sort((a, b) => a.deviationScore - b.deviationScore);
+  }
 });

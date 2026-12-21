@@ -1,4 +1,5 @@
-import type { HandlerDeps, SubscriptionPayload } from './handlers/types';
+import { getSubscriptionById } from './clients';
+import type { SubscriptionPayload } from './handlers/types';
 
 export const planForSubscriptionStatus = (status: SubscriptionPayload['status']) =>
   status === 'active' || status === 'trialing' || status === 'past_due' ? 'pro' : 'free';
@@ -8,11 +9,7 @@ export const currentSubscriptionIdOf = (userDoc: Record<string, unknown> | null)
   return typeof value === 'string' && value.length > 0 ? value : null;
 };
 
-export const isStaleSubscription = async (
-  userDoc: Record<string, unknown> | null,
-  candidate: SubscriptionPayload,
-  getSubscriptionById: HandlerDeps['getSubscriptionById'],
-) => {
+export const isStaleSubscription = async (userDoc: Record<string, unknown> | null, candidate: SubscriptionPayload) => {
   const currentSubscriptionId = currentSubscriptionIdOf(userDoc);
   if (!currentSubscriptionId || currentSubscriptionId === candidate.id) return false;
 

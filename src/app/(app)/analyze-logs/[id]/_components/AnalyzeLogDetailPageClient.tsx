@@ -1,26 +1,31 @@
 'use client';
 
 import { IconFileOff, IconLoader2 } from '@tabler/icons-react';
-import { useAtomValue } from 'jotai';
-import type { FC } from 'react';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { useParams } from 'next/navigation';
+import { useMemo } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
+import { canReadAnalysisRecords } from '@/features/log-analysis/firebase/privacy';
+import { analysisAtomFamily } from '@/features/log-analysis/firebase/singleAnalysis';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
 import { Button } from '@/shared/components/ui/button';
-import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
+import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
+import { createCharacterSelection } from '../../_components/characterSelection';
+import { CharacterSelectView } from '../../_components/CharacterSelectView';
 import { AnalysisHeader } from './AnalysisHeader';
 import { AnalysisRecordsView } from './AnalysisLogView';
-import { currentAnalysisAtom, useAnalysisIdSync } from './atoms';
-import { CharacterSelector } from './CharacterSelector';
 import { CharacterStats } from './CharacterStats';
 
-const AnalyzeLogDetailPageClient: FC = () => {
-  useAnalysisIdSync();
-  const { analysis, loading, error } = useAtomValue(currentAnalysisAtom);
-  const { authUser } = useFirebaseAuth();
+const AnalyzeLogDetailPageClient = () => {
+  const id = useParams<{ id: string }>()?.id;
+  const source = analysisAtomFamily(id);
+  const { analysis, loading, error } = useAtomValue(source);
+  const user = useAtomValue(authUserAtom);
+  const selection = useMemo(() => createCharacterSelection((get) => get(source).analysis?.characterResults), [source]);
+  const result = useAtomValue(selection.selectedResultAtom);
+  const select = useSetAtom(selection.selectedCharacterIdAtom);
 
   if (loading) {
     return (
@@ -41,8 +46,8 @@ const AnalyzeLogDetailPageClient: FC = () => {
     );
   }
 
-  // ログが見つからない or アクセス権限がない場合
-  if (analysis === null) {
+  // 非公開の解析の存在は、アクセス権限のない閲覧者に知らせない。
+  if (!analysis || !result) {
     return (
       <div className="space-y-8">
         <ContainerSection>
@@ -61,32 +66,22 @@ const AnalyzeLogDetailPageClient: FC = () => {
     );
   }
 
-  const isOwner = authUser?.uid === analysis.ownerUid;
-  const canViewSummary = analysis.visibilityLevel !== 'private' || isOwner;
-
-  if (!canViewSummary) {
-    return (
-      <div className="space-y-8">
-        <AnalysisHeader />
-        <ContainerSection>
-          <div className="space-y-3">
-            <div className="text-sm text-slate-600">この解析は非公開です</div>
-            <div className="flex flex-col gap-2 items-center">
-              <GoogleSignInButton size="md" />
-              <GoogleSignInAgreement />
-            </div>
-          </div>
-        </ContainerSection>
-      </div>
-    );
-  }
-
+  const isOwner = user?.uid === analysis.ownerUid;
   return (
     <div className="space-y-8">
-      <AnalysisHeader />
-      <CharacterSelector />
-      <CharacterStats />
-      <AnalysisRecordsView />
+      <AnalysisHeader analysis={analysis} isOwner={isOwner} />
+      <CharacterSelectView
+        enabled
+        characters={analysis.characterResults}
+        characterId={result.id}
+        setCharacterId={select}
+      />
+      <CharacterStats system={analysis.systemId} result={result} />
+      <AnalysisRecordsView
+        analysisId={analysis.id}
+        characterId={result.id}
+        canViewRecords={isOwner || canReadAnalysisRecords(analysis)}
+      />
     </div>
   );
 };

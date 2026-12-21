@@ -20,13 +20,13 @@ export const SimpleDiceQuickInput: FC = () => {
 
   return (
     <div className="@container">
-      <div className="grid grid-cols-3 gap-3 @md:grid-cols-6">
+      <div className="grid grid-cols-3 gap-3 @max-[17rem]:grid-cols-2 @md:grid-cols-6">
         {presets.map((dice) => (
           <Button
             key={`${dice.count}D${dice.faces}`}
             variant="outline"
             onClick={() => roll(dice)}
-            className="font-semibold"
+            className="px-1 font-semibold"
           >
             {dice.count}D{dice.faces}
           </Button>

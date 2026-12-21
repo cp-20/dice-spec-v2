@@ -15,11 +15,14 @@
     },
     "firestore": {
       "host": "127.0.0.1",
-      "port": 18081
+      "port": 18081,
+      "websocketPort": 19150
     },
+    "hub": { "host": "127.0.0.1", "port": 14400 },
+    "logging": { "host": "127.0.0.1", "port": 14500 },
     "storage": {
       "host": "127.0.0.1",
-      "port": 9199
+      "port": 19299
     },
     "ui": {
       "enabled": false

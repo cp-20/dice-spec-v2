@@ -4,22 +4,13 @@ import { useAtomValue } from 'jotai';
 import type { FC } from 'react';
 
 import { useMeStore } from '@/features/account/firebase/accountStore';
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
-import { Skeleton } from '@/shared/components/ui/skeleton';
+import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
 import { authUserAtom, authUserLoadingAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
+import { CharacterGridSkeleton } from './CcfoliaSavedCharacterGrid';
 import { CcfoliaSavedCharactersContent } from './CcfoliaSavedCharactersContent';
 
 const HEADING_ID = 'saved-characters-heading';
-
-const CharacterGridSkeleton: FC = () => (
-  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-    {Array.from({ length: 3 }, (_, index) => (
-      <Skeleton key={index} className="h-32 w-full rounded-lg" />
-    ))}
-  </div>
-);
 
 export const CcfoliaSavedCharacters: FC = () => {
   const uid = useAtomValue(authUserAtom)?.uid ?? null;
@@ -27,7 +18,7 @@ export const CcfoliaSavedCharacters: FC = () => {
   const { meLoading: accountLoading } = useMeStore();
 
   return (
-    <section className="space-y-4" aria-labelledby={HEADING_ID}>
+    <section className="@container space-y-4" aria-labelledby={HEADING_ID}>
       <h2 id={HEADING_ID} className="text-base font-semibold">
         保存済みキャラクターを選択して入力
       </h2>
@@ -39,8 +30,7 @@ export const CcfoliaSavedCharacters: FC = () => {
             Googleでログインすると、キャラクターをアカウントに保存できます。
           </p>
           <div className="flex flex-col items-center gap-2">
-            <GoogleSignInButton size="md" />
-            <GoogleSignInAgreement />
+            <GoogleSignIn />
           </div>
         </div>
       ) : (

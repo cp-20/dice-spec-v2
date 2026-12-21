@@ -1,63 +1,34 @@
-import { useCallback } from 'react';
+import { useSetAtom } from 'jotai';
+import { nanoid } from 'nanoid';
 
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
 import type { SimpleDices } from './simpleDiceTypes';
-import { useSimpleDiceOutput } from './useSimpleDiceOutput';
+import { simpleDiceOutputAtom } from './useSimpleDiceOutput';
 
-const useSimpleDiceRollCore = () => {
-  const simpleDiceRoll = useCallback((dices: SimpleDices) => {
-    const validDices = Object.entries(dices).filter(([, count]) => count > 0);
-    if (validDices.length === 0) return null;
-
-    const inputStr = validDices.map(([dice, count]) => `${count}D${dice}`).join(' + ');
-
-    const result = validDices.map(([dice, count]) => ({
-      dice,
-      result: [...Array(count)].map(() => Math.floor(Math.random() * Number(dice)) + 1),
-    }));
-
-    const allSum = sum(result.map(({ result }) => sum(result)));
-
-    const resultStr = [
-      inputStr,
-      result.map(({ result }) => `${sum(result)}[${result.join(', ')}]`).join(' + '),
-      allSum,
-    ].join(' => ');
-
-    return { result, sum: allSum, resultStr };
-  }, []);
-
-  return { simpleDiceRoll };
-};
-
-const sum = (arr: number[]) => arr.reduce((acc, curr) => acc + curr, 0);
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 export const useSimpleDiceRoll = () => {
-  const { simpleDiceRoll: simpleDiceRollCore } = useSimpleDiceRollCore();
-  const { setOutput } = useSimpleDiceOutput();
-  const { sendEvent } = useGoogleAnalytics();
+  const setOutput = useSetAtom(simpleDiceOutputAtom);
+  const simpleDiceRoll = (dices: SimpleDices) => {
+    const active = Object.entries(dices).filter(([, count]) => count > 0);
+    if (!active.length) return;
 
-  const simpleDiceRoll = useCallback(
-    (dices: SimpleDices) => {
-      const result = simpleDiceRollCore(dices);
-      if (result === null) return;
-
-      sendEvent(
-        'simpleDiceRoll',
-        Object.entries(dices)
-          .filter(([, count]) => count > 0)
-          .map(([dice, count]) => `${count}D${dice}`)
-          .join('+'),
-      );
-
-      setOutput({
-        key: Date.now().toString(36) + Math.random().toString(36).slice(2),
-        ...result,
-      });
-    },
-    [sendEvent, setOutput, simpleDiceRollCore],
-  );
-
+    const commands = active.map(([dice, count]) => `${count}D${dice}`);
+    const result = active.map(([dice, count]) => ({
+      dice,
+      result: Array.from({ length: count }, () => Math.floor(Math.random() * Number(dice)) + 1),
+    }));
+    const sums = result.map((roll) => sum(roll.result));
+    const total = sum(sums);
+    const details = result.map((roll, index) => `${sums[index]}[${roll.result.join(', ')}]`);
+    const resultStr = [commands.join(' + '), details.join(' + '), total].join(' => ');
+    const output = { key: nanoid(), result, sum: total, resultStr };
+    setOutput(({ latestOutput, history }) => ({
+      latestOutput: output,
+      history: latestOutput ? [{ key: latestOutput.key, resultStr: latestOutput.resultStr }].concat(history) : history,
+    }));
+    sendGoogleAnalyticsEvent('simpleDiceRoll', commands.join('+'));
+  };
   return { simpleDiceRoll };
 };

@@ -1,10 +1,9 @@
-import LogoIcon from '/public/icon.svg?react';
 import { FC, ReactNode, Ref } from 'react';
 
 import type { DiceResultForCharacter } from '@/features/log-analysis/model';
-import { TitleLogo } from '@/shared/components/elements/TitleLogo';
-import { round } from '@/shared/lib/round';
+import { AppIcon, TitleLogo } from '@/shared/components/elements/TitleLogo';
 
+import { formatAnalysisStats } from './formatAnalysisStats';
 import { LogAnalysisRankingChartView } from './LogAnalysisRankingChartView';
 
 interface StatsProps {
@@ -21,7 +20,7 @@ const Stats: FC<StatsProps> = ({ label, number, unit, small }) => {
       <div className="flex items-baseline">
         <span className="text-6xl font-bold text-slate-900">{number}</span>
         {unit && <span className="ml-1 text-2xl text-slate-700 font-bold">{unit}</span>}
-        {small && <div className="text-xl text-slate-400 font-bold ml-2">{`/ ${small}`}</div>}
+        {small && <div className="text-xl text-slate-400 font-bold ml-2">/ {small}</div>}
       </div>
     </div>
   );
@@ -34,11 +33,7 @@ interface Props {
 }
 
 export const SharingAnalysisResultScreen = ({ scenarioName, analysisResult, ref }: Props) => {
-  const evaluatedRollCount = analysisResult.summary.evaluatedRollCount;
-  const evaluatedRollCountLabel =
-    evaluatedRollCount !== undefined && evaluatedRollCount !== analysisResult.summary.diceRollCount
-      ? `${evaluatedRollCount}回を評価`
-      : undefined;
+  const stats = formatAnalysisStats(analysisResult.summary);
 
   return (
     <div ref={ref} className="p-12 pl-24 bg-white aspect-1200/630 relative flex flex-col gap-20 w-full">
@@ -46,22 +41,14 @@ export const SharingAnalysisResultScreen = ({ scenarioName, analysisResult, ref 
 
       <div className="flex gap-12 min-h-0 flex-1">
         <div className="space-y-8">
-          <Stats label="平均" number={round(analysisResult.summary.average, 2)} />
+          <Stats label="平均" number={stats.average} />
           <Stats
             label="成功率"
-            number={evaluatedRollCount === 0 ? '-' : round(analysisResult.summary.successRate, 2)}
-            unit={evaluatedRollCount === 0 ? undefined : '%'}
-            small={evaluatedRollCountLabel}
+            number={stats.successRate ?? '-'}
+            unit={stats.successRate === undefined ? undefined : '%'}
+            small={stats.evaluatedRollCountLabel}
           />
-          <Stats
-            label="ダイスを振った回数"
-            number={round(analysisResult.summary.diceRollCount, 2)}
-            unit="回"
-            small={
-              analysisResult.summary.diceCount !== analysisResult.summary.diceRollCount &&
-              `${analysisResult.summary.diceCount}${'個'}`
-            }
-          />
+          <Stats label="ダイスを振った回数" number={stats.diceRollCount} unit="回" small={stats.diceCountLabel} />
         </div>
 
         <div className="flex-1 space-y-4">
@@ -69,7 +56,7 @@ export const SharingAnalysisResultScreen = ({ scenarioName, analysisResult, ref 
         </div>
       </div>
       <div className="flex items-center gap-1 justify-end absolute bottom-4 right-4">
-        <LogoIcon className="size-8" />
+        <AppIcon className="size-8" />
         <TitleLogo className="h-6" />
       </div>
     </div>

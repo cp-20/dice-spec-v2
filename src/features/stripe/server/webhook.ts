@@ -2,12 +2,19 @@ import type Stripe from 'stripe';
 
 import { runtimeEnv } from '@/shared/lib/env';
 
-import { getStripeClient, getSubscriptionById, getUserById, updateUserById } from './clients';
-import { createStripeHandlers } from './handlers';
+import { commitWebhookEvent, hasProcessedEvent } from './billingStore';
+import { getStripeClient } from './clients';
+import { handleCheckout } from './handlers/checkout';
+import { handleCustomerCreated } from './handlers/customer';
+import {
+  handleInvoicePaid,
+  handleInvoicePaymentFailed,
+  handleInvoicePaymentActionRequired,
+  handleInvoiceFinalizationFailed,
+} from './handlers/invoice';
+import { handleSubscription } from './handlers/subscription';
 import type { HandlerResult } from './handlers/types';
 import { scheduleStripeLog } from './logger';
-
-const handlers = createStripeHandlers({ getUserById, updateUserById, getSubscriptionById });
 
 export const appendEventContext = (details: Record<string, unknown> | undefined, event: Stripe.Event) => ({
   ...details,
@@ -16,7 +23,7 @@ export const appendEventContext = (details: Record<string, unknown> | undefined,
   livemode: event.livemode,
 });
 
-const processHandlerResult = async (result: HandlerResult, event: Stripe.Event) => {
+const reportResult = (result: HandlerResult, event: Stripe.Event) => {
   if (result.ok) {
     if (result.log) {
       scheduleStripeLog({ ...result.log, details: appendEventContext(result.log.details, event) });
@@ -53,41 +60,46 @@ export const constructStripeEvent = async (body: string, signature: string) => {
   }
 };
 
-export const processStripeEvent = async (event: Stripe.Event) => {
+const prepareEvent = async (event: Stripe.Event): Promise<HandlerResult> => {
   switch (event.type) {
     case 'checkout.session.completed':
-      return processHandlerResult(await handlers.handleCheckoutCompleted(event.data.object), event);
+    case 'checkout.session.async_payment_succeeded':
+    case 'checkout.session.async_payment_failed':
+      return handleCheckout(event.type, event.data.object);
     case 'customer.subscription.created':
-      return processHandlerResult(await handlers.handleSubscriptionCreated(event.data.object), event);
     case 'customer.subscription.updated':
-      return processHandlerResult(
-        await handlers.handleSubscriptionUpdated({
-          subscription: event.data.object,
-          previousAttributes: event.data.previous_attributes as Record<string, unknown> | undefined,
-        }),
-        event,
-      );
     case 'customer.subscription.deleted':
-      return processHandlerResult(await handlers.handleSubscriptionDeleted(event.data.object), event);
-    case 'customer.created':
-      return processHandlerResult(await handlers.handleCustomerCreated(event.data.object), event);
-    case 'invoice.paid':
-      return processHandlerResult(await handlers.handleInvoicePaid(event.data.object), event);
-    case 'invoice.payment_failed':
-      return processHandlerResult(await handlers.handleInvoicePaymentFailed(event.data.object), event);
-    case 'invoice.payment_action_required':
-      return processHandlerResult(await handlers.handleInvoicePaymentActionRequired(event.data.object), event);
-    case 'invoice.finalization_failed':
-      return processHandlerResult(await handlers.handleInvoiceFinalizationFailed(event.data.object), event);
-    case 'billing_portal.session.created':
-      return;
-    default:
-      console.log(`Unhandled event type: ${event.type}`);
-      scheduleStripeLog({
-        level: 'info',
-        eventType: event.type,
-        message: 'Unhandled webhook event type',
-        details: appendEventContext(undefined, event),
+      return handleSubscription(event.type, {
+        subscription: event.data.object,
+        previousAttributes: event.data.previous_attributes,
       });
+    case 'customer.created':
+      return handleCustomerCreated(event.data.object);
+    case 'invoice.paid':
+      return handleInvoicePaid(event.data.object);
+    case 'invoice.payment_failed':
+      return handleInvoicePaymentFailed(event.data.object);
+    case 'invoice.payment_action_required':
+      return handleInvoicePaymentActionRequired(event.data.object);
+    case 'invoice.finalization_failed':
+      return handleInvoiceFinalizationFailed(event.data.object);
+    case 'billing_portal.session.created':
+      return { ok: true };
+    default:
+      return {
+        ok: true,
+        log: {
+          level: 'info',
+          eventType: event.type,
+          message: 'Unhandled webhook event type',
+        },
+      };
   }
+};
+
+export const processStripeEvent = async (event: Stripe.Event) => {
+  if (await hasProcessedEvent(event.id)) return;
+  const result = await prepareEvent(event);
+  if (!result.ok && result.error.fatal) return reportResult(result, event);
+  if (await commitWebhookEvent(event.id, result.ok ? result.change : undefined)) reportResult(result, event);
 };

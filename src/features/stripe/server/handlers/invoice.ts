@@ -3,8 +3,9 @@ import * as v from 'valibot';
 
 import { type BillingInterval, subscriptionMetadataSchema } from '@/features/stripe/contract';
 
+import { getStripeClient, getSubscriptionById, isMissingStripeResource } from '../clients';
 import { type DiscountSummary, summarizeSubscriptionDiscounts } from '../discounts';
-import type { HandlerDeps, HandlerResult, InvoicePayload, SubscriptionPayload } from './types';
+import type { HandlerResult, InvoicePayload, SubscriptionPayload } from './types';
 import { StripeWebhookHandlerError } from './types';
 
 type InvoiceEventType =
@@ -40,7 +41,6 @@ const getInvoiceCurrency = (invoice: InvoicePayload): string | null => {
 };
 
 const loadSubscriptionContext = async (
-  deps: HandlerDeps,
   eventType: InvoiceEventType,
   invoice: InvoicePayload,
 ): Promise<
@@ -70,8 +70,10 @@ const loadSubscriptionContext = async (
   let subscription: SubscriptionPayload;
 
   try {
-    subscription = await deps.getSubscriptionById(subscriptionId);
+    subscription = await getSubscriptionById(subscriptionId);
   } catch (error) {
+    // 存在しない契約だけを警告で終え、認証や通信の障害時は再送できるようにする。
+    const missing = isMissingStripeResource(await getStripeClient(), error);
     return {
       ok: false,
       result: {
@@ -83,7 +85,7 @@ const loadSubscriptionContext = async (
             invoiceId: invoice.id,
             subscriptionId,
           },
-          fatal: false,
+          fatal: !missing,
           cause: error,
         }),
       },
@@ -143,85 +145,80 @@ const getPaymentFailedMessage = (billingReason: Stripe.Invoice.BillingReason | n
   return 'サブスクリプション請求の決済に失敗しました';
 };
 
-export const createInvoicePaidHandler = (deps: HandlerDeps) => {
-  return async (invoice: InvoicePayload): Promise<HandlerResult> => {
-    const context = await loadSubscriptionContext(deps, 'invoice.paid', invoice);
+export const handleInvoicePaid = async (invoice: InvoicePayload): Promise<HandlerResult> => {
+  const context = await loadSubscriptionContext('invoice.paid', invoice);
 
-    if (!context.ok) {
-      return context.result;
-    }
+  if (!context.ok) {
+    return context.result;
+  }
 
-    const { userId, subscriptionId, billingInterval, discounts } = context.context;
+  const { userId, subscriptionId, billingInterval, discounts } = context.context;
 
-    return {
-      ok: true,
-      log: {
-        level: 'success',
-        eventType: 'invoice.paid',
-        message: getPaidMessage(invoice.billing_reason),
-        notify: invoice.billing_reason === 'subscription_cycle',
-        userId,
-        details: {
-          action: invoice.billing_reason === 'subscription_cycle' ? 'subscription_renewal_succeeded' : 'invoice_paid',
-          invoiceId: invoice.id,
-          invoiceStatus: invoice.status,
-          hostedInvoiceUrl: invoice.hosted_invoice_url,
-          subscriptionId,
-          billingInterval,
-          amountPaid: invoice.amount_paid,
-          currency: getInvoiceCurrency(invoice),
-          billingReason: invoice.billing_reason,
-          paidAt: formatUnixTimeToIso(invoice.status_transitions.paid_at),
-          discounts,
-        },
+  return {
+    ok: true,
+    log: {
+      level: 'success',
+      eventType: 'invoice.paid',
+      message: getPaidMessage(invoice.billing_reason),
+      notify: invoice.billing_reason === 'subscription_cycle',
+      userId,
+      details: {
+        action: invoice.billing_reason === 'subscription_cycle' ? 'subscription_renewal_succeeded' : 'invoice_paid',
+        invoiceId: invoice.id,
+        invoiceStatus: invoice.status,
+        hostedInvoiceUrl: invoice.hosted_invoice_url,
+        subscriptionId,
+        billingInterval,
+        amountPaid: invoice.amount_paid,
+        currency: getInvoiceCurrency(invoice),
+        billingReason: invoice.billing_reason,
+        paidAt: formatUnixTimeToIso(invoice.status_transitions.paid_at),
+        discounts,
       },
-    };
+    },
   };
 };
 
-export const createInvoicePaymentFailedHandler = (deps: HandlerDeps) => {
-  return async (invoice: InvoicePayload): Promise<HandlerResult> => {
-    const context = await loadSubscriptionContext(deps, 'invoice.payment_failed', invoice);
+export const handleInvoicePaymentFailed = async (invoice: InvoicePayload): Promise<HandlerResult> => {
+  const context = await loadSubscriptionContext('invoice.payment_failed', invoice);
 
-    if (!context.ok) {
-      return context.result;
-    }
+  if (!context.ok) {
+    return context.result;
+  }
 
-    const { userId, subscriptionId, billingInterval, discounts } = context.context;
+  const { userId, subscriptionId, billingInterval, discounts } = context.context;
 
-    return {
-      ok: true,
-      log: {
-        level: 'warning',
-        eventType: 'invoice.payment_failed',
-        message: getPaymentFailedMessage(invoice.billing_reason),
-        notify: true,
-        userId,
-        details: {
-          action: 'subscription_payment_failed',
-          invoiceId: invoice.id,
-          invoiceStatus: invoice.status,
-          hostedInvoiceUrl: invoice.hosted_invoice_url,
-          subscriptionId,
-          billingInterval,
-          amountDue: invoice.amount_due,
-          currency: getInvoiceCurrency(invoice),
-          attemptCount: invoice.attempt_count,
-          billingReason: invoice.billing_reason,
-          nextPaymentAttempt: formatUnixTimeToIso(invoice.next_payment_attempt),
-          discounts,
-        },
+  return {
+    ok: true,
+    log: {
+      level: 'warning',
+      eventType: 'invoice.payment_failed',
+      message: getPaymentFailedMessage(invoice.billing_reason),
+      notify: true,
+      userId,
+      details: {
+        action: 'subscription_payment_failed',
+        invoiceId: invoice.id,
+        invoiceStatus: invoice.status,
+        hostedInvoiceUrl: invoice.hosted_invoice_url,
+        subscriptionId,
+        billingInterval,
+        amountDue: invoice.amount_due,
+        currency: getInvoiceCurrency(invoice),
+        attemptCount: invoice.attempt_count,
+        billingReason: invoice.billing_reason,
+        nextPaymentAttempt: formatUnixTimeToIso(invoice.next_payment_attempt),
+        discounts,
       },
-    };
+    },
   };
 };
 
 const createInvoiceAttentionHandler = (
-  deps: HandlerDeps,
   eventType: 'invoice.payment_action_required' | 'invoice.finalization_failed',
 ) => {
   return async (invoice: InvoicePayload): Promise<HandlerResult> => {
-    const context = await loadSubscriptionContext(deps, eventType, invoice);
+    const context = await loadSubscriptionContext(eventType, invoice);
 
     if (!context.ok) {
       return context.result;
@@ -264,8 +261,6 @@ const createInvoiceAttentionHandler = (
   };
 };
 
-export const createInvoicePaymentActionRequiredHandler = (deps: HandlerDeps) =>
-  createInvoiceAttentionHandler(deps, 'invoice.payment_action_required');
+export const handleInvoicePaymentActionRequired = createInvoiceAttentionHandler('invoice.payment_action_required');
 
-export const createInvoiceFinalizationFailedHandler = (deps: HandlerDeps) =>
-  createInvoiceAttentionHandler(deps, 'invoice.finalization_failed');
+export const handleInvoiceFinalizationFailed = createInvoiceAttentionHandler('invoice.finalization_failed');

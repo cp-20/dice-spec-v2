@@ -1,33 +1,20 @@
-import type { FirebaseOptions } from 'firebase/app';
-import { FirebaseError, getApp, getApps, initializeApp } from 'firebase/app';
-import { getDownloadURL, getStorage, ref } from 'firebase/storage';
-
-import { mixedEnv, testEnv } from '@/shared/lib/env';
-import { connectFirebaseStorageEmulator } from '@/shared/lib/firebase/emulator';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
+import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 import AnalyzeLogDetailPageClient from './_components/AnalyzeLogDetailPageClient';
 
 const getAnalysisOgpUrl = async (analysisId: string) => {
-  const firebaseConfig: FirebaseOptions = {
-    storageBucket: mixedEnv.firebaseStorageBucket,
-  };
+  const url = storageObjectUrl(storagePaths.getAnalysisOgImagePath(analysisId));
 
   try {
-    const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-    const storage = getStorage(app);
-    if (testEnv) connectFirebaseStorageEmulator(storage);
-    const storageRef = ref(storage, storagePaths.getAnalysisOgImagePath(analysisId));
-
-    return await getDownloadURL(storageRef);
-  } catch (err) {
-    if (err instanceof FirebaseError) {
-      if (err.code === 'storage/object-not-found' || err.code === 'storage/unauthorized') {
-        return undefined;
-      }
-    }
-    console.error(err);
+    // 未生成・非公開のときは既定の画像を使う。本文の表示を長時間待たせない。
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    await response.body?.cancel();
+    if (!response.ok) return undefined;
+    return `${url}?alt=media`;
+  } catch (error) {
+    console.error(error);
     return undefined;
   }
 };

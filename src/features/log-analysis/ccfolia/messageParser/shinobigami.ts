@@ -1,28 +1,31 @@
 import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/model';
 
-import { normalizeParentheses } from './normalize';
+import { normalizeParentheses, parseDiceList } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
-// match[1]: 振ったダイスの数 (optional)
-// match[2]: 補正値 (optional)
-// match[3]: クリティカル値
-// match[4]: ファンブル値
-// match[5]: 目標値 (optional)
-// match[6]: ダイス結果
-// match[7]: 最終結果
-// match[8]: 評価 (optional)
+// 3個以上の判定では候補全体と、採用された2個の両方が出力される。
 const shinobigamiRegex =
-  /\((\d*)SG(?:[+-](\d+))?@(\d+)#(\d+)(?:>=(\d+))?\)(?: ＞ \[[\d,]+\])? ＞ (\d+)\[[\d,]+\](?:[+-]\d+)? ＞ (-?\d+)(?: ＞ (.+?)(?:\(.+\))?)?$/;
+  /\((\d*)SG(?:[+-]\d+)?@\d+#\d+(?:>=(-?\d+))?\)(?: ＞ \[([\d, ]+)\])? ＞ (\d+)\[([\d, ]+)\](?:[+-]\d+)? ＞ -?\d+(?: ＞ (.+?)(?:\(.+\))?)?$/;
 
 export const shinobigamiParser: SystemMessageParser = (message) => {
   const normalizedMessage = normalizeParentheses(message);
   const match = normalizedMessage.match(shinobigamiRegex);
   if (match === null) return null;
 
-  const rawTarget = Number.parseInt(match[5], 10);
-  const target = Number.isNaN(rawTarget) ? -1 : rawTarget;
-  const results = [Number.parseInt(match[6], 10)];
-  const evaluation = match[8] ?? '';
+  const [, countText, targetText, pool, sum, chosen, label] = match;
+  if (targetText !== undefined && !label) return null;
+  const count = Number(countText || 2);
+  const pair = parseDiceList(chosen, 2, 6);
+  if (!pair || pair[0] + pair[1] !== Number(sum)) return null;
+  if (pool !== undefined) {
+    const all = parseDiceList(pool, count, 6);
+    if (!all || count < 3) return null;
+    const top = all.sort((a, b) => b - a);
+    if (top[0] !== Math.max(...pair) || top[1] !== Math.min(...pair)) return null;
+  } else if (count !== 2) return null;
+  const results = [Number(sum)];
+  const target = targetText === undefined ? -1 : Number(targetText);
+  const evaluation = label ?? '';
   const skillName = extractSkillNameFromMessage(normalizedMessage);
 
   return {

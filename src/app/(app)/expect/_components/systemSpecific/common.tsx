@@ -7,17 +7,9 @@ import type { DistributionResult } from '@/features/dice-expectation/system-spec
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
-import { round } from '@/shared/lib/round';
 import { cn } from '@/shared/lib/shadcn-utils';
 
-export const percent = (value: number) => round(value * 100, 1);
-
-export const detailedPercent = (value: number) => {
-  const percentage = value * 100;
-  if (percentage < 0.1) return round(percentage, 3);
-  if (percentage < 1) return round(percentage, 2);
-  return round(percentage, 1);
-};
+import { percent } from './percent';
 
 export const NumberField: FC<{
   id?: string;
@@ -30,35 +22,35 @@ export const NumberField: FC<{
 }> = ({ id, label, value, min, max, className, onChange }) => {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
-  const [isEmpty, setIsEmpty] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
 
   return (
-    <div className="space-y-2">
+    <div className="max-w-full space-y-2">
       <Label htmlFor={fieldId} className="text-sm font-bold text-slate-600">
         {label}
       </Label>
       <Input
         id={fieldId}
-        className={`w-32 ${className ?? ''}`}
+        className={cn('w-32 max-w-full', className)}
         type="number"
         min={min}
         max={max}
-        value={isEmpty ? '' : value}
-        onBlur={() => setIsEmpty(false)}
+        step="any"
+        value={draft ?? value}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) setDraft(null);
+        }}
         onChange={(event) => {
-          const next = event.currentTarget.valueAsNumber;
+          const { value: text, valueAsNumber: next } = event.currentTarget;
           if (!Number.isFinite(next)) {
-            setIsEmpty(true);
+            setDraft(text);
             return;
           }
-          setIsEmpty(false);
-          let clamped = next;
-          if (typeof min === 'number') {
-            clamped = Math.max(min, clamped);
-          }
-          if (typeof max === 'number') {
-            clamped = Math.min(max, clamped);
-          }
+          const integer = Math.trunc(next);
+          const clamped = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, integer));
+          // 範囲外はすぐ戻す。範囲内の小数点を途中で消すと、次の桁が整数部に連結される。
+          setDraft(integer === clamped ? text : null);
           onChange(clamped);
         }}
       />
@@ -77,12 +69,12 @@ export const BonusPenaltySelect: FC<{
   const fieldId = id ?? generatedId;
 
   return (
-    <div className={cn('space-y-2', fullWidth && 'w-full')}>
+    <div className={cn('max-w-full space-y-2', fullWidth && 'w-full')}>
       <Label htmlFor={fieldId} className="text-sm font-bold text-slate-600">
         {label}
       </Label>
       <Select value={String(value)} onValueChange={(nextValue) => onChange(Number(nextValue))}>
-        <SelectTrigger id={fieldId} className={cn(fullWidth ? 'w-full' : 'w-32')}>
+        <SelectTrigger id={fieldId} className={cn('max-w-full', fullWidth ? 'w-full' : 'w-32')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -100,40 +92,36 @@ export const BonusPenaltySelect: FC<{
 export const SystemPanel: FC<{
   title: string;
   description: string;
-  controls: ReactNode;
-  result?: DistributionResult;
-  stats?: ReactNode;
-  children?: ReactNode;
-}> = ({ title, description, controls, result, stats, children }) => (
-  <section className="space-y-5 rounded-md border p-4">
+  children: ReactNode;
+}> = ({ title, description, children }) => (
+  <section className="@container space-y-5 rounded-md border p-4">
     <div className="space-y-1">
       <h2 className="text-lg font-bold text-slate-800">{title}</h2>
       <p className="text-sm leading-6 text-slate-600">{description}</p>
     </div>
 
-    {controls}
-
-    {stats}
-
-    {children ?? (result && <ProbabilityBars result={result} />)}
+    {children}
   </section>
 );
 
 export const ProbabilityBars: FC<{
   result: DistributionResult;
-  formatPercent?: (value: number) => number;
-}> = ({ result, formatPercent = percent }) => {
-  const maxProbability = Math.max(...result.rows.map((row) => row.probability), 0);
+  formatPercent: (value: number) => number;
+}> = ({ result, formatPercent }) => {
+  const maxProbability = Math.max(...result.rows.map((row) => row.probability));
 
   return (
     <div className="space-y-2">
       {result.rows.map((row) => (
-        <div key={row.label} className="grid grid-cols-[minmax(7rem,12rem)_1fr_4.5rem] items-center gap-3 text-sm">
-          <div className="truncate font-medium text-slate-700">{row.label}</div>
-          <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+        <div
+          key={row.label}
+          className="grid grid-cols-[minmax(0,12rem)_minmax(2rem,1fr)_auto] items-center gap-3 @max-[14rem]:grid-cols-[1fr_auto] @max-[14rem]:gap-1 text-sm"
+        >
+          <div className="wrap-anywhere font-medium text-slate-700">{row.label}</div>
+          <div className="h-3 @max-[14rem]:col-span-full @max-[14rem]:row-start-2 overflow-hidden rounded-full bg-slate-100">
             <div
               className="h-full rounded-full bg-slate-600"
-              style={{ width: `${maxProbability === 0 ? 0 : (row.probability / maxProbability) * 100}%` }}
+              style={{ width: `${(row.probability / maxProbability) * 100}%` }}
             />
           </div>
           <div className="text-right tabular-nums text-slate-600">{formatPercent(row.probability)}%</div>
@@ -144,39 +132,37 @@ export const ProbabilityBars: FC<{
 };
 
 export const OpposedProbabilityBar: FC<{
-  activeLabel: string;
-  passiveLabel: string;
   activeProbability: number;
   passiveProbability: number;
   drawProbability?: number;
-}> = ({ activeLabel, passiveLabel, activeProbability, passiveProbability, drawProbability = 0 }) => (
-  <div className="space-y-3">
-    <div className="grid grid-cols-2 gap-3 text-sm font-bold">
-      <div className="text-blue-700">{activeLabel}</div>
-      <div className="text-right text-red-700">{passiveLabel}</div>
-    </div>
+}> = ({ activeProbability, passiveProbability, drawProbability = 0 }) => {
+  const outcomes = [
+    { label: '能動側', probability: activeProbability, color: 'bg-slate-800' },
+    ...(drawProbability > 0 ? [{ label: '引き分け', probability: drawProbability, color: 'bg-slate-200' }] : []),
+    { label: '受動側', probability: passiveProbability, color: 'bg-slate-500' },
+  ];
 
-    <div className="flex h-9 overflow-hidden bg-slate-100">
-      <div
-        className="flex items-center justify-start bg-blue-200 px-2 text-xs font-bold text-blue-900 border border-blue-300 border-r-0 rounded-l-md"
-        style={{ width: `${activeProbability * 100}%` }}
+  return (
+    <div className="space-y-2">
+      <ul
+        aria-label="対抗ロールの確率"
+        className="flex justify-between gap-2 text-sm font-semibold tabular-nums @max-[14rem]:flex-col"
       >
-        {activeProbability > 0.08 && `${activeLabel} ${percent(activeProbability)}%`}
-      </div>
-      {drawProbability > 0 && (
-        <div
-          className="flex items-center justify-center bg-slate-200 px-2 text-xs font-bold text-slate-700 border border-slate-300 border-x-0"
-          style={{ width: `${drawProbability * 100}%` }}
-        >
-          {drawProbability > 0.08 && `引き分け ${percent(drawProbability)}%`}
-        </div>
-      )}
-      <div
-        className="flex items-center justify-end bg-red-200 px-2 text-xs font-bold text-red-900 border border-red-300 border-l-0 rounded-r-md"
-        style={{ width: `${passiveProbability * 100}%` }}
-      >
-        {passiveProbability > 0.08 && `${passiveLabel} ${percent(passiveProbability)}%`}
+        {outcomes.map(({ label, probability, color }) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-sm', color)} />
+            <span>
+              {label} <br className="hidden @min-[14rem]:@max-[22rem]:block" />
+              {percent(probability)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex h-5 overflow-hidden rounded-md" aria-hidden="true">
+        {outcomes.map(({ label, probability, color }) => (
+          <div key={label} className={color} style={{ width: `${probability * 100}%` }} />
+        ))}
       </div>
     </div>
-  </div>
-);
+  );
+};

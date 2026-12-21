@@ -1,34 +1,23 @@
-import { useAtomValue } from 'jotai';
 import type { FC } from 'react';
 
-import { systems } from '@/features/log-analysis/ccfolia/messageParser';
 import type { AnalysisDocument } from '@/features/log-analysis/firebase/schema';
+import { systemNames } from '@/features/log-analysis/model';
+import { formatDisplayName } from '@/features/user/displayName';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { UserAvatar } from '@/shared/components/elements/UserAvatar';
-import { invariant } from '@/shared/lib/invariant';
 import { round } from '@/shared/lib/round';
-
-import { ALL_CHARACTER_ID } from '../../_components/constants';
-import { selectedCharacterIdAtom } from './atoms';
 
 interface AnalysisCardProps {
   analysis: AnalysisDocument;
+  deviationScore?: number;
 }
 
-export const AnalysisCard: FC<AnalysisCardProps> = ({ analysis }) => {
-  const selectedCharacterId = useAtomValue(selectedCharacterIdAtom);
-
-  const systemName = systems[analysis.systemId].name;
-  const results = analysis.characterResults;
-  const selectedCharacter =
-    results.find((c) => c.id === selectedCharacterId) ?? results.find((c) => c.id === ALL_CHARACTER_ID);
-  invariant(selectedCharacter !== undefined, 'Selected character not found in analysis results');
-
-  const deviationScore = round(selectedCharacter.summary.deviationScore, 1);
+export const AnalysisCard: FC<AnalysisCardProps> = ({ analysis, deviationScore = analysis.primaryDeviationScore }) => {
+  const systemName = systemNames[analysis.systemId];
 
   return (
     <CustomLink href={`/analyze-logs/${analysis.id}`}>
-      <div className="rounded-md border border-slate-200 bg-white p-4 transition-all hover:border-slate-300 hover:bg-slate-50">
+      <div className="rounded-md border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 hover:bg-slate-50">
         <div className="flex items-stretch gap-4">
           <div className="min-w-0 flex-1 space-y-3">
             <div>
@@ -42,19 +31,21 @@ export const AnalysisCard: FC<AnalysisCardProps> = ({ analysis }) => {
               <div>
                 {analysis.sessionDate
                   .toDate()
-                  .toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}
+                  .toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}
               </div>
 
               <div className="flex items-center gap-1.5">
                 <UserAvatar avatarUrl={analysis.owner.avatarUrl} size={16} />
-                <span>{analysis.owner.name}</span>
+                <span>{formatDisplayName(analysis.owner.name)}</span>
               </div>
             </div>
           </div>
 
           <div className="flex w-24 shrink-0 flex-col items-end justify-center text-right">
             <div className="text-[10px] leading-none text-slate-500">ダイス偏差値</div>
-            <div className="mt-1 text-4xl font-bold leading-none tracking-tight text-slate-900">{deviationScore}</div>
+            <div className="mt-1 text-4xl font-bold leading-none tracking-tight text-slate-900">
+              {round(deviationScore, 1)}
+            </div>
           </div>
         </div>
       </div>

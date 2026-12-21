@@ -22,16 +22,11 @@ export const CharacterSelectView: FC<CharacterSelectViewProps> = ({
   return (
     <div className="space-y-4 @container">
       <div>
-        <Label id="character-select-label" className="text-sm mb-1 font-bold block">
+        <Label htmlFor="character-select" className="text-sm mb-1 font-bold block">
           キャラを選択
         </Label>
-        <Select
-          disabled={!enabled}
-          value={enabled ? characterId : ALL_CHARACTER_ID}
-          onValueChange={setCharacterId}
-          aria-labelledby="character-select-label"
-        >
-          <SelectTrigger className="w-full font-bold" aria-label="キャラを選択">
+        <Select disabled={!enabled} value={enabled ? characterId : ALL_CHARACTER_ID} onValueChange={setCharacterId}>
+          <SelectTrigger className="w-full font-bold" id="character-select">
             <SelectValue placeholder={<span className="text-slate-500">キャラを選択</span>} />
           </SelectTrigger>
           <SelectContent>

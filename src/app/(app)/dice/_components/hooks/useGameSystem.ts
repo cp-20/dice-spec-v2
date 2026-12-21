@@ -1,57 +1,44 @@
-import type GameSystemClass from 'bcdice/lib/game_system';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
-import { withAtomEffect } from 'jotai-effect';
-import { useCallback } from 'react';
+import { atomWithRefresh, unwrap } from 'jotai/utils';
 
 import { gameSystemsById, loadGameSystem } from '@/shared/lib/bcdice/loader';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { rememberSystemAtom } from '../gameSystemHistory';
 
-type GameSystemState = { system: string } & (
-  | { status: 'loading' | 'error'; engine: null }
-  | { status: 'ready'; engine: GameSystemClass }
+export const systemIdAtom = atom('DiceBot');
+
+// 先行する読み込みの完了で後の選択を上書きしない。読み込み中も入力とシステムの変更は受け付ける。
+const engineAtom = unwrap(
+  atomWithRefresh((get) =>
+    loadGameSystem(get(systemIdAtom)).catch((error: unknown) => {
+      captureClientException(error);
+      return null;
+    }),
+  ),
 );
 
-const selectionAtom = atom<GameSystemState>({ system: 'DiceBot', status: 'loading', engine: null });
-
-export const gameSystemAtom = withAtomEffect(selectionAtom, (get, set) => {
-  const selected = get(selectionAtom);
-  if (selected.status !== 'loading') return;
-
-  void loadGameSystem(selected.system).then(
-    (engine) => {
-      // 後から選択したシステムを、先行する読み込みの完了で上書きしない。
-      if (get.peek(selectionAtom) === selected) {
-        set(selectionAtom, { system: selected.system, status: 'ready', engine });
-      }
-    },
-    (error: unknown) => {
-      captureClientException(error);
-      if (get.peek(selectionAtom) === selected) set(selectionAtom, { ...selected, status: 'error' });
-    },
-  );
+export const gameSystemAtom = atom((get) => {
+  const system = get(systemIdAtom);
+  const engine = get(engineAtom);
+  if (engine) return { system, status: 'ready', engine } as const;
+  return { system, status: engine === null ? 'error' : 'loading', engine: null } as const;
 });
 
 export const selectGameSystemAtom = atom(null, (get, set, system: string) => {
   if (!gameSystemsById.has(system)) return;
   set(rememberSystemAtom, system);
-  const selected = get(selectionAtom);
-  if (selected.system === system && selected.status !== 'error') return;
-  set(selectionAtom, { system, status: 'loading', engine: null });
+  if (get(systemIdAtom) !== system) set(systemIdAtom, system);
+  else if (get(engineAtom) === null) set(engineAtom);
 });
 
 export const useGameSystem = () => {
   const selection = useAtomValue(gameSystemAtom);
   const selectSystem = useSetAtom(selectGameSystemAtom);
-  const { sendEvent } = useGoogleAnalytics();
-  const setSystem = useCallback(
-    (system: string) => {
-      sendEvent('setSystem', system);
-      selectSystem(system);
-    },
-    [selectSystem, sendEvent],
-  );
+  const setSystem = (system: string) => {
+    sendGoogleAnalyticsEvent('setSystem', system);
+    selectSystem(system);
+  };
   return { selection, setSystem };
 };

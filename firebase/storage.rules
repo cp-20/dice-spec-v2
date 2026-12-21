@@ -9,14 +9,11 @@ service firebase.storage {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function canReadAnalysisRecords(ownerUid) {
-      let isOwner = isSelf(ownerUid);
+    function isPublishedAnalysisRecord() {
       let metadata = resource.metadata;
-      let visibilityLevel = metadata.visibilityLevel;
-      let showRecordDetails = metadata.showRecordDetails;
-      let isPublicOrUnlisted = (visibilityLevel == 'public' || visibilityLevel == 'unlisted') && (showRecordDetails == 'true' || showRecordDetails == true);
-
-      return isOwner || isPublicOrUnlisted;
+      return metadata.keys().hasAll(['visibilityLevel', 'showRecordDetails'])
+        && metadata.visibilityLevel in ['public', 'unlisted']
+        && metadata.showRecordDetails in ['true', true];
     }
 
     function isValidVisibilityLevel(value) {
@@ -64,6 +61,7 @@ service firebase.storage {
       allow get: if true;
       allow list: if false;
       allow create, update: if isSelf(uid)
+        && request.resource.size > 0
         && request.resource.size <= 1 * 1024 * 1024
         && request.resource.contentType.matches('^image/(jpeg|jpg|png|webp)$');
       allow delete: if isSelf(uid);
@@ -72,7 +70,12 @@ service firebase.storage {
     match /shared-images/{scope}/{imageId} {
       allow get: if true;
       allow list: if false;
-      allow create: if isSignedIn()
+      // SNS のカードはログイン不要で作成できる。対象を専用パスの一度きりの画像に限る。
+      allow create: if resource == null
+        && (scope == 'analyze-logs'
+          ? imageId.matches('^[a-zA-Z0-9_-]{32}$') && request.resource.metadata.size() == 0
+          : isSignedIn())
+        && request.resource.size > 0
         && request.resource.size < 1 * 1024 * 1024
         && request.resource.contentType == 'image/png';
       allow update, delete: if false;
@@ -81,9 +84,12 @@ service firebase.storage {
     match /analysis-records/{ownerUid}/{analysisId} {
       // 名前付き Firestore DB は Storage Rules から参照できないため、解析 ID の存在確認はできない。
       // 所有者の認証、厳格なメタデータ、サイズ上限で不正利用を抑止する。
-      allow get: if canReadAnalysisRecords(ownerUid);
+      // 所有者は欠損を判別できる。公開の判定には現存するファイルのメタデータを使う。
+      allow get: if isSelf(ownerUid) || (resource != null && isPublishedAnalysisRecord());
       allow list: if false;
       allow create, update: if isSelf(ownerUid)
+        && request.resource != null
+        && request.resource.metadata.keys().hasAll(['visibilityLevel', 'showRecordDetails'])
         && isValidVisibilityLevel(request.resource.metadata.visibilityLevel)
         && (request.resource.metadata.showRecordDetails == 'true' || request.resource.metadata.showRecordDetails == 'false')
         && request.resource.size < 10 * 1024 * 1024
@@ -92,11 +98,12 @@ service firebase.storage {
     }
 
     match /analysis-og-images/{analysisId} {
-      allow get: if canReadAnalysisOgImage();
+      // 画像の生成失敗・削除済みと、他の利用者の非公開画像を区別する。
+      allow get: if resource == null ? isSignedIn() : canReadAnalysisOgImage();
       allow list: if false;
       allow create: if canCreateAnalysisOgImage();
-      allow update: if canUpdateAnalysisOgImage();
-      allow delete: if isAnalysisOgImageOwner(analysisOgImageMetadata());
+      allow update: if resource != null && canUpdateAnalysisOgImage();
+      allow delete: if resource != null && isAnalysisOgImageOwner(analysisOgImageMetadata());
     }
 
     match /{allPaths=**} {

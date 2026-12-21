@@ -1,58 +1,61 @@
 'use client';
 
-import { useAtomValue } from 'jotai';
-import type { FC, FormEventHandler } from 'react';
-import { useEffect, useState } from 'react';
+import { useAtom, useAtomValue } from 'jotai';
+import { type FC, type FormEventHandler, use, useState } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 
-import { useDiceRoll } from './hooks/useDiceRoll';
+import { CommandDraftContext } from './DiceRollModeTabs';
+import type { DiceRollControls } from './hooks/useDiceRoll';
 import { gameSystemAtom } from './hooks/useGameSystem';
 
-export const DiceCommandInput: FC = () => {
-  const { diceRoll, disabled } = useDiceRoll();
-  const { engine } = useAtomValue(gameSystemAtom);
+export const DiceCommandInput: FC<DiceRollControls> = ({ diceRoll }) => {
+  const selection = useAtomValue(gameSystemAtom);
+  const { engine } = selection;
+  const [command, setCommand] = useAtom(use(CommandDraftContext)!);
+  const [failure, setFailure] = useState<{ selection: typeof selection; message: string }>();
+  const empty = !command.trim();
+  const invalid = !!engine && !empty && !engine.COMMAND_PATTERN.test(command);
+  const disabled = !engine || empty || invalid;
+  const error = invalid ? 'コマンドの形式が不正です' : failure?.selection === selection ? failure.message : undefined;
 
-  const [command, setCommand] = useState('');
-  const isValid = disabled || command === '' || !!engine?.COMMAND_PATTERN.test(command);
-
-  const [errorMessage, setErrorMessage] = useState<string>('');
-
-  const handleSubmit: FormEventHandler<HTMLFormElement> = (e) => {
-    e.preventDefault();
+  const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
+    event.preventDefault();
+    if (disabled) return;
+    const outcome = diceRoll(command);
+    if (!outcome.result) {
+      setFailure({ selection, message: outcome.error });
+      return;
+    }
+    setFailure(undefined);
     setCommand('');
-    const result = diceRoll(command);
-
-    if (result) {
-      setErrorMessage('');
-    } else {
-      setErrorMessage('ロールに失敗しました。コマンドを見直してみてください');
-    }
   };
-
-  useEffect(() => {
-    if (isValid) {
-      setErrorMessage('');
-    } else {
-      setErrorMessage('コマンドの形式が不正です');
-    }
-  }, [isValid]);
 
   return (
     <form className="space-y-2" onSubmit={handleSubmit}>
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-4">
         <Input
+          aria-label="ダイスコマンド"
+          aria-invalid={!!error}
+          aria-describedby={error ? 'command-error' : undefined}
           placeholder="コマンドを入力してください"
-          className="flex-1"
+          className="min-w-24 flex-1"
           value={command}
-          onChange={(e) => setCommand(e.target.value)}
+          onChange={(event) => {
+            setFailure(undefined);
+            setCommand(event.target.value);
+          }}
         />
-        <Button type="submit" className="font-bold" disabled={disabled || !isValid}>
+        <Button type="submit" className="font-bold" disabled={disabled}>
           ダイスを振る
         </Button>
       </div>
-      {errorMessage && <p className="text-sm text-red-500">{errorMessage}</p>}
+      {error && (
+        <p role="alert" id="command-error" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
     </form>
   );
 };

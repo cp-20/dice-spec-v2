@@ -1,5 +1,5 @@
 import { useAtomValue } from 'jotai';
-import { useEffect, useState, type FC } from 'react';
+import type { FC } from 'react';
 
 import { usePublicAnalyses } from '@/features/log-analysis/firebase/publicAnalyses';
 import { Button } from '@/shared/components/ui/button';
@@ -7,7 +7,7 @@ import { Button } from '@/shared/components/ui/button';
 import { AnalysisCard } from './AnalysisCard';
 import { selectedSystemAtom, sortOptionAtom } from './atoms';
 
-const usePublicAnalysesList = () => {
+export const PublicAnalysisList: FC = () => {
   const selectedSystem = useAtomValue(selectedSystemAtom);
   const sortOption = useAtomValue(sortOptionAtom);
 
@@ -17,64 +17,34 @@ const usePublicAnalysesList = () => {
     pageSize: 9,
   });
 
-  return { analyses, loading, hasMore, error, loadMore, retry };
-};
-
-export const PublicAnalysisList: FC = () => {
-  const { analyses, loading, hasMore, error, loadMore, retry } = usePublicAnalysesList();
-  const [lastSettledState, setLastSettledState] = useState<{
-    analyses: typeof analyses;
-    hasMore: boolean;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!loading) {
-      setLastSettledState({ analyses, hasMore });
-    }
-  }, [analyses, hasMore, loading]);
-
-  const showReloadOverlay =
-    loading && analyses.length === 0 && (lastSettledState !== null ? lastSettledState.analyses.length > 0 : false);
-  const visibleAnalyses = showReloadOverlay && lastSettledState ? lastSettledState.analyses : analyses;
-  const visibleHasMore = showReloadOverlay && lastSettledState ? lastSettledState.hasMore : hasMore;
-
-  if (loading && visibleAnalyses.length === 0) {
-    return <div className="text-slate-500 text-sm py-8 text-center">読み込み中...</div>;
-  }
-
-  if (error && visibleAnalyses.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 py-8 text-center">
-        <div className="text-red-600 text-sm">解析結果を取得できませんでした</div>
-        <Button onClick={retry} variant="outline" size="sm">
-          再試行
-        </Button>
-      </div>
-    );
-  }
-
-  if (visibleAnalyses.length === 0) {
+  if (!loading && !error && !hasMore && analyses.length === 0) {
     return <div className="text-slate-500 text-sm py-8 text-center">検索結果が見つかりませんでした</div>;
   }
 
   return (
-    <div className="relative">
-      <div className="flex flex-col gap-2">
-        {visibleAnalyses.map((analysis) => (
-          <AnalysisCard key={analysis.id} analysis={analysis} />
-        ))}
-      </div>
-      {visibleHasMore && (
-        <div className="py-8 text-center">
-          <Button onClick={loadMore} disabled={loading} variant="outline" size="sm">
-            {loading ? '読み込み中...' : 'もっと見る'}
+    <div className="flex flex-col gap-2" aria-busy={loading}>
+      {analyses.map((analysis) => (
+        <AnalysisCard key={analysis.id} analysis={analysis} />
+      ))}
+      {error ? (
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <div className="text-red-600 text-sm" role="alert">
+            解析結果を取得できませんでした
+          </div>
+          <Button onClick={retry} variant="outline" size="sm">
+            再試行
           </Button>
         </div>
-      )}
-      {showReloadOverlay && (
-        <div className="absolute inset-0 z-10 grid place-content-center rounded-md bg-white/70 backdrop-blur-[1px]">
-          <span className="text-slate-600 text-sm font-medium">読み込み中...</span>
-        </div>
+      ) : loading ? (
+        <div className="text-slate-500 text-sm py-8 text-center">読み込み中...</div>
+      ) : (
+        hasMore && (
+          <div className="py-8 text-center">
+            <Button onClick={loadMore} variant="outline" size="sm">
+              もっと見る
+            </Button>
+          </div>
+        )
       )}
     </div>
   );

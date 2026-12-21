@@ -6,6 +6,7 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "incremental": true,
     "module": "esnext",
     "esModuleInterop": true,
@@ -14,11 +15,11 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"],
-      "/public/*": ["./public/*"]
+      "@/*": ["./src/*"]
     },
-    "types": ["web", "vitest/globals"]
+    "types": ["web", "vitest/globals", "vite/client"]
   },
-  "include": ["**/*.ts", "**/*.tsx", ".cloudflare/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  // Worker用の生成型でブラウザのElementなどを上書きしない。
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", ".cloudflare", "exploration-results", "e2e/explore/local"]
 }

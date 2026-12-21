@@ -31,6 +31,13 @@ test('負の修正値を逐次入力でき、未完了入力と上下限を扱�
     await modifier.focus();
   }
 
+  await modifier.press('ControlOrMeta+a');
+  await modifier.pressSequentially('-2.89');
+  await expect(modifier).toHaveValue('-2.89');
+  await expect(mean).toContainText('9.487');
+  await modifier.press('Tab');
+  await expect(modifier).toHaveValue('-2');
+
   const diceCount = page.getByLabel('ダイス数', { exact: true });
   await diceCount.fill('0');
   await expect(diceCount).toHaveValue('1');

@@ -15,8 +15,9 @@ import { atom, useAtom, useSetAtom } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 import { atomFamily } from 'jotai-family';
 
-import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
+import { asError } from '@/shared/lib/clientException';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import { ALL_SYSTEM_ID, type AnalysisSort, type AnalysisSystemFilter } from '../query';
 import {
@@ -29,7 +30,7 @@ import {
   shouldFetchPage,
   type PageProgress,
 } from './pageProgress';
-import { type AnalysisDocument, parseAnalysisDocument } from './schema';
+import { type AnalysisDocument, parseAnalysisSnapshot } from './schema';
 
 export type PublicAnalysesQueryParams = {
   systemId: AnalysisSystemFilter;
@@ -54,10 +55,6 @@ const orderByConstraint = (sortBy: AnalysisSort): QueryConstraint => {
       return orderBy('sessionDate', 'desc');
     case 'oldest':
       return orderBy('sessionDate', 'asc');
-    default: {
-      const _: never = sortBy;
-      throw new Error(`Invalid sortBy value: ${sortBy}`);
-    }
   }
 };
 
@@ -78,105 +75,97 @@ type PublicAnalysesState = {
   analyses: AnalysisDocument[];
   progress: PageProgress;
   cursor: QueryDocumentSnapshot<DocumentData> | null;
-  lastSeenInvalidationToken: number;
+  version: number;
   loading: boolean;
   error: Error | null;
 };
 
-const internalPublicAnalysesAtomFamily = atomFamily(
-  (_params: PublicAnalysesQueryParams) =>
-    atom<PublicAnalysesState>({
+const publicAnalysesAtom = atomFamily(
+  (params: PublicAnalysesQueryParams) => {
+    const state = atom<PublicAnalysesState>({
       analyses: [],
       progress: initialPageProgress(),
       cursor: null,
-      lastSeenInvalidationToken: -1,
+      version: -1,
       loading: false,
       error: null,
-    }),
-  (a, b) => queryKey(a) === queryKey(b),
-);
+    });
 
-const publicAnalysesAtom = atomFamily(
-  (params: PublicAnalysesQueryParams) =>
-    withAtomEffect(
-      atom(
-        (get) => {
-          const state = get(internalPublicAnalysesAtomFamily(params));
-          return {
-            analyses: state.analyses,
-            loading: state.loading,
-            hasMore: state.progress.hasMore,
-            error: state.error,
+    const load = atom(null, async (get, set, action: 'open' | 'loadMore' | 'retry') => {
+      const previous = get(state);
+      const version = get(publicAnalysesInvalidationTokenAtom);
+      const refresh = version !== previous.version;
+      if (!refresh && (previous.loading || action === 'open')) return;
+      const progress = refresh
+        ? resetLoadedPages(previous.progress)
+        : action === 'retry'
+          ? retryPage(previous.progress)
+          : requestNextPage(previous.progress);
+      if (!shouldFetchPage(progress)) return;
+
+      const pending: PublicAnalysesState = {
+        analyses: refresh ? [] : previous.analyses,
+        progress,
+        cursor: refresh ? null : previous.cursor,
+        loading: true,
+        error: null,
+        version,
+      };
+      set(state, pending);
+      let page = pending;
+      try {
+        // 途中の結果を次の取得のトリガーにせず、表示済みのページ数まで順番に読み直す。
+        while (shouldFetchPage(page.progress)) {
+          const snapshot = await getDocs(buildQuery(getFirebaseFirestore(), params, page.cursor));
+          if (get(state) !== pending) return;
+          const analyses = snapshot.docs.flatMap((document) => {
+            const parsed = parseAnalysisSnapshot(document);
+            if (parsed) return [parsed];
+            console.error(`Invalid public analysis document: ${document.id}`);
+            return [];
+          });
+          page = {
+            ...page,
+            analyses: [...page.analyses, ...analyses],
+            progress: markPageLoaded(page.progress, snapshot.size === params.pageSize),
+            cursor: snapshot.docs.at(-1) ?? null,
           };
-        },
+        }
+        set(state, { ...page, loading: false });
+      } catch (error) {
+        if (get(state) !== pending) return;
+        set(state, {
+          ...page,
+          loading: false,
+          progress: markPageFailed(page.progress),
+          error: asError(error, 'Failed to fetch public analyses'),
+        });
+      }
+    });
+
+    return withAtomEffect(
+      atom(
+        (get) => get(state),
         (_get, set, action: 'loadMore' | 'retry') => {
-          set(internalPublicAnalysesAtomFamily(params), (prev) => ({
-            ...prev,
-            progress: action === 'retry' ? retryPage(prev.progress) : requestNextPage(prev.progress),
-            error: null,
-          }));
+          void set(load, action);
         },
       ),
       (get, set) => {
-        const firestore = getFirebaseFirestore();
-        const stateAtom = internalPublicAnalysesAtomFamily(params);
-        const state = get(stateAtom);
-        const invalidationToken = get(publicAnalysesInvalidationTokenAtom);
-        const invalidated = state.lastSeenInvalidationToken !== invalidationToken;
-
-        if (state.loading || (!invalidated && !shouldFetchPage(state.progress))) return;
-
-        const cursor = invalidated ? null : state.cursor;
-        if (invalidated) {
-          set(stateAtom, (prev) => ({
-            ...prev,
-            analyses: [],
-            progress: resetLoadedPages(prev.progress),
-            cursor: null,
-            lastSeenInvalidationToken: invalidationToken,
-            loading: true,
-            error: null,
-          }));
-        } else {
-          set(stateAtom, (prev) => ({ ...prev, loading: true, error: null }));
-        }
-
-        getDocs(buildQuery(firestore, params, cursor))
-          .then((snap) => {
-            const analyses = snap.docs.flatMap((docSnap) => {
-              const parsed = parseAnalysisDocument(docSnap.data({ serverTimestamps: 'estimate' }));
-              if (parsed) return [parsed];
-              console.error(`Invalid public analysis document: ${docSnap.id}`);
-              return [];
-            });
-
-            set(stateAtom, (prev) => ({
-              ...prev,
-              analyses: invalidated ? analyses : [...prev.analyses, ...analyses],
-              progress: markPageLoaded(prev.progress, snap.docs.length === params.pageSize),
-              cursor: snap.docs.at(-1) ?? null,
-              loading: false,
-              error: null,
-            }));
-          })
-          .catch((error: unknown) => {
-            console.error('Error fetching public analyses:', error);
-            set(stateAtom, (prev) => ({
-              ...prev,
-              progress: markPageFailed(prev.progress),
-              loading: false,
-              error: error instanceof Error ? error : new Error('Failed to fetch public analyses'),
-            }));
-          });
+        get(publicAnalysesInvalidationTokenAtom);
+        void set(load, 'open');
       },
-    ),
+    );
+  },
   (a, b) => queryKey(a) === queryKey(b),
 );
 
 export const usePublicAnalyses = (params: PublicAnalysesQueryParams) => {
   const [state, dispatch] = useAtom(publicAnalysesAtom(params));
   return {
-    ...state,
+    analyses: state.analyses,
+    loading: state.loading,
+    error: state.error,
+    hasMore: state.progress.hasMore,
     loadMore: () => dispatch('loadMore'),
     retry: () => dispatch('retry'),
   };

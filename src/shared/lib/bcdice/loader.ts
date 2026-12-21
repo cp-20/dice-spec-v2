@@ -4,11 +4,12 @@ import { DynamicLoader } from 'bcdice';
 
 const loader = new DynamicLoader();
 
-export const gameSystems = loader
-  .listAvailableGameSystems()
-  .toSorted((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+export const createGameSystemCatalog = (systems: ReturnType<typeof loader.listAvailableGameSystems>) => {
+  const gameSystems = systems.slice().sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+  return { gameSystems, gameSystemsById: new Map(gameSystems.map((system) => [system.id, system])) };
+};
 
-export const gameSystemsById = new Map(gameSystems.map((system) => [system.id, system]));
+export const { gameSystems, gameSystemsById } = createGameSystemCatalog(loader.listAvailableGameSystems());
 
 // 同時選択で同じシステムを重複初期化しない。取得失敗は次の操作で再試行できるようにする。
 const systems = new Map<string, ReturnType<typeof loader.dynamicLoad>>();

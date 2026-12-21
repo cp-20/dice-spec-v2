@@ -1,140 +1,62 @@
 import { tokenize } from './tokenizer';
-import type {
-  DiceAST,
-  DiceExpression,
-  DiceStr,
-  Expression,
-  NumberExpression,
-  OperationExpression,
-  Operator,
-  Parenthesis,
-  Token,
-} from './type';
+import type { DiceAST, Expression, Operator } from './type';
 
-const operatorsSet = new Set<Operator>(['+', '-', '*', '/']);
-const isOperator = (token: string): token is Operator => operatorsSet.has(token as Operator);
-
-const diceRegexp = /(\d+)(d|bd|pd)(\d*)/i;
-const isDiceStr = (token: string): token is DiceStr => diceRegexp.test(token);
-
-const precedenceMap = new Map<Operator, number>([
-  ['+', 1],
-  ['-', 1],
-  ['*', 2],
-  ['/', 2],
-]);
+const precedence = { '(': 0, '+': 1, '-': 1, '*': 2, '/': 2 };
 
 export class ParserError extends Error {}
 
-const precedence = (operator: string): number => precedenceMap.get(operator as Operator) ?? 0;
-
-const parseDiceExpression = (expressionStr: string): Expression => {
-  const tokens = tokenize(expressionStr);
-
+const parseDiceExpression = (expression: string): Expression => {
   const stack: Expression[] = [];
-  const operators: (Token | Parenthesis)[] = [];
+  const operators: (Operator | '(')[] = [];
+  let expectsOperand = true;
 
-  for (const token of tokens) {
-    if (token === '(') {
-      operators.push(token);
-    } else if (token === ')') {
-      if (!operators.length || !operators.includes('(')) {
-        throw new ParserError('Invalid expression');
-      }
-      while (operators.length && operators[operators.length - 1] !== '(') {
-        applyOperator();
-      }
-      operators.pop(); // Remove the "("
-    } else if (isOperator(token)) {
-      while (operators.length && precedence(operators.slice(-1)[0]) >= precedence(token)) {
-        applyOperator();
-      }
-      operators.push(token);
-    } else if (isDiceStr(token)) {
-      // biome-ignore lint/style/noNonNullAssertion: already checked with isDiceStr()
-      const [_, num, kind, rawFaces] = token.match(diceRegexp)!;
-      const expr: DiceExpression = {
-        type: 'dice',
-        kind: ({ d: 'normal', bd: 'bonus', pd: 'penalty' }[kind.toLowerCase()] ?? 'normal') as DiceExpression['kind'],
-        num: Number(num),
-        faces: Number(rawFaces) || 6,
-      };
-      stack.push(expr);
-    } else {
-      const expr: NumberExpression = {
-        type: 'number',
-        value: Number(token),
-      };
-      stack.push(expr);
-    }
-  }
+  // 値と二項演算子の並びを先に検証するので、演算子の左右には必ず値がある。
+  const applyOperator = () => {
+    const operator = operators.pop() as Operator;
+    const right = stack.pop()!;
+    const left = stack.pop()!;
+    stack.push({ type: 'operation', operator, left, right });
+  };
 
-  while (operators.length) {
-    applyOperator();
-  }
-
-  function applyOperator() {
-    const operator = operators.pop();
-    const right = stack.pop();
-    const left = stack.pop();
-
-    if (!operator || !left || !right) return;
-
-    if (!isOperator(operator)) {
+  for (const token of tokenize(expression)) {
+    if (expectsOperand !== (token === '(' || typeof token === 'object')) {
       throw new ParserError('Invalid expression');
     }
 
-    if (operator === '/' && right.type === 'number' && right.value === 0) {
-      throw new ParserError('Division by zero');
+    if (typeof token === 'object') {
+      stack.push(token);
+      expectsOperand = false;
+    } else if (token === '(') {
+      operators.push(token);
+    } else if (token === ')') {
+      while (operators.length && operators.at(-1) !== '(') applyOperator();
+      if (operators.pop() !== '(') throw new ParserError('Invalid expression');
+    } else {
+      while (operators.length && precedence[operators.at(-1)!] >= precedence[token]) applyOperator();
+      operators.push(token);
+      expectsOperand = true;
     }
-
-    const expr: OperationExpression = {
-      type: 'operation',
-      operator,
-      left,
-      right,
-    };
-
-    stack.push(expr);
   }
 
-  if (operators.length > 0 || stack.length !== 1) {
-    throw new ParserError('Invalid expression');
-  }
-
+  if (expectsOperand || operators.includes('(')) throw new ParserError('Invalid expression');
+  while (operators.length) applyOperator();
   return stack[0];
 };
 
-const inequalitySignRegexp = />=|<=/g;
-
 export const parseDiceCommand = (command: string): DiceAST => {
-  const trimmedCommand = command.replace(/\s/g, '');
+  const parts = command.split(/(>=|<=)/);
+  if (parts.length === 1) return parseDiceExpression(command);
+  if (parts.length !== 3) throw new ParserError('Invalid comparison');
 
-  const inequalitySigns = [...trimmedCommand.matchAll(inequalitySignRegexp)];
-  if (inequalitySigns.length === 0) {
-    return parseDiceExpression(trimmedCommand);
-  }
-
-  if (inequalitySigns.length !== 1) {
-    throw new ParserError('Invalid comparison');
-  }
-
-  const [{ 0: sign, index }] = inequalitySigns;
-  if (index === undefined) throw new ParserError('Invalid comparison');
-
-  const expressionStr = trimmedCommand.slice(0, index);
-  const targetStr = trimmedCommand.slice(index + sign.length);
-  if (!/^-?\d+(?:\.\d+)?$/.test(targetStr)) {
+  const [expression, sign, rawTarget] = parts;
+  const target = rawTarget.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(target) || !Number.isFinite(Number(target))) {
     throw new ParserError('Invalid target');
   }
 
-  const expression = parseDiceExpression(expressionStr);
-  const target = Number(targetStr);
-  if (!Number.isFinite(target)) throw new ParserError('Invalid target');
-
   return {
     type: 'comparing',
-    expression,
+    expression: parseDiceExpression(expression),
     target,
     sign: sign as '>=' | '<=',
   };

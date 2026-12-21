@@ -13,12 +13,12 @@ import { gameSystemAtom } from './hooks/useGameSystem';
 
 export const DiceBotHelp: FC = () => {
   const { system, engine, status } = useAtomValue(gameSystemAtom);
-  const systemName = gameSystemsById.get(system)?.name ?? '';
   const { advancedSettings } = useAdvancedSettings();
 
-  if (!advancedSettings.showHelp) {
+  if (!advancedSettings.showHelp || status === 'error') {
     return null;
   }
+  const systemName = gameSystemsById.get(system)?.name ?? '';
 
   return (
     <ContainerSection
@@ -29,14 +29,12 @@ export const DiceBotHelp: FC = () => {
     >
       {engine ? (
         <RichText className="text-sm" text={engine.HELP_MESSAGE} />
-      ) : status === 'error' ? (
-        <p className="text-sm">ゲームシステムを読み込めませんでした。</p>
       ) : (
         <div className="space-y-3" aria-hidden="true">
-          <Skeleton className="h-4 w-3/4 motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-5/6 motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-2/3 motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
         </div>
       )}
     </ContainerSection>

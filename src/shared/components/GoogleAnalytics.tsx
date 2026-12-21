@@ -1,14 +1,10 @@
 'use client';
 
 import Script from 'next/script';
-import type { FC } from 'react';
 
-import { buildEnv, clientEnv } from '../lib/env';
+import { onGoogleAnalyticsLoad } from '@/shared/lib/googleAnalytics';
 
-export const GoogleAnalytics: FC = () => {
-  if (buildEnv.nodeEnv !== 'production') return null;
-  const googleAnalyticsId = clientEnv.googleAnalyticsId;
-
+export const GoogleAnalytics = ({ measurementId }: { measurementId: string }) => {
   return (
     <>
       <Script
@@ -19,17 +15,15 @@ export const GoogleAnalytics: FC = () => {
             window.dataLayer = window.dataLayer || [];
             window.gtag = function(){window.dataLayer.push(arguments);};
             window.gtag('js', new Date());
-            window.gtag('config', ${JSON.stringify(googleAnalyticsId)});
+            window.gtag('config', ${JSON.stringify(measurementId)});
           `,
         }}
       />
       <Script
         id="google-analytics"
         strategy="afterInteractive"
-        src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(googleAnalyticsId)}`}
-        onLoad={() => {
-          window.googleAnalyticsLoaded = true;
-        }}
+        src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`}
+        onLoad={onGoogleAnalyticsLoad}
       />
     </>
   );

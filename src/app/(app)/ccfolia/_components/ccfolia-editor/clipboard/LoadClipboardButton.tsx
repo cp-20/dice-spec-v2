@@ -2,7 +2,7 @@
 
 import { IconCheck, IconClipboard, IconLoader2 } from '@tabler/icons-react';
 import { useSetAtom } from 'jotai';
-import { type FC, useCallback, useState } from 'react';
+import { type FC, useTransition } from 'react';
 
 import { ActionButtonFeedback } from '@/shared/components/ui/action-button-feedback';
 import { Button } from '@/shared/components/ui/button';
@@ -12,17 +12,13 @@ import { loadClipboardCharacterAtom } from './clipboardImport';
 
 export const LoadClipboardButton: FC = () => {
   const { visible: done, show: showDone } = useTimedFeedback(1_000);
-  const [loading, setLoading] = useState(false);
+  const [loading, startLoading] = useTransition();
   const loadCharacter = useSetAtom(loadClipboardCharacterAtom);
 
-  const handleCopyFromClipboard = useCallback(async () => {
-    setLoading(true);
-    try {
+  const handleCopyFromClipboard = () =>
+    startLoading(async () => {
       if (await loadCharacter()) showDone();
-    } finally {
-      setLoading(false);
-    }
-  }, [loadCharacter, showDone]);
+    });
 
   return (
     <div>

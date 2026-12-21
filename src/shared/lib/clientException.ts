@@ -1,3 +1,6 @@
+export const asError = (cause: unknown, message: string) =>
+  cause instanceof Error ? cause : new Error(message, { cause });
+
 const named = (error: unknown) => {
   if (typeof error === 'string') return { name: '', message: error };
   if (error !== null && typeof error === 'object' && 'message' in error) {

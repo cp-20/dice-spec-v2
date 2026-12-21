@@ -1,30 +1,30 @@
 'use client';
 
 import { barX, barY } from '@tanstack/charts/bar';
-import { Chart } from '@tanstack/charts/react/core';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { defineChart } from '@tanstack/charts/scene';
 import { type FC, useMemo } from 'react';
 
-import { systemStats as allSystemStats } from '@/features/log-analysis/ccfolia/messageParser';
+import { systemRules } from '@/features/log-analysis/ccfolia/messageParser';
 import { aggregateResults } from '@/features/log-analysis/ccfolia/resultAggregator';
 import type { MessageParserResult, System } from '@/features/log-analysis/model';
-import { chartRenderer, commonChartAxis, commonChartOption, countChartAxis } from '@/shared/lib/commonChartOption';
-import { groupBy } from '@/shared/lib/groupBy';
+import { InteractiveChart } from '@/shared/components/elements/InteractiveChart';
+import { commonChartAxis, commonChartOption, countChartAxis } from '@/shared/lib/commonChartOption';
 
 interface LogAnalysisChartsViewProps {
-  system: System | null;
+  system: System;
   records: MessageParserResult[];
 }
 
 export const LogAnalysisChartsView: FC<LogAnalysisChartsViewProps> = ({ system, records }) => {
   const { resultChart, evaluationChart } = useMemo(() => {
-    const { labels, data } = system === null ? { labels: [], data: [] } : aggregateResults(records, system);
+    const { labels, data } = aggregateResults(records, system);
     const resultRows = labels.map((label, index) => ({ label, count: data[index] }));
-    const evaluations = groupBy(records, ({ evaluation }) => evaluation);
-    const evaluationRows = (system === null ? [] : allSystemStats[system].evaluations).map(({ label }) => ({
+    const evaluations = new Map<string, number>();
+    for (const { evaluation } of records) evaluations.set(evaluation, (evaluations.get(evaluation) ?? 0) + 1);
+    const evaluationRows = systemRules[system].stats.evaluations.map(({ label }) => ({
       label,
-      count: evaluations[label]?.length ?? 0,
+      count: evaluations.get(label) ?? 0,
     }));
 
     return {
@@ -45,6 +45,8 @@ export const LogAnalysisChartsView: FC<LogAnalysisChartsViewProps> = ({ system, 
       }),
       evaluationChart: defineChart({
         ...commonChartOption,
+        // 横棒の長さが変わっても、矢印キーは上から評価名の順に移動する。
+        focus: 'group-y',
         marks: [barX(evaluationRows, { x: 'count', y: 'label', fill: 'rgba(100, 116, 139, 0.5)', radius: 3 })],
         scales: {
           x: countChartAxis(Math.max(0, ...evaluationRows.map(({ count }) => count))),
@@ -66,11 +68,11 @@ export const LogAnalysisChartsView: FC<LogAnalysisChartsViewProps> = ({ system, 
       <div className="flex flex-col gap-8 @xl:flex-row">
         <div className="min-w-0 flex-1">
           <p className="mb-3 text-sm font-medium">出目の分布</p>
-          <Chart definition={resultChart} renderer={chartRenderer} height={300} ariaLabel="出目の分布" />
+          <InteractiveChart definition={resultChart} ariaLabel="出目の分布" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="mb-3 text-sm font-medium">判定結果の内訳</p>
-          <Chart definition={evaluationChart} renderer={chartRenderer} height={300} ariaLabel="判定結果の内訳" />
+          <InteractiveChart definition={evaluationChart} ariaLabel="判定結果の内訳" />
         </div>
       </div>
     </div>

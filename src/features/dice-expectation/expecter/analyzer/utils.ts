@@ -1,5 +1,3 @@
-import type { Operator } from '../type';
-
 const convertChar = (char: string) => {
   const charCode = char.charCodeAt(0);
   if (charCode > 65281 && charCode < 65370) {
@@ -10,11 +8,4 @@ const convertChar = (char: string) => {
 
 export const formatInput = (input: string): string => {
   return input.split('').map(convertChar).join('');
-};
-
-export const applyOperatorMap: Record<Operator, (left: number, right: number) => number> = {
-  '+': (left, right) => left + right,
-  '-': (left, right) => left - right,
-  '*': (left, right) => left * right,
-  '/': (left, right) => left / right,
 };

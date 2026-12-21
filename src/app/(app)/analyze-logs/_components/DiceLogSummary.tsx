@@ -1,24 +1,18 @@
 'use client';
 
-import { CheckCircle2, ChevronRight, Lock, Sparkles } from 'lucide-react';
-import type { FC } from 'react';
+import { atom, useAtomValue } from 'jotai';
+import { CircleCheck, ChevronRight, Lock, Sparkles } from 'lucide-react';
+import { useMemo, type FC } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
-import { useMeStore } from '@/features/account/firebase/accountStore';
-import { SKILL_SUMMARY_PREVIEW_COUNT_FREE } from '@/features/log-analysis/model';
+import { meAtom } from '@/features/account/firebase/accountStore';
+import { SKILL_SUMMARY_PREVIEW_COUNT_FREE, type MessageParserResult } from '@/features/log-analysis/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button } from '@/shared/components/ui/button';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { round } from '@/shared/lib/round';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
-import { useCharacterLogAnalysis } from './hooks/useCharacterLogAnalysis';
-import { useCharacterSelect } from './hooks/useCharacterSelect';
-
-type LogResult = {
-  evaluationStatus: 'success' | 'failure' | 'other';
-  skillName: string | null;
-  target: number;
-};
+type LogResult = Pick<MessageParserResult, 'evaluationStatus' | 'skillName' | 'target'>;
 
 type SkillSummary = {
   skillName: string;
@@ -26,7 +20,6 @@ type SkillSummary = {
   maxTarget: number;
   rollCount: number;
   successCount: number;
-  failureCount: number;
   successRate: number;
 };
 
@@ -38,17 +31,15 @@ const summarizeBySkill = (results: LogResult[]): SkillSummary[] => {
     if (result.evaluationStatus === 'other') continue;
 
     const skillName = result.skillName ?? untaggedSkillName;
-    const key = skillName;
-    const current = map.get(key);
+    const current = map.get(skillName);
 
     if (current === undefined) {
-      map.set(key, {
+      map.set(skillName, {
         skillName,
         minTarget: result.target,
         maxTarget: result.target,
         rollCount: 1,
         successCount: result.evaluationStatus === 'success' ? 1 : 0,
-        failureCount: result.evaluationStatus === 'failure' ? 1 : 0,
       });
       continue;
     }
@@ -57,15 +48,13 @@ const summarizeBySkill = (results: LogResult[]): SkillSummary[] => {
     current.maxTarget = Math.max(current.maxTarget, result.target);
     current.rollCount += 1;
     if (result.evaluationStatus === 'success') current.successCount += 1;
-    if (result.evaluationStatus === 'failure') current.failureCount += 1;
   }
 
   return Array.from(map.values())
     .map((summary) => {
-      const successOrFailureCount = summary.successCount + summary.failureCount;
       return {
         ...summary,
-        successRate: successOrFailureCount > 0 ? (summary.successCount / successOrFailureCount) * 100 : 0,
+        successRate: (summary.successCount / summary.rollCount) * 100,
       };
     })
     .sort((a, b) => {
@@ -81,14 +70,14 @@ const formatTargetRange = (minTarget: number, maxTarget: number) => {
 };
 
 interface DiceLogSummaryViewProps {
-  results?: LogResult[];
+  results: LogResult[];
 }
 
-export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => {
-  const { me } = useMeStore();
-  const isPro = me?.plan === 'pro';
+const isProAtom = atom((get) => get(meAtom)?.plan === 'pro');
 
-  const summaries = results ? summarizeBySkill(results) : [];
+export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => {
+  const isPro = useAtomValue(isProAtom);
+  const summaries = useMemo(() => summarizeBySkill(results), [results]);
   const visibleSummaries = isPro ? summaries : summaries.slice(0, SKILL_SUMMARY_PREVIEW_COUNT_FREE);
   const hiddenCount = summaries.length - visibleSummaries.length;
   const paywallEnabled = !isPro && summaries.length > 0;
@@ -112,7 +101,7 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                     <tr key={summary.skillName} className="border-b border-slate-100 last:border-b-0">
                       <td className="py-2 pr-4 text-slate-900">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2
+                          <CircleCheck
                             className={summary.successCount > 0 ? 'size-4 text-emerald-600' : 'size-4 text-slate-300'}
                             aria-hidden
                           />
@@ -125,7 +114,7 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                       <td className="py-2 pl-2 text-right tabular-nums text-lg font-semibold text-slate-900">
                         {round(summary.successRate, 1)}%{' '}
                         <span className="text-xs font-normal text-slate-500">
-                          ({summary.successCount}/{summary.successCount + summary.failureCount})
+                          ({summary.successCount}/{summary.rollCount})
                         </span>
                       </td>
                     </tr>
@@ -154,24 +143,25 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                       </span>
                     </p>
                   </div>
-                  <CustomLink
-                    href="/pricing"
-                    onClick={() =>
-                      sendGoogleAnalyticsEvent('select_promotion', {
-                        promotion_id: 'pro',
-                        creative_slot: 'skill_summary',
-                      })
-                    }
+                  <Button
+                    asChild
+                    variant="default"
+                    className="w-full border border-blue-400 bg-blue-100 text-blue-700 hover:border-blue-500 hover:bg-blue-200 hover:text-blue-800"
                   >
-                    <Button
-                      variant="default"
-                      className="w-full border border-blue-400 bg-blue-100 text-blue-700 hover:border-blue-500 hover:bg-blue-200 hover:text-blue-800"
+                    <CustomLink
+                      href="/pricing"
+                      onClick={() =>
+                        sendGoogleAnalyticsEvent('select_promotion', {
+                          promotion_id: 'pro',
+                          creative_slot: 'skill_summary',
+                        })
+                      }
                     >
                       <Sparkles className="size-4" />
                       <span>PROプランをはじめる</span>
                       <ChevronRight className="size-4" />
-                    </Button>
-                  </CustomLink>
+                    </CustomLink>
+                  </Button>
                 </div>
               </div>
             )}
@@ -182,11 +172,4 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
       )}
     </ContainerSection>
   );
-};
-
-export const DiceLogSummary: FC = () => {
-  const { character } = useCharacterSelect();
-  const result = useCharacterLogAnalysis(character);
-
-  return <DiceLogSummaryView results={result?.results} />;
 };

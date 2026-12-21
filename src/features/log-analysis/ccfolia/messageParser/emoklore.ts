@@ -1,6 +1,6 @@
 import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/model';
 
-import { normalizeParentheses } from './normalize';
+import { normalizeParentheses, parseDiceList } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
 // match[1]: 振ったダイスの数
@@ -8,7 +8,7 @@ import { extractSkillNameFromMessage } from './skillName';
 // match[3]: ダイス結果
 // match[4]: 成功数
 // match[5]: 評価
-const emokloreRegex = /\((\d+)DM<=(\d+)\) ＞ \[([0-9, ]+)\] ＞ (-?[0-9]+) ＞ (?:成功数(?:-?[0-9]+) )?(.+?)!?$/;
+const emokloreRegex = /\((\d+)DM<=(-?\d+)\) ＞ \[([0-9, ]+)\] ＞ (-?[0-9]+) ＞ (?:成功数(?:-?[0-9]+) )?(.+?)!?$/;
 
 export const emokloreParser: SystemMessageParser = (message) => {
   const normalizedMessage = normalizeParentheses(message);
@@ -16,7 +16,8 @@ export const emokloreParser: SystemMessageParser = (message) => {
   if (match === null) return null;
 
   const target = Number.parseInt(match[2], 10);
-  const results = match[3].split(', ').map((result) => Number.parseInt(result, 10));
+  const results = parseDiceList(match[3], Number(match[1]), 10);
+  if (!results) return null;
   const evaluation = match[5];
   const skillName = extractSkillNameFromMessage(normalizedMessage);
 

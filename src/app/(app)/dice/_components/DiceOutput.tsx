@@ -1,37 +1,31 @@
 'use client';
 
 import clsx from 'clsx';
-import type { FC } from 'react';
+import { useAtomValue } from 'jotai';
+import { memo } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 
-import { type DiceLog, useDiceLogs } from './hooks/useDiceLogs';
+import { type DiceLog, diceLogsAtom } from './hooks/diceLogs';
 
-type DiceOutputProps = {
-  logs: DiceLog[];
-};
-
-export const DiceOutput: FC = () => {
-  const { diceLogs } = useDiceLogs();
-
-  return <PresentialDiceOutput logs={diceLogs} />;
-};
-
-const PresentialDiceOutput: FC<DiceOutputProps> = ({ logs }) => (
-  <ContainerSection label="出力" scrollable className="h-40">
-    <div>
-      {logs.map((log) => (
-        <div key={log.key} className="flex text-sm">
-          <div>
-            <span className="mr-2 text-slate-600">{log.system}</span>
-            <span
-              className={clsx(log.variant === 'success' && 'text-blue-500', log.variant === 'failed' && 'text-red-600')}
-            >
-              {log.log}
-            </span>
-          </div>
-        </div>
-      ))}
+const DiceLogRow = memo(function DiceLogRow({ log }: { log: DiceLog }) {
+  return (
+    <div className="wrap-anywhere text-sm">
+      <span className="mr-2 text-slate-600">{log.system}</span>
+      <span className={clsx(log.variant === 'success' && 'text-blue-500', log.variant === 'failed' && 'text-red-600')}>
+        {log.log}
+      </span>
     </div>
-  </ContainerSection>
-);
+  );
+});
+
+export const DiceOutput = memo(function DiceOutput() {
+  const logs = useAtomValue(diceLogsAtom);
+  return (
+    <ContainerSection ref={(output) => output?.scrollTo({ top: 0 })} label="出力" scrollable className="h-40">
+      {logs.map((log) => (
+        <DiceLogRow key={log.key} log={log} />
+      ))}
+    </ContainerSection>
+  );
+});

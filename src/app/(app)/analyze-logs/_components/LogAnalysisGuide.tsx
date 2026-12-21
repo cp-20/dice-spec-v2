@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { systemNamesWithEdition } from '@/features/log-analysis/model';
+
 export const LogAnalysisGuide = () => (
   <details className="text-sm">
     <summary className="cursor-pointer font-medium">詳しい使い方を見る</summary>
@@ -11,9 +13,7 @@ export const LogAnalysisGuide = () => (
       </ol>
       <div className="space-y-3">
         <h3 className="font-medium">対応するゲームシステム</h3>
-        <p>
-          クトゥルフ神話TRPG(6版)、新クトゥルフ神話TRPG(7版)、エモクロアTRPG、シノビガミ、ネクロニカ、ソード・ワールド2.5に対応しています。
-        </p>
+        <p>{systemNamesWithEdition.join('、')}に対応しています。</p>
       </div>
       <div className="space-y-3">
         <p>成功率は、ログ内で成功・失敗を判定できるロールの実績です。</p>

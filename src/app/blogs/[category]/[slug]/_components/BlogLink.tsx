@@ -1,9 +1,10 @@
 import { IconChevronRight } from '@tabler/icons-react';
-import Image from 'next/image';
 
+import { BlogCover } from '@/app/blogs/_components/BlogPicture';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
-import { contents } from '../_contents/contents';
+import { type ContentArticle } from '../../../contents';
+import { getCategory } from '../../../routes';
 
 type Props = {
   category: string;
@@ -11,17 +12,24 @@ type Props = {
 };
 
 export const BlogLink: React.FC<Props> = ({ category, slug }) => {
-  const categoryContents = contents.find((c) => c.category === category);
-  if (!categoryContents) throw new Error(`Category not found: ${category}`);
+  const categoryContents = getCategory(category);
   const article = categoryContents.articles.find((a) => a.slug === slug);
   if (!article) throw new Error(`Article not found: ${category}/${slug}`);
 
+  return <NextArticle category={category} article={article} />;
+};
+
+export const NextArticle = ({ category, article }: { category: string; article: ContentArticle }) => {
+  const { slug } = article;
+  const cover = (
+    <div className="w-full aspect-1200/630 relative">
+      <BlogCover category={category} slug={slug} alt={article.title} />
+    </div>
+  );
   if (!article.isPublished) {
     return (
       <div className="w-full flex flex-col border rounded-md overflow-hidden">
-        <div className="w-full aspect-1200/630 relative">
-          <Image src={`/assets/blog-images/og/${category}/${slug}.png`} alt={article.title} fill sizes="100vw" />
-        </div>
+        {cover}
         <div className="flex justify-end items-center px-4 py-2 bg-slate-50">
           <span className="text-gray-600 font-semibold flex items-center gap-1">
             <span>次回はまだ公開されていません</span>
@@ -34,11 +42,9 @@ export const BlogLink: React.FC<Props> = ({ category, slug }) => {
   return (
     <CustomLink
       href={`/blogs/${category}/${slug}`}
-      className="w-full flex flex-col border rounded-md overflow-hidden group hover:opacity-70 transition"
+      className="w-full flex flex-col border rounded-md overflow-hidden group hover:opacity-80 transition-opacity duration-100"
     >
-      <div className="w-full aspect-1200/630 relative">
-        <Image src={`/assets/blog-images/og/${category}/${slug}.png`} alt={article.title} fill sizes="100vw" />
-      </div>
+      {cover}
       <div className="flex justify-end items-center px-4 py-2 bg-slate-50">
         <span className="text-blue-600 font-semibold group-hover:underline flex items-center gap-1">
           <span>次へ</span>

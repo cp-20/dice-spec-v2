@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createServer, request } from 'node:http';
 
 import firebaseConfig from '../firebase/firebase-stripe-e2e.json' with { type: 'json' };
+import { createFirestoreAdminProxy } from '../firebase/test/firestore-admin.mjs';
+import { appUrl, serverArgs } from './app-server.mjs';
 
 const firestore = firebaseConfig.emulators.firestore;
 const proxyPort = firestore.port + 1;
@@ -35,33 +36,7 @@ process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 process.on('exit', stop);
 
-// サービスアカウントで動くサーバーの REST SDK にのみ管理権限を付ける。
-// レスポンス・永続化は本物の Emulator、ブラウザの通信には Security Rules が適用される。
-const proxy = createServer((req, res) => {
-  if (req.url === '/disabled') {
-    res.writeHead(204);
-    res.end();
-    return;
-  }
-  const upstream = request(
-    {
-      hostname: firestore.host,
-      port: firestore.port,
-      path: req.url,
-      method: req.method,
-      headers: { ...req.headers, host: `${firestore.host}:${firestore.port}`, authorization: 'Bearer owner' },
-    },
-    (response) => {
-      res.writeHead(response.statusCode, response.headers);
-      response.pipe(res);
-    },
-  );
-  upstream.on('error', () => {
-    res.writeHead(502);
-    res.end();
-  });
-  req.pipe(upstream);
-});
+const proxy = createFirestoreAdminProxy(firestore);
 proxy.listen(proxyPort, firestore.host);
 await once(proxy, 'listening');
 
@@ -72,7 +47,7 @@ const stripe = start(
     '--events',
     'customer.subscription.created,customer.subscription.updated,customer.subscription.deleted',
     '--forward-to',
-    'http://127.0.0.1:3100/api/stripe/webhook',
+    new URL('/api/stripe/webhook', appUrl).href,
     '--skip-update',
     '--color',
     'off',
@@ -108,22 +83,19 @@ const env = {
   STRIPE_SECRET_KEY: key,
   STRIPE_WEBHOOK_SECRET: secret,
   FIRESTORE_EMULATOR_HOST: `${firestore.host}:${proxyPort}`,
-  // テレメトリは検証対象外。外部 Discord への通知を避ける。
-  STRIPE_DISCORD_WEBHOOK_URL: `http://${firestore.host}:${proxyPort}/disabled`,
-  STRIPE_AUDIT_DISCORD_WEBHOOK_URL: '',
 };
 const firebase = start(
   'node',
   [
-    'node_modules/firebase-tools/lib/bin/firebase.js',
+    'firebase/test/emulator-cli.mjs',
     'emulators:exec',
     '--only',
     'auth,firestore,storage',
     '--project',
-    'demo-dice-spec-v2',
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
     '--config',
     'firebase/firebase-stripe-e2e.json',
-    `FIRESTORE_EMULATOR_HOST=${firestore.host}:${proxyPort} pnpm preview --host 127.0.0.1 --port 3100 --strictPort`,
+    `FIRESTORE_EMULATOR_HOST=${firestore.host}:${proxyPort} pnpm preview ${serverArgs}`,
   ],
   { env },
 );

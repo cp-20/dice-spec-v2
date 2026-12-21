@@ -9,6 +9,8 @@ type HydrationWindow = Window & {
 
 const pageKey = () => `${location.pathname}${location.search}`;
 
+export const reloadPage = () => window.location.reload();
+
 let failedThisLoad = false;
 
 // 失敗した import() は再描画では取れない。同じ URL では一度だけ読み直す。
@@ -22,7 +24,7 @@ export const reloadOnceOnChunkLoadError = (error: unknown) => {
     return true;
   }
   // 進行中の読み込みを中断しないよう、現在のターンが終わってから再読み込みする。
-  window.setTimeout(() => window.location.reload(), 0);
+  window.setTimeout(reloadPage, 0);
   return true;
 };
 

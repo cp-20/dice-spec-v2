@@ -2,9 +2,10 @@ import type { Metadata } from 'next';
 
 import { metadataHelper } from '@/shared/lib/metadataGenerator';
 
-import { CategoryBreadCrumb } from '../_components/BlogBreadCrumb';
+import { BlogBreadCrumb } from '../_components/BlogBreadCrumb';
 import { BlogCard } from '../_components/BlogCard';
-import { contents } from './[slug]/_contents/contents';
+import { contents } from '../contents';
+import { getCategory } from '../routes';
 
 type Params = {
   category: string;
@@ -12,8 +13,7 @@ type Params = {
 
 export const generateMetadata = async ({ params }: { params: Promise<Params> }): Promise<Metadata> => {
   const { category } = await params;
-  const cat = contents.find((c) => c.category === category);
-  if (!cat) throw new Error(`Category not found: ${category}`);
+  const cat = getCategory(category);
 
   return metadataHelper({
     title: cat.name,
@@ -24,20 +24,20 @@ export const generateMetadata = async ({ params }: { params: Promise<Params> }):
 
 const CategoryPage = async ({ params }: { params: Promise<Params> }) => {
   const { category } = await params;
-  const currentCategory = contents.find((c) => c.category === category);
+  const currentCategory = getCategory(category);
 
   return (
     <div className="mx-auto max-w-5xl p-6">
       <div className="mb-4">
-        <CategoryBreadCrumb category={category} />
+        <BlogBreadCrumb category={currentCategory} />
       </div>
-      <h1 className="text-3xl font-bold mb-4">{currentCategory?.name}</h1>
-      <p className="text-slate-600 mb-6">{currentCategory?.description}</p>
+      <h1 className="text-3xl font-bold mb-4">{currentCategory.name}</h1>
+      <p className="text-slate-600 mb-6">{currentCategory.description}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-        {currentCategory?.articles
+        {currentCategory.articles
           .filter((article) => article.isPublished)
           .map((article) => (
-            <BlogCard key={article.slug} category={category} slug={article.slug} />
+            <BlogCard key={article.slug} category={category} article={article} />
           ))}
       </div>
     </div>

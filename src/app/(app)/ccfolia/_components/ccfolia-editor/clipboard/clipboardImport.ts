@@ -1,14 +1,12 @@
-import { atom } from 'jotai';
+import { atom, type ExtractAtomValue } from 'jotai';
 import { ValiError } from 'valibot';
 
 import { parseCcfoliaClipboardCharacter } from '@/features/ccfolia/model';
 import { toast } from '@/shared/components/ui/use-toast';
-import { isExpectedClipboardFailure } from '@/shared/lib/clientException';
-import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
-import { formPortAtom } from '../character-form/editorForm';
+import { editorSessionAtom } from '../character-form/editorForm';
 import {
   confirmDiscardChanges,
   remoteConflictAtom,
@@ -16,28 +14,33 @@ import {
   selectionAtom,
 } from '../saved-characters/savedCharacters';
 
-export const loadClipboardCharacterAtom = atom(null, async (get, set): Promise<boolean> => {
-  const form = get(formPortAtom);
-  if (!form) return false;
-
-  const operationUid = get(authUserAtom)?.uid ?? null;
-  const operationIsCurrent = () => (get(authUserAtom)?.uid ?? null) === operationUid && get(formPortAtom) === form;
+export const readClipboardCharacter = async (session: ExtractAtomValue<typeof editorSessionAtom>) => {
   try {
-    const text = await navigator.clipboard.readText();
-    if (!operationIsCurrent()) return false;
-    const character = parseCcfoliaClipboardCharacter(text);
-    if (!operationIsCurrent() || !confirmDiscardChanges(get)) return false;
-    set(selectionAtom, { characterId: null, revision: null });
-    set(remoteConflictAtom, null);
-    resetEditorAsUnsavedNew(form, character);
-    sendGoogleAnalyticsEvent('load_ccfolia_character');
-    return true;
-  } catch (loadError) {
-    if (!operationIsCurrent()) return false;
+    return { session, character: parseCcfoliaClipboardCharacter(await navigator.clipboard.readText()) };
+  } catch (error) {
+    return { session, error };
+  }
+};
+
+export const applyClipboardCharacterAtom = atom(
+  null,
+  (get, set, result: Awaited<ReturnType<typeof readClipboardCharacter>>) => {
+    const { session } = result;
+    if (!session.form || session !== get(editorSessionAtom)) return false;
+    if (result.character) {
+      if (!confirmDiscardChanges(get)) return false;
+      set(selectionAtom, { characterId: null, revision: null });
+      set(remoteConflictAtom, null);
+      resetEditorAsUnsavedNew(session.form, result.character);
+      sendGoogleAnalyticsEvent('load_ccfolia_character');
+      return true;
+    }
+
+    const loadError = result.error;
     console.error('CCFOLIA_CLIPBOARD_LOAD_FAILED');
     if (loadError instanceof SyntaxError || loadError instanceof ValiError) {
       sendGoogleAnalyticsEvent('load_ccfolia_character_error', { reason: 'invalid_clipboard' });
-    } else if (!isExpectedClipboardFailure(loadError)) {
+    } else {
       captureClientException(loadError);
     }
     toast({
@@ -46,5 +49,11 @@ export const loadClipboardCharacterAtom = atom(null, async (get, set): Promise<b
       variant: 'destructive',
     });
     return false;
-  }
+  },
+);
+
+export const loadClipboardCharacterAtom = atom(null, async (get, set) => {
+  const session = get(editorSessionAtom);
+  if (!session.form) return false;
+  return set(applyClipboardCharacterAtom, await readClipboardCharacter(session));
 });

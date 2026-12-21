@@ -1,35 +1,29 @@
 import { vValidator } from '@hono/valibot-validator';
 import { Hono } from 'hono';
 
-import { checkoutRequestSchema, portalRequestSchema } from '@/features/stripe/contract';
+import { checkoutRequestSchema, checkoutStatusRequestSchema, portalRequestSchema } from '@/features/stripe/contract';
 import { runtimeEnv } from '@/shared/lib/env';
 
-import { getAuthenticatedUser } from './auth';
-import { getPriceId, getStripeClient, getStripeCustomerIdByUserId, getUserById, updateUserById } from './clients';
+import { getAuthenticatedUser, type getBillingIdentity } from './auth';
+import { getUserById, updateUserById } from './billingStore';
+import { checkoutLink, readCheckoutStatus } from './checkoutStatus';
+import { getPriceId, getStripeClient } from './clients';
 import { StripeWebhookHandlerError } from './handlers/types';
 import { scheduleStripeLog } from './logger';
 import { appendEventContext, constructStripeEvent, processStripeEvent } from './webhook';
 
-type StripeUser = { uid: string; email: string; name: string };
-type UserRecord = NonNullable<Awaited<ReturnType<typeof getUserById>>>;
-
-const readStripeCustomerId = (userDoc: UserRecord) => {
-  const stripeCustomerId = userDoc.stripeCustomerId;
-  return typeof stripeCustomerId === 'string' && stripeCustomerId.length > 0 ? stripeCustomerId : undefined;
-};
-
-// 料金画面は顧客作成の完了を待たずに決済を始める。create-customer と同じ冪等キーで二重作成を避ける。
-const ensureStripeCustomerId = async (user: StripeUser, userDoc: UserRecord) => {
-  const existingCustomerId = readStripeCustomerId(userDoc);
-  if (existingCustomerId) return existingCustomerId;
-
-  const customer = await (
-    await getStripeClient()
-  ).customers.create(
-    { email: user.email, name: user.name, metadata: { userId: user.uid } },
-    { idempotencyKey: `firebase-user-${user.uid}` },
+// サインイン時の顧客登録と申込は並行するため、どちらからも同じ冪等キーで作成する。
+const ensureCustomerId = async (
+  { uid: userId, email, name }: ReturnType<typeof getBillingIdentity>,
+  customerId: string | undefined,
+) => {
+  if (customerId) return customerId;
+  const stripe = await getStripeClient();
+  const customer = await stripe.customers.create(
+    { email, name, metadata: { userId } },
+    { idempotencyKey: `firebase-user-${userId}` },
   );
-  await updateUserById(user.uid, { stripeCustomerId: customer.id });
+  await updateUserById(userId, { stripeCustomerId: customer.id });
   return customer.id;
 };
 
@@ -44,7 +38,7 @@ export const stripeApp = new Hono()
       const userDoc = await getUserById(userId);
       if (!userDoc) return c.json({ error: 'User not found' }, 409);
 
-      return c.json({ customerId: await ensureStripeCustomerId(user, userDoc) });
+      return c.json({ customerId: await ensureCustomerId(user, userDoc.stripeCustomerId) });
     } catch (error) {
       console.error('Error creating customer:', error);
       scheduleStripeLog({
@@ -66,11 +60,10 @@ export const stripeApp = new Hono()
     const userId = user.uid;
     try {
       const userDoc = await getUserById(userId);
-      if (userDoc?.plan === 'pro') return c.json({ error: 'User already has an active subscription' }, 409);
+      if (!userDoc) return c.json({ error: 'Stripe customer not found' }, 400);
+      if (userDoc.plan === 'pro') return c.json({ error: 'User already has an active subscription' }, 409);
 
-      const customerId = userDoc ? await ensureStripeCustomerId(user, userDoc) : undefined;
-      if (!customerId) return c.json({ error: 'Stripe customer not found' }, 400);
-
+      const customerId = await ensureCustomerId(user, userDoc.stripeCustomerId);
       const metadata = { ...payload, userId };
       const session = await (
         await getStripeClient()
@@ -78,16 +71,15 @@ export const stripeApp = new Hono()
         mode: 'subscription',
         customer: customerId,
         line_items: [{ price: getPriceId(payload.interval), quantity: 1 }],
-        // 決済完了の計測で金額を復元できるよう、契約期間を戻り先に含める。
-        success_url: `${runtimeEnv.appOrigin}/profile?session_id={CHECKOUT_SESSION_ID}&interval=${payload.interval}`,
+        integration_identifier: 'dicespec_pro_fdqshezy',
+        success_url: `${runtimeEnv.appOrigin}/profile?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${runtimeEnv.appOrigin}/profile`,
         client_reference_id: userId,
         allow_promotion_codes: true,
         metadata,
         subscription_data: { metadata },
       });
-      if (session.url === null) return c.json({ error: 'Failed to create checkout session' }, 500);
-      return c.json({ sessionId: session.id, url: session.url });
+      return c.json(checkoutLink(session));
     } catch (error) {
       console.error('Error creating checkout session:', error);
       scheduleStripeLog({
@@ -101,6 +93,22 @@ export const stripeApp = new Hono()
       return c.json({ error: 'Failed to create checkout session' }, 500);
     }
   })
+  .post('/checkout-status', vValidator('json', checkoutStatusRequestSchema), async (c) => {
+    const user = await getAuthenticatedUser(c.req.header('authorization'), 'checkout-status');
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+    try {
+      return c.json(await readCheckoutStatus(user.uid, c.req.valid('json').sessionId));
+    } catch (error) {
+      scheduleStripeLog({
+        level: 'error',
+        eventType: 'checkout-status',
+        message: '決済状況を確認できませんでした',
+        userId: user.uid,
+        error,
+      });
+      return c.json({ error: 'Failed to confirm checkout' }, 502);
+    }
+  })
   .post('/create-portal-session', vValidator('json', portalRequestSchema), async (c) => {
     c.req.valid('json');
     const user = await getAuthenticatedUser(c.req.header('authorization'), 'create-portal-session');
@@ -108,7 +116,7 @@ export const stripeApp = new Hono()
 
     const userId = user.uid;
     try {
-      const customerId = await getStripeCustomerIdByUserId(userId);
+      const customerId = (await getUserById(userId))?.stripeCustomerId;
       if (!customerId) return c.json({ error: 'Stripe customer not found' }, 400);
 
       const session = await (
@@ -147,7 +155,6 @@ export const stripeApp = new Hono()
     const event = await constructStripeEvent(body, signature);
     if (!event) return c.json({ error: 'Invalid signature' }, 400);
 
-    // TODO: event.id の重複排除を追加する場合は、処理成功後だけ記録し、失敗イベントの再配送を妨げないこと。
     try {
       await processStripeEvent(event);
       return c.json({ received: true });

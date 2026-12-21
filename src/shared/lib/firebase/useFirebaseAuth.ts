@@ -1,16 +1,20 @@
 import { FirebaseError } from 'firebase/app';
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, type User, AuthErrorCodes } from 'firebase/auth';
+import {
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  type User,
+  AuthErrorCodes,
+} from 'firebase/auth';
 import { atom, useAtomValue } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
-import { useCallback } from 'react';
 
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
-import { getFirebaseAuth } from './client';
+import { getFirebaseAuth } from './auth';
 import { signOutWithGuard } from './signOut';
-
-const internalAuthUserLoadingAtom = atom(true);
 
 export const isExpectedSignInCancellation = (error: unknown) =>
   error instanceof FirebaseError &&
@@ -18,53 +22,42 @@ export const isExpectedSignInCancellation = (error: unknown) =>
     error.code === AuthErrorCodes.EXPIRED_POPUP_REQUEST ||
     error.code === AuthErrorCodes.USER_CANCELLED);
 
-const internalAuthUserAtom = withAtomEffect(atom<User | null>(null), (_, set) => {
-  const auth = getFirebaseAuth();
+// 未確定とログアウトを区別し、どちらの値を購読しても同じ認証通知で一度に確定させる。
+const authStateAtom = withAtomEffect(atom<User | null | undefined>(undefined), (_, set) =>
+  onAuthStateChanged(getFirebaseAuth(), (user) => set(authStateAtom, user)),
+);
 
-  const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-    set(internalAuthUserAtom, nextUser);
-    set(internalAuthUserLoadingAtom, false);
-  });
+export const authUserAtom = atom((get) => get(authStateAtom) ?? null);
+export const authUserLoadingAtom = atom((get) => get(authStateAtom) === undefined);
 
-  return unsubscribe;
-});
+const signInWithGoogle = async () => {
+  const provider = new GoogleAuthProvider();
+  try {
+    await signInWithPopup(getFirebaseAuth(), provider, browserPopupRedirectResolver);
+    sendGoogleAnalyticsEvent('login', { method: 'Google' });
+  } catch (err) {
+    if (isExpectedSignInCancellation(err)) {
+      sendGoogleAnalyticsEvent('login_error', { method: 'Google', reason: 'cancelled' });
+      return;
+    }
+    captureClientException(err);
+    throw err;
+  }
+};
 
-export const authUserAtom = atom((get) => get(internalAuthUserAtom));
-export const authUserLoadingAtom = atom((get) => get(internalAuthUserLoadingAtom));
+const signOutUser = async () => {
+  try {
+    if (await signOutWithGuard(getFirebaseAuth())) sendGoogleAnalyticsEvent('logout');
+  } catch (err) {
+    captureClientException(err);
+    throw err;
+  }
+};
 
 export const useFirebaseAuth = () => {
-  const auth = getFirebaseAuth();
-  const authUser = useAtomValue(internalAuthUserAtom);
-  const loading = useAtomValue(internalAuthUserLoadingAtom);
-  const { sendEvent } = useGoogleAnalytics();
-
-  const signInWithGoogle = useCallback(async () => {
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-      sendEvent('login', { method: 'Google' });
-    } catch (err) {
-      if (isExpectedSignInCancellation(err)) {
-        sendEvent('login_error', { method: 'Google', reason: 'cancelled' });
-        return;
-      }
-      captureClientException(err);
-      throw err;
-    }
-  }, [auth, sendEvent]);
-
-  const signOutUser = useCallback(async () => {
-    try {
-      if (await signOutWithGuard(auth)) sendEvent('logout');
-    } catch (err) {
-      captureClientException(err);
-      throw err;
-    }
-  }, [auth, sendEvent]);
-
   return {
-    authUser,
-    loading,
+    authUser: useAtomValue(authUserAtom),
+    loading: useAtomValue(authUserLoadingAtom),
     signInWithGoogle,
     signOut: signOutUser,
   };

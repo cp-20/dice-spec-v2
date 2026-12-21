@@ -6,34 +6,27 @@ import {
   createCcfoliaCharacterQueryAtom,
   createCcfoliaCharactersQueryAtoms,
 } from '@/features/ccfolia/firebase/characters';
-import {
-  CcfoliaCharacterConflictError,
-  CcfoliaCharacterNotFoundError,
-  deleteCcfoliaCharacterAtom as deleteCcfoliaCharacterMutationAtom,
-} from '@/features/ccfolia/firebase/mutations';
+import { CcfoliaCharacterConflictError, CcfoliaCharacterNotFoundError } from '@/features/ccfolia/firebase/errors';
+import { deleteCcfoliaCharacterAtom } from '@/features/ccfolia/firebase/mutations';
+import type { CcfoliaCharacterDocument } from '@/features/ccfolia/firebase/schema';
 import {
   CCFOLIA_CHARACTER_SAVE_LIMIT_FREE,
   createDefaultCcfoliaEditorCharacter,
-  type CcfoliaCharacterDocument,
   type CcfoliaEditorCharacter,
   stringifyCcfoliaClipboardCharacter,
   toCcfoliaEditorCharacter,
 } from '@/features/ccfolia/model';
 import { toast } from '@/shared/components/ui/use-toast';
-import { isExpectedClipboardFailure } from '@/shared/lib/clientException';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
-import { type EditorFormPort, formPortAtom, formSnapshotAtom } from '../character-form/editorForm';
+import { type EditorFormPort, editorSessionAtom, formPortAtom, formSnapshotAtom } from '../character-form/editorForm';
 import { savingCharacterIdsAtom } from '../character-save/saveOperation';
 
 export type RemoteConflict = 'deleted' | 'updated' | null;
 
-export type EditorSelection = {
-  characterId: string | null;
-  revision: number | null;
-};
+export type EditorSelection = { characterId: null; revision: null } | { characterId: string; revision: number };
 
 const selectionStateAtom = atom<EditorSelection>({ characterId: null, revision: null });
 export const remoteConflictAtom = atom<RemoteConflict>(null);
@@ -46,7 +39,7 @@ export const savedCharactersAtom = charactersQuery.charactersAtom;
 const loadMoreCharactersQueryAtom = charactersQuery.loadMoreAtom;
 export const selectedCharacterQueryAtom = createCcfoliaCharacterQueryAtom(authUserAtom, selectedCharacterIdAtom);
 
-const hideCharacter = (set: Setter, characterId: string) => {
+export const hideCharacter = (set: Setter, characterId: string) => {
   set(hiddenCharacterIdsAtom, (current) => {
     if (current.has(characterId)) return current;
     const next = new Set(current);
@@ -56,11 +49,11 @@ const hideCharacter = (set: Setter, characterId: string) => {
 };
 
 export const selectionAtom = withAtomEffect(selectionStateAtom, (get, set) => {
-  const uid = get(authUserAtom)?.uid ?? null;
+  const { uid, form } = get(editorSessionAtom);
   const selection = get(selectionStateAtom);
   const remote = get(selectedCharacterQueryAtom);
-  const form = get(formPortAtom);
   if (
+    !form ||
     !selection.characterId ||
     remote.ownerUid !== uid ||
     remote.characterId !== selection.characterId ||
@@ -78,12 +71,11 @@ export const selectionAtom = withAtomEffect(selectionStateAtom, (get, set) => {
     return;
   }
   const latest = remote.character;
-  if (!latest || (selection.revision !== null && latest.revision <= selection.revision)) return;
+  if (!latest || latest.revision <= selection.revision) return;
   if (get(formSnapshotAtom).isDirty) {
     if (get(remoteConflictAtom) !== 'updated') set(remoteConflictAtom, 'updated');
     return;
   }
-  if (!form) return;
   set(selectionStateAtom, { characterId: selection.characterId, revision: latest.revision });
   set(remoteConflictAtom, null);
   form.reset(toCcfoliaEditorCharacter(latest));
@@ -151,11 +143,9 @@ export const resetToNewAtom = atom(null, (get, set) => {
 export const selectCharacterAtom = atom(null, (get, set, characterId: string) => {
   const form = get(formPortAtom);
   const selection = get(selectionAtom);
-  if (!form || characterId === selection.characterId || !confirmDiscardChanges(get)) {
-    return;
-  }
+  if (!form || characterId === selection.characterId) return;
   const character = get(selectableCharactersAtom).find((item) => item.id === characterId);
-  if (!character) return;
+  if (!character || !confirmDiscardChanges(get)) return;
 
   set(selectionAtom, { characterId: character.id, revision: character.revision });
   set(remoteConflictAtom, null);
@@ -168,7 +158,7 @@ export const exportCharacterAtom = atom(null, async (_get, _set, character: Ccfo
     await navigator.clipboard.writeText(stringifyCcfoliaClipboardCharacter(toCcfoliaEditorCharacter(character)));
   } catch (exportError) {
     console.error('CCFOLIA_SAVED_CHARACTER_EXPORT_FAILED');
-    if (!isExpectedClipboardFailure(exportError)) captureClientException(exportError);
+    captureClientException(exportError);
     toast({ title: 'クリップボードへのコピーに失敗しました', variant: 'destructive' });
     return false;
   }
@@ -177,9 +167,10 @@ export const exportCharacterAtom = atom(null, async (_get, _set, character: Ccfo
 });
 
 export const deleteCharacterAtom = atom(null, async (get, set, character: CcfoliaCharacterDocument) => {
-  const form = get(formPortAtom);
+  const session = get(editorSessionAtom);
+  const { form, uid } = session;
+  if (!form || !uid) return;
   const selection = get(selectionAtom);
-  if (!form) return;
   const deletingSelectedCharacter = character.id === selection.characterId;
   const confirmation =
     deletingSelectedCharacter && get(hasUnsavedChangesAtom)
@@ -187,28 +178,23 @@ export const deleteCharacterAtom = atom(null, async (get, set, character: Ccfoli
       : `${character.name} をアカウントから削除しますか？`;
   if (!window.confirm(confirmation)) return;
 
-  const operationUid = get(authUserAtom)?.uid ?? null;
   const editorAtStart = structuredClone(form.getValues());
-  const operationIsCurrent = () => (get(authUserAtom)?.uid ?? null) === operationUid && get(formPortAtom) === form;
   try {
-    await set(deleteCcfoliaCharacterMutationAtom, {
+    await set(deleteCcfoliaCharacterAtom, {
       characterId: character.id,
       expectedRevision: character.revision,
     });
-    if (!operationIsCurrent()) return;
+    if (get(editorSessionAtom) !== session) return;
     sendGoogleAnalyticsEvent('delete_saved_ccfolia_character');
     hideCharacter(set, character.id);
     if (get(selectionAtom).characterId === character.id) {
-      const currentForm = get(formPortAtom);
-      if (currentForm) {
-        const currentEditor = currentForm.getValues();
-        if (JSON.stringify(currentEditor) === JSON.stringify(editorAtStart)) {
-          resetEditorToNew(set, currentForm);
-        } else {
-          set(selectionAtom, { characterId: null, revision: null });
-          set(remoteConflictAtom, null);
-          resetEditorAsUnsavedNew(currentForm, currentEditor);
-        }
+      const currentEditor = form.getValues();
+      if (JSON.stringify(currentEditor) === JSON.stringify(editorAtStart)) {
+        resetEditorToNew(set, form);
+      } else {
+        set(selectionAtom, { characterId: null, revision: null });
+        set(remoteConflictAtom, null);
+        resetEditorAsUnsavedNew(form, currentEditor);
       }
     }
     set(deletedCharacterFeedbackAtom, (current) => ({
@@ -216,7 +202,7 @@ export const deleteCharacterAtom = atom(null, async (get, set, character: Ccfoli
       invocation: (current?.invocation ?? 0) + 1,
     }));
   } catch (deleteError) {
-    if (!operationIsCurrent()) return;
+    if (get(editorSessionAtom) !== session) return;
     if (deleteError instanceof CcfoliaCharacterConflictError || deleteError instanceof CcfoliaCharacterNotFoundError) {
       sendGoogleAnalyticsEvent('delete_saved_ccfolia_character_error', {
         reason: deleteError instanceof CcfoliaCharacterNotFoundError ? 'not_found' : 'conflict',
@@ -244,10 +230,9 @@ export const deleteCharacterAtom = atom(null, async (get, set, character: Ccfoli
 });
 
 export const loadLatestCharacterAtom = atom(null, (get, set) => {
-  const form = get(formPortAtom);
+  const { form, uid } = get(editorSessionAtom);
   const selection = get(selectionAtom);
   const remote = get(selectedCharacterQueryAtom);
-  const uid = get(authUserAtom)?.uid ?? null;
   if (
     !form ||
     !selection.characterId ||

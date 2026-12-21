@@ -1,52 +1,52 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 
-import { testEnv } from './src/shared/lib/env';
+import { appUrl, serverArgs } from './e2e/app-server.mjs';
+import { e2eFirebaseEnv, testProjectId } from './src/test/firebaseConfig';
 
-const appOrigin = 'http://127.0.0.1:3100';
-if (!testEnv) throw new Error('Playwright は production 環境では実行できません');
-const { firebase } = testEnv;
+if (process.env.NODE_ENV === 'production') throw new Error('Playwright は production 環境では実行できません');
 
-export default defineConfig({
+const selected = process.env.EXPLORE_BROWSER ?? 'chromium';
+if (selected !== 'chromium' && selected !== 'webkit' && selected !== 'firefox')
+  throw new Error('EXPLORE_BROWSER は chromium、webkit、firefox のいずれかです');
+export const browserName = selected;
+
+export const appServer = (command: 'dev --force' | 'preview') => ({
+  command: `node firebase/test/emulator-cli.mjs emulators:exec --only auth,firestore,storage --project ${testProjectId} --config firebase/firebase-e2e.json "pnpm ${command} ${serverArgs}"`,
+  // ポートを開く前の接続確認は環境によってタイムアウトまで待たされる。Vite の起動通知を使う。
+  wait: { stdout: /Local:.*http:/ },
+  timeout: 180_000,
+  // Firebase CLI が別プロセスの Firestore も終了してから次の実行に進む。
+  gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 15_000 },
+  env: {
+    ...e2eFirebaseEnv,
+    // 開発サーバーと並行して動かすときにCloudflareのトレース用SQLiteを共有しない。
+    X_LOCAL_OBSERVABILITY: 'false',
+    NEXT_PUBLIC_DISCORD_WEBHOOK_URL: 'e2e-disabled',
+    NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: 'e2e-disabled',
+  },
+});
+
+export const base = defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
-  testIgnore: '**/stripe-sandbox.e2e.ts',
+  testIgnore: ['**/stripe-sandbox.e2e.ts', ...(browserName === 'chromium' ? [] : ['**/*.chromium.e2e.ts'])],
+  outputDir: 'test-results/' + browserName,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
-  workers: 4,
+  workers: browserName === 'chromium' ? 4 : 2,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: appOrigin,
+    baseURL: appUrl.origin,
     locale: 'ja-JP',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
   },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
-  webServer: {
-    command: `firebase emulators:exec --only auth,firestore,storage --project ${firebase.projectId} --config firebase/firebase-e2e.json "pnpm preview --host 127.0.0.1 --port 3100 --strictPort"`,
-    url: `${appOrigin}/`,
-    reuseExistingServer: false,
-    timeout: 180_000,
-    env: {
-      NEXT_PUBLIC_FIREBASE_API_KEY: firebase.apiKey,
-      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: firebase.authDomain,
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: firebase.projectId,
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: firebase.storageBucket,
-      NEXT_PUBLIC_FIREBASE_APP_ID: firebase.appId,
-      NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID: firebase.firestoreDatabaseId,
-      NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'true',
-      NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: firebase.emulators.auth.url,
-      NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_HOST: firebase.emulators.firestore.host,
-      NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT: String(firebase.emulators.firestore.e2ePort),
-      NEXT_PUBLIC_FIREBASE_STORAGE_EMULATOR_PORT: String(firebase.emulators.storage.port),
-      NEXT_PUBLIC_DISCORD_WEBHOOK_URL: 'e2e-disabled',
-      NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: 'e2e-disabled',
-    },
-  },
+  projects: [{ name: browserName, use: { browserName } }],
+  webServer: process.env.EXPLORE_SHARED === '1' ? undefined : appServer('preview'),
+});
+
+export default defineConfig({
+  ...base,
+  retries: process.env.CI ? 1 : 0,
+  use: { ...base.use, trace: 'on-first-retry', video: 'on-first-retry' },
 });

@@ -219,7 +219,8 @@ describe('diceExpecter', () => {
       distribution: expect.anything(),
       target: {
         sign: '>=',
-        value: 15,
+        text: '15',
+        boundary: 15,
       },
     });
   });
@@ -242,7 +243,8 @@ describe('diceExpecter', () => {
       distribution: expect.anything(),
       target: {
         sign: '<=',
-        value: 14,
+        text: '14',
+        boundary: 14,
       },
     });
   });
@@ -272,7 +274,8 @@ describe('diceExpecter', () => {
       },
       target: {
         sign: '>=',
-        value: 8,
+        text: '8',
+        boundary: null,
       },
     });
   });
@@ -324,9 +327,10 @@ describe('diceExpecter', () => {
     });
   });
 
-  test('1000d1000', () => {
+  test('ダイス単体でも計算量の上限を超えたら分布を作らずに理由を返す', () => {
     expect(diceExpecter('1000d1000')).toEqual({
       success: false,
+      limit: 'work',
       message: expect.any(String),
     });
   });

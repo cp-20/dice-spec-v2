@@ -1,17 +1,38 @@
-import { createRequire } from 'node:module';
-import { extname } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
 
-const { hash } = createRequire(import.meta.resolve('cf/package.json'))('blake3-wasm');
+import { readBuildOutput } from '@cloudflare/build-output-utils';
+import { createBLAKE3 } from 'hash-wasm';
+
+const hasher = await createBLAKE3();
 export const retentionModuleName = 'client-assets-retention.json';
 const retentionMs = 30 * 24 * 60 * 60 * 1000;
 const isClientAsset = (path) => path.startsWith('/_next/static/') && !path.endsWith('.map');
 
 export const describeAsset = (path, content) => ({
-  hash: hash(content.toString('base64') + extname(path).slice(1))
-    .toString('hex')
-    .slice(0, 32),
+  // Cloudflare のアセット一覧と同じく、Base64に拡張子を連結して先頭16バイトを使う。
+  hash: hasher.init().update(content.toString('base64')).update(extname(path).slice(1)).digest('hex').slice(0, 32),
   size: content.length,
 });
+
+export async function readWorkerAssets() {
+  const { workers } = await readBuildOutput(process.cwd());
+  const { config, assetsDir } = workers.default;
+  if (!config.name || !assetsDir) throw new Error('Worker 名またはアセットの出力先がありません。');
+  /** @type {Record<string, ReturnType<typeof describeAsset>>} */
+  const manifest = {};
+  for (const name of readdirSync(assetsDir, { recursive: true })) {
+    const path = join(assetsDir, name);
+    if (
+      !statSync(path).isFile() ||
+      name.startsWith('.vite/') ||
+      ['.assetsignore', '_headers', '_redirects'].includes(name)
+    )
+      continue;
+    manifest[`/${name.replaceAll('\\', '/')}`] = describeAsset(path, readFileSync(path));
+  }
+  return { workerName: config.name, manifest };
+}
 
 export async function fetchPreviousAsset(version, path) {
   if (!version.urls?.[0]) throw new Error('旧アセットの取得に必要なバージョンURLがありません。');
@@ -30,11 +51,13 @@ async function bootstrapAssets(version) {
     if (!entry) throw new Error(`旧アセットの一覧が見つかりません: ${name}`);
     return Buffer.from(entry.content_base64, 'base64').toString('utf8');
   });
-  const paths = [...new Set([...modules.join('\n').matchAll(/"\/?(_next\/static\/[^"\\]+)"/g)].map((m) => `/${m[1]}`))];
+  const paths = [
+    ...new Set([...modules.join('\n').matchAll(/"\/?(_next\/static\/[^"\\]+)"/g)].map((m) => `/${m[1]}`)),
+  ].filter(isClientAsset);
   if (paths.length === 0) throw new Error('旧アセットの一覧が空のため、デプロイを中止しました。');
   const current = {};
   // 同時取得数を制限し、初回の移行で配信先へ集中アクセスしない。
-  const pending = paths.filter(isClientAsset).values();
+  const pending = paths.values();
   await Promise.all(
     Array.from({ length: 8 }, async () => {
       for (const path of pending) {

@@ -1,43 +1,45 @@
-import { readFileSync } from 'node:fs';
-
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { cleanup } from '@testing-library/react';
 import { deleteApp, getApp } from 'firebase/app';
 import { deleteUser, signInAnonymously } from 'firebase/auth';
 import { terminate } from 'firebase/firestore';
 
-import { getFirebaseAuth, getFirebaseFirestore } from '@/shared/lib/firebase/client';
+import { clientEnv } from '@/shared/lib/env';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import config from '../../firebase/firebase-integration.json';
+import firestoreRules from '../../firebase/firestore.rules?raw';
+import { clearStorage } from '../../firebase/test/clear-storage';
+import { userDoc } from '../../firebase/test/firestore-fixtures';
+
+export const initializeFirebaseTestEnvironment = (rules = firestoreRules) => {
+  const { firestore, storage } = config.emulators;
+  const projectId = clientEnv.firebaseProjectId;
+  if (!projectId.startsWith('demo-') || process.env.NEXT_PUBLIC_FIREBASE_USE_EMULATORS !== 'true') {
+    throw new Error('Firebase Integration は demo プロジェクトの Emulator 専用です');
+  }
+  // CLI が起動時に設定する既定プロジェクトと同じ Rules を、分離したプロジェクトにも適用する。
+  return initializeTestEnvironment({ projectId, firestore: { ...firestore, rules }, storage });
+};
+
+// 失敗時の動作を試す間だけ、テストファイル専用のプロジェクトに厳しい権限を設定する。
+export const withRestrictedFirestore = async (access: 'readOwnUser' | 'none', run: () => Promise<void>) => {
+  const allow = access === 'readOwnUser' ? 'allow get: if request.auth.uid == uid;' : 'allow read, write: if false;';
+  const rules =
+    "rules_version = '2'; service cloud.firestore { match /databases/{db}/documents/users/{uid} { " + allow + ' } }';
+  await (await initializeFirebaseTestEnvironment(rules)).cleanup();
+  try {
+    await run();
+  } finally {
+    await (await initializeFirebaseTestEnvironment()).cleanup();
+  }
+};
 
 export const setupFirebaseIntegration = () => {
-  vi.setConfig({ hookTimeout: 30_000, testTimeout: 15_000 });
   let environment: RulesTestEnvironment;
-  const projectId = 'demo-dice-spec-integration';
-  const { auth, firestore } = config.emulators;
-
   beforeAll(async () => {
-    for (const [key, value] of Object.entries({
-      NEXT_PUBLIC_FIREBASE_API_KEY: 'integration-api-key',
-      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: `${projectId}.firebaseapp.com`,
-      NEXT_PUBLIC_FIREBASE_PROJECT_ID: projectId,
-      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: `${projectId}.appspot.com`,
-      NEXT_PUBLIC_FIREBASE_APP_ID: 'integration-app-id',
-      NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID: '(default)',
-      NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'true',
-      NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: `http://${auth.host}:${auth.port}`,
-      NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_HOST: firestore.host,
-      NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT: String(firestore.port),
-    }))
-      vi.stubEnv(key, value);
-
-    environment = await initializeTestEnvironment({
-      projectId,
-      firestore: {
-        host: firestore.host,
-        port: firestore.port,
-        rules: readFileSync('firebase/firestore.rules', 'utf8'),
-      },
-    });
+    environment = await initializeFirebaseTestEnvironment();
   });
 
   beforeEach(async () => {
@@ -45,20 +47,62 @@ export const setupFirebaseIntegration = () => {
   });
 
   afterEach(async () => {
+    // サインアウトの通知より先にUIの購読を解除する。
+    cleanup();
     const user = getFirebaseAuth().currentUser;
     if (user) await deleteUser(user);
-    await environment.clearFirestore();
+    await Promise.all([
+      environment.clearFirestore(),
+      clearStorage(environment, `gs://${clientEnv.firebaseStorageBucket}`),
+    ]);
   });
 
   afterAll(async () => {
     await terminate(getFirebaseFirestore());
     await deleteApp(getApp());
     await environment?.cleanup();
-    vi.unstubAllEnvs();
   });
 
   return {
     uid: () => getFirebaseAuth().currentUser!.uid,
+    storageFor: (uid: string) =>
+      environment.authenticatedContext(uid).storage(`gs://${clientEnv.firebaseStorageBucket}`),
+    storagePaths: async (prefix: string) => {
+      const paths: string[] = [];
+      await environment.withSecurityRulesDisabled(async (context) => {
+        const metadata = await context.storage(`gs://${clientEnv.firebaseStorageBucket}`).ref(prefix).listAll();
+        paths.push(...metadata.items.map((item) => item.fullPath));
+      });
+      return paths;
+    },
+    seedUser: (overrides: Record<string, unknown> = {}) => {
+      const id = getFirebaseAuth().currentUser!.uid;
+      return environment.withSecurityRulesDisabled(async (context) => {
+        await context
+          .firestore()
+          .doc(`users/${id}`)
+          .set(userDoc({ id, stripeCustomerId: 'cus_existing', avatarUrl: '', ...overrides }));
+      });
+    },
+    exists: async (path: string) => {
+      let found = false;
+      await environment.withSecurityRulesDisabled(async (context) => {
+        found = (await context.firestore().doc(path).get()).exists;
+      });
+      return found;
+    },
+    remove: (path: string) =>
+      environment.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().doc(path).delete();
+      }),
+    // 多数の文書を別々の Firebase アプリから書くとブラウザの同時接続数を使い切るため、一括で確定する。
+    seedMany: (documents: { path: string; data: Record<string, unknown> }[]) =>
+      environment.withSecurityRulesDisabled(async (context) => {
+        const db = context.firestore();
+        const batch = db.batch();
+        for (const { path, data } of documents) batch.set(db.doc(path), data);
+        await batch.commit();
+      }),
     seed: (path: string, data: Record<string, unknown>) =>
       environment.withSecurityRulesDisabled(async (context) => {
         await context.firestore().doc(path).set(data);

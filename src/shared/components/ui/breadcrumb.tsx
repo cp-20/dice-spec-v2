@@ -45,8 +45,7 @@ const BreadcrumbLink: React.FC<React.ComponentPropsWithRef<'a'> & { asChild?: bo
 };
 BreadcrumbLink.displayName = 'BreadcrumbLink';
 
-const BreadcrumbPage: React.FC<React.ComponentPropsWithRef<'a'>> = ({ ref, className, ...props }) => (
-  // oxlint-disable-next-line jsx_a11y/anchor-has-content
+const BreadcrumbPage: React.FC<React.ComponentPropsWithRef<'a'>> = ({ ref, className, children, ...props }) => (
   <a
     ref={ref}
     data-slot="breadcrumb-page"
@@ -54,7 +53,9 @@ const BreadcrumbPage: React.FC<React.ComponentPropsWithRef<'a'>> = ({ ref, class
     aria-current="page"
     className={cn('text-foreground font-medium', className)}
     {...props}
-  />
+  >
+    {children}
+  </a>
 );
 BreadcrumbPage.displayName = 'BreadcrumbPage';
 

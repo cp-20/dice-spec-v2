@@ -1,4 +1,5 @@
 import { logTab, type StructuredLog } from './structuredLog';
+import { canonicalLogTab } from './tabName';
 
 // input: html 形式のログ
 // output: 構造化されたログ
@@ -17,19 +18,17 @@ export const parseHtmlLog = (html: string): StructuredLog[] => {
 
   const logs = logElements.map((el) => {
     const spanElements = Array.from(el.querySelectorAll<HTMLElement>(':scope > span'));
-    const textContents = spanElements.map((el) => el.textContent ?? '');
+    const textContents = spanElements.map((el) => el.textContent);
     if (textContents.length < 3) {
       throw new Error('Invalid log format');
     }
     const [tab, character] = textContents;
     // 秘匿ログには宛先のspanが挟まるため、本文は最後のspanから読む。
     const message = textContents.at(-1)!;
-    const tabName = tab.trim().replace(/^\[|\]$/g, '');
-    const standardTab = ({ メイン: 'main', 情報: 'info', 雑談: 'other' } as Record<string, string>)[tabName];
     // style全体の文字列に依存せず、色の宣言を読む。
     const color = el.style.color || null;
 
-    return { color, tab: standardTab ? `[${standardTab}]` : tab.trim(), character, message: message.trim() };
+    return { color, tab: canonicalLogTab(tab), character, message: message.trim() };
   });
 
   return logs;

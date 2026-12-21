@@ -3,8 +3,8 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
-import { contents } from './[category]/[slug]/_contents/contents';
 import { BlogCard } from './_components/BlogCard';
+import { contents } from './contents';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({
@@ -29,7 +29,7 @@ const BlogTopPage = () => {
                 href={`/blogs/${category.category}`}
                 className="flex items-center gap-1 text-blue-500 underline"
               >
-                <span>{category.name}</span>
+                <span className="min-w-0 wrap-anywhere">{category.name}</span>
                 <IconChevronRight />
               </CustomLink>
             </h2>
@@ -39,7 +39,7 @@ const BlogTopPage = () => {
               {category.articles
                 .filter((article) => article.isPublished)
                 .map((article) => (
-                  <BlogCard key={article.slug} category={category.category} slug={article.slug} />
+                  <BlogCard key={article.slug} category={category.category} article={article} />
                 ))}
             </div>
           </div>

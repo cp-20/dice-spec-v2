@@ -1,13 +1,11 @@
 import { Timestamp } from 'firebase/firestore';
 import * as v from 'valibot';
 
+import { parseCcfoliaCharacterDocument } from './firebase/schema';
 import {
   ccfoliaEditorCharacterSchema,
   createDefaultCcfoliaEditorCharacter,
-  MAX_CCFOLIA_CHARACTER_PARAMS,
-  MAX_CCFOLIA_CHARACTER_PARAM_VALUE_LENGTH,
   CcfoliaCharacterTooLargeError,
-  parseCcfoliaCharacterDocument,
   parseCcfoliaClipboardCharacter,
   stringifyCcfoliaClipboardCharacter,
   toCcfoliaCharacterData,
@@ -83,15 +81,21 @@ describe('CCFOLIA character model', () => {
   });
 
   test('公式Clipboard APIのPartial Characterを読み込み、意味のある追加フィールドを保持する', () => {
+    const extensions = {
+      angle: 90,
+      width: 2.5,
+      height: 1,
+      secret: true,
+      invisible: true,
+      hideStatus: false,
+      owner: 'owner-1',
+    };
     const restored = parseCcfoliaClipboardCharacter(
       JSON.stringify({
         kind: 'character',
         data: {
           name: 'Chicken',
-          secret: true,
-          invisible: true,
-          angle: 90,
-          owner: 'owner-1',
+          ...extensions,
           iconUrl: null,
           x: 10,
           active: true,
@@ -103,32 +107,72 @@ describe('CCFOLIA character model', () => {
     expect(restored.memo).toBe('');
     expect(restored.status).toHaveLength(3);
     expect(restored.color).toBe('#888888');
-    expect(restored.clipboardExtensions).toEqual({
-      angle: 90,
-      secret: true,
-      invisible: true,
-      owner: 'owner-1',
-    });
+    expect(restored.clipboardExtensions).toEqual(extensions);
     const restoredFromAccount = toCcfoliaEditorCharacter(toCcfoliaCharacterData(restored));
-    expect(JSON.parse(stringifyCcfoliaClipboardCharacter(restoredFromAccount)).data).toMatchObject({
-      angle: 90,
-      secret: true,
-      invisible: true,
-      owner: 'owner-1',
+    expect(JSON.parse(stringifyCcfoliaClipboardCharacter(restoredFromAccount)).data).toMatchObject(extensions);
+  });
+
+  test.each(['\n', '\r', '\r\n'])(
+    '単一行欄の改行 %j を含むクリップボードの取り込みを拒否し、複数行欄は保持する',
+    (newline) => {
+      const text = '行' + newline + '末';
+      const parse = (data: object) => parseCcfoliaClipboardCharacter(JSON.stringify({ kind: 'character', data }));
+      for (const data of [
+        { name: text },
+        { externalUrl: text },
+        { status: [{ label: text, value: 1, max: 2 }] },
+        { params: [{ label: text, value: '値' }] },
+        { params: [{ label: '項目', value: text }] },
+      ])
+        expect(() => parse(data)).toThrow(v.ValiError);
+      expect(parse({ memo: text, commands: text })).toMatchObject({ memo: text, commands: text });
+    },
+  );
+
+  test('保存済みの単一行欄に含まれていた改行は読み込みや再保存で取り除かない', () => {
+    const existing = {
+      ...toCcfoliaCharacterData(editor),
+      name: '探索\n者',
+      status: [{ label: 'H\rP', value: 1, max: 2 }],
+      params: [{ label: 'S\nTR', value: 'x\r\ny' }],
+    };
+    const restored = toCcfoliaEditorCharacter(existing);
+    expect(toCcfoliaCharacterData(restored)).toEqual(existing);
+    expect(JSON.parse(stringifyCcfoliaClipboardCharacter(restored)).data).toMatchObject({
+      name: existing.name,
+      status: existing.status,
+      params: existing.params,
     });
   });
 
-  test('Firestoreの1 MiB制限に余裕を持たせた合計サイズ上限を適用する', () => {
-    expect(() =>
-      toCcfoliaCharacterData({
-        ...editor,
-        params: Array.from({ length: MAX_CCFOLIA_CHARACTER_PARAMS }, (_, index) => ({
-          key: `param-${index}`,
-          label: `param-${index}`,
-          value: 'a'.repeat(MAX_CCFOLIA_CHARACTER_PARAM_VALUE_LENGTH),
-        })),
-      }),
-    ).toThrow(CcfoliaCharacterTooLargeError);
+  test('名前やURLが省略されたデータは空欄から編集でき、名前を補うと保存できる', () => {
+    const draft = parseCcfoliaClipboardCharacter('{"kind":"character","data":{"owner":null}}');
+    expect(draft).toMatchObject({ name: '', externalUrl: '', clipboardExtensions: { owner: null } });
+    expect(() => toCcfoliaCharacterData(draft)).toThrow(v.ValiError);
+    const completed = { ...draft, name: '探索者', externalUrl: undefined };
+    expect(toCcfoliaCharacterData(completed)).toMatchObject({
+      name: '探索者',
+      externalUrl: '',
+      clipboardExtensions: { owner: null },
+    });
+    expect(JSON.parse(stringifyCcfoliaClipboardCharacter(completed)).data).toMatchObject({
+      name: '探索者',
+      externalUrl: '',
+      owner: null,
+    });
+  });
+
+  test('保存データ全体のUTF-8表現は800,000バイトまで許可し、1バイトでも超えたら拒否する', () => {
+    const params = Array.from({ length: 26 }, (_, index) => ({
+      key: String(index),
+      label: '値',
+      value: 'あ'.repeat(10_000),
+    }));
+    const draft = { ...editor, params, memo: '' };
+    const size = new TextEncoder().encode(JSON.stringify(toCcfoliaCharacterData(draft))).length;
+    const memo = 'a'.repeat(800_000 - size);
+    expect(toCcfoliaCharacterData({ ...draft, memo }).memo).toBe(memo);
+    expect(() => toCcfoliaCharacterData({ ...draft, memo: memo + 'a' })).toThrow(CcfoliaCharacterTooLargeError);
   });
 
   test('revisionがない保存データは読み込まない', () => {
@@ -136,13 +180,16 @@ describe('CCFOLIA character model', () => {
     const timestamp = Timestamp.fromDate(new Date('2026-08-28T00:00:00.000Z'));
 
     expect(() =>
-      parseCcfoliaCharacterDocument({
-        ...data,
-        id: 'character-1',
-        schemaVersion: 1,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      }),
-    ).toThrow();
+      parseCcfoliaCharacterDocument(
+        {
+          ...data,
+          id: 'character-1',
+          schemaVersion: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+        'character-1',
+      ),
+    ).toThrow(v.ValiError);
   });
 });

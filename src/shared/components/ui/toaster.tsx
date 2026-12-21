@@ -1,29 +1,27 @@
 'use client';
 
-import {
-  Toast,
-  ToastClose,
-  ToastDescription,
-  ToastProvider,
-  ToastTitle,
-  ToastViewport,
-} from '@/shared/components/ui/toast';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { Toast, ToastClose, ToastDescription, ToastProvider, ToastTitle, ToastViewport } from './toast';
+import { closeToast, useToast } from './use-toast';
 
 export function Toaster() {
-  const { toasts } = useToast();
-
+  const notice = useToast();
   return (
     <ToastProvider>
-      {toasts.map(({ id, title, description, ...props }) => (
-        <Toast key={id} {...props}>
-          <div className="grid gap-1">
-            {title && <ToastTitle>{title}</ToastTitle>}
-            {description && <ToastDescription>{description}</ToastDescription>}
+      {notice && (
+        <Toast
+          key={notice.id}
+          open={notice.open}
+          duration={notice.duration}
+          variant={notice.variant}
+          onOpenChange={() => closeToast(notice.id)}
+        >
+          <div className="grid min-w-0 flex-1 gap-1 overflow-y-auto wrap-anywhere">
+            <ToastTitle>{notice.title}</ToastTitle>
+            {notice.description && <ToastDescription>{notice.description}</ToastDescription>}
           </div>
-          <ToastClose />
+          <ToastClose aria-label="通知を閉じる" />
         </Toast>
-      ))}
+      )}
       <ToastViewport />
     </ToastProvider>
   );

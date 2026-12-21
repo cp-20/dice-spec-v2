@@ -1,7 +1,10 @@
 import { motion } from '@tanstack/charts/motion';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
+import { portal } from '@tanstack/charts/tooltip/portal';
 import type { ChartAxisOptions, ChartDefinitionOptions, ChartTheme } from '@tanstack/charts/types';
+
+const enterDuration = 260;
 
 export const commonChartOption = {
   theme: {
@@ -14,11 +17,11 @@ export const commonChartOption = {
   motion: ({ phase }) => ({
     transition: {
       type: 'tween',
-      duration: phase === 'enter' ? 400 : 250,
+      duration: phase === 'enter' ? enterDuration : 180,
       easing: (progress: number) => 1 - (1 - progress) ** 3,
     },
   }),
-  tooltip: { use: tooltip, motion: false },
+  tooltip: { use: tooltip, portal: { use: portal }, motion: false },
 } satisfies ChartDefinitionOptions & { theme: ChartTheme };
 
 export const commonChartAxis = {
@@ -32,7 +35,7 @@ export const commonChartAxis = {
 } satisfies Omit<ChartAxisOptions, 'scale'>;
 
 // 遅延読み込み時の初期SVGにも、初回表示のアニメーションを適用する。
-export const chartRenderer = motion({ initial: 'always', transition: { type: 'tween', duration: 400 } });
+export const chartRenderer = motion({ initial: 'always', transition: { type: 'tween', duration: enterDuration } });
 
 export const probabilityFormat = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumSignificantDigits: 3 });
 

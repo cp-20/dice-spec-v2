@@ -1,6 +1,6 @@
 const FIRESTORE_BATCH_WRITE_LIMIT = 500;
 
-// 各バッチで users も1回更新するため、解析に使える書き込み数は499件。
+// 最初のバッチには users の更新も含めるため、解析は一律499件ずつに分ける。
 export const MAX_ANALYSES_PER_PROFILE_BATCH = FIRESTORE_BATCH_WRITE_LIMIT - 1;
 
 export const splitProfileUpdateBatches = <T>(analyses: T[]): T[][] => {

@@ -1,91 +1,50 @@
-import type { DiceExpression, Expression, OperationExpression } from '../type';
-import { applyOperatorMap } from './utils';
+import type { DiceExpression } from '../type';
+import { CalculationLimitError, MAX_OUTCOMES } from './limits';
 
-export class DistributionError extends Error {}
+export type DiceGroup = DiceExpression & { negativeCount: number };
 
-export const calculateDistribution = (expression: Expression): Record<string, number> => {
-  if (expression.type === 'operation') {
-    return calculateOperationDistribution(expression);
-  }
-
-  if (expression.type === 'dice') {
-    return calculateDiceDistribution(expression);
-  }
-
-  if (expression.type === 'number') {
-    return { [expression.value]: 1 };
-  }
-
-  const _: never = expression;
-  throw new Error('unknown AST type');
+export const diceOutcomeCount = ({ num, kind, faces }: DiceExpression) => {
+  const size = kind === 'normal' ? num * (faces - 1) + 1 : faces;
+  if (size > MAX_OUTCOMES) throw new CalculationLimitError('outcomes');
+  return size;
 };
 
-const calculateOperationDistribution = (expression: OperationExpression): Record<string, number> => {
-  const leftDistribution = calculateDistribution(expression.left);
-  const rightDistribution = calculateDistribution(expression.right);
-
-  const distribution: Record<string, number> = {};
-
-  const applyOperator = applyOperatorMap[expression.operator];
-
-  const leftValues = Object.keys(leftDistribution).map(Number);
-  const rightValues = Object.keys(rightDistribution).map(Number);
-  if (leftValues.length * rightValues.length > 1_000_000) {
-    throw new DistributionError('distribution is too large');
-  }
-
-  const rightChances = rightValues.map((value) => rightDistribution[value]);
-  for (let i = 0; i < leftValues.length; i++) {
-    const valL = leftValues[i];
-    const chanceL = leftDistribution[valL];
-    for (let j = 0; j < rightValues.length; j++) {
-      const value = applyOperator(valL, rightValues[j]);
-      const chance = chanceL * rightChances[j];
-
-      distribution[value] = (distribution[value] ?? 0) + chance;
-    }
-  }
-
-  return distribution;
-};
-
-const calculateDiceDistribution = (expression: DiceExpression): Record<string, number> => {
-  const { num, kind, faces } = expression;
-
-  // O(num^2 * faces)
+export const calculateDiceDistribution = (expression: DiceGroup): Map<bigint, number> => {
+  const { num, kind, faces, negativeCount } = expression;
+  const size = diceOutcomeCount(expression);
 
   if (kind === 'bonus' || kind === 'penalty') {
-    const result: Record<string, number> = {};
+    const result = new Map<bigint, number>();
     for (let i = 0; i < faces; i++) {
       const key = kind === 'bonus' ? i + 1 : faces - i;
-      result[key] = ((i + 1) ** num - i ** num) / faces ** num;
+      // 確率にしてから累乗し、大きな個数でも Infinity 同士の除算を避ける。
+      result.set(BigInt(key), ((i + 1) / faces) ** num - (i / faces) ** num);
     }
     return result;
   }
 
-  let previous = Array<number>(faces * num).fill(0);
-  let current = num === 1 ? [] : Array<number>(faces * num).fill(0);
+  let previous = Array<number>(size).fill(0);
+  let current = num === 1 ? [] : Array<number>(size).fill(0);
   for (let i = 0; i < faces; i++) {
     previous[i] = 1.0 / faces;
   }
   for (let i = 1; i < num; i++) {
-    let sum = 0.0;
-    for (let j = 0; j < num * faces; j++) {
-      if (j < faces) {
-        sum += previous[j];
-      } else {
-        sum = sum - previous[j - faces] + previous[j];
-      }
-      current[j] = sum / faces;
+    // 和の分布は左右対称。中央までだけ畳み込み、右端の微小な確率が引き算の誤差で負になるのを防ぐ。
+    const last = (i + 1) * (faces - 1);
+    let sum = 0;
+    for (let j = 0; j <= last / 2; j++) {
+      sum += previous[j];
+      if (j >= faces) sum -= previous[j - faces];
+      current[j] = current[last - j] = sum / faces;
     }
     [previous, current] = [current, previous];
   }
 
-  const result: Record<string, number> = {};
-  for (let i = 0; i < num * faces - num + 1; i++) {
-    const key = i + num;
-    const value = previous[i];
-    result[key] = value;
+  // N面ダイスは出目を裏返しても同じ分布になる。-dN は dN - (N + 1) と等価。
+  const min = num - negativeCount * (faces + 1);
+  const result = new Map<bigint, number>();
+  for (let i = 0; i < size; i++) {
+    result.set(BigInt(min + i), previous[i]);
   }
   return result;
 };

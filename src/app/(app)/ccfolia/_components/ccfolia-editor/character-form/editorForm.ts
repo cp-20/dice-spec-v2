@@ -1,6 +1,7 @@
 import { atom } from 'jotai';
 
 import type { CcfoliaEditorCharacter } from '@/features/ccfolia/model';
+import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 export const CCFOLIA_EDITOR_FORM_ID = 'ccfolia-editor-form';
 
@@ -11,6 +12,11 @@ export type EditorFormPort = {
 };
 
 export const formPortAtom = atom<EditorFormPort | null>(null);
+// 読み込み、保存、削除の完了時に、開始時と同じ認証とフォームかを判定する。
+export const editorSessionAtom = atom((get) => ({
+  form: get(formPortAtom),
+  uid: get(authUserAtom)?.uid ?? null,
+}));
 export const formSnapshotAtom = atom({ characterName: '', isDirty: false });
 export const editorContentVersionAtom = atom(0);
 

@@ -17,10 +17,10 @@ export const uploadAnalysisOgImageToStorage = async (
   metadata: AnalysisOgImageMetadata,
 ) => {
   const storagePath = storagePaths.getAnalysisOgImagePath(analysisId);
-  const contentType = dataUrl.match(/^data:(image\/[a-zA-Z]+);base64,/)?.[1] ?? 'image/png';
 
   await uploadDataUrlToStorage(storage, storagePath, dataUrl, {
-    contentType,
+    contentType: 'image/png',
+    cacheControl: 'private, no-store',
     customMetadata: {
       ownerUid: metadata.ownerUid,
       visibilityLevel: metadata.visibilityLevel,
@@ -37,6 +37,7 @@ export const updateAnalysisOgImageMetadataInStorage = async (
 ) => {
   const storagePath = storagePaths.getAnalysisOgImagePath(analysisId);
   await updateStorageMetadata(storage, storagePath, {
+    cacheControl: 'private, no-store',
     customMetadata: {
       ownerUid: metadata.ownerUid,
       visibilityLevel: metadata.visibilityLevel,

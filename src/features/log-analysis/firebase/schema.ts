@@ -1,20 +1,13 @@
-import { type FieldValue, Timestamp } from 'firebase/firestore';
+import { type FieldValue, type DocumentSnapshot, Timestamp } from 'firebase/firestore';
 import * as v from 'valibot';
 
-import { ALL_CHARACTER_ID, type DiceResultForCharacter, type MessageParserResult, type System } from '../model';
+import { publicUserSchema } from '@/features/user/firebase/schema';
+
+import { ALL_CHARACTER_ID, type DiceResultForCharacter, type MessageParserResult, systemIds } from '../model';
 
 const analysisVisibilityLevelSchema = v.union([v.literal('private'), v.literal('unlisted'), v.literal('public')]);
 
 export type AnalysisVisibilityLevel = v.InferOutput<typeof analysisVisibilityLevelSchema>;
-
-const analysisOwnerSchema = v.object({
-  id: v.string(),
-  name: v.string(),
-  avatarUrl: v.optional(v.string()),
-  plan: v.union([v.literal('free'), v.literal('pro')]),
-  createdAt: v.instance(Timestamp),
-  updatedAt: v.instance(Timestamp),
-});
 
 const characterResultSummaryRecordSchema = v.object({
   evaluation: v.string(),
@@ -40,21 +33,12 @@ const characterResultSchema = v.object({
   summaryRecords: v.array(characterResultSummaryRecordSchema),
 });
 
-const analysisSystemSchema = v.union([
-  v.literal('emoklore'),
-  v.literal('CoC7th'),
-  v.literal('CoC6th'),
-  v.literal('shinobigami'),
-  v.literal('nechronica'),
-  v.literal('SwordWorld2.5'),
-]);
-
 export const analysisDocumentSchema = v.pipe(
   v.object({
     id: v.string(),
     title: v.string(),
     ownerUid: v.string(),
-    systemId: analysisSystemSchema,
+    systemId: v.picklist(systemIds),
     visibilityLevel: analysisVisibilityLevelSchema,
     showRecordDetails: v.boolean(),
     characterResults: v.pipe(v.array(characterResultSchema), v.minLength(1)),
@@ -62,7 +46,7 @@ export const analysisDocumentSchema = v.pipe(
     createdAt: v.instance(Timestamp),
     updatedAt: v.instance(Timestamp),
     primaryDeviationScore: v.number(),
-    owner: analysisOwnerSchema,
+    owner: publicUserSchema,
   }),
   v.check(
     (analysis) =>
@@ -79,14 +63,18 @@ export const parseAnalysisDocument = (data: unknown): AnalysisDocument | null =>
   return result.success ? result.output : null;
 };
 
+// 表示・編集・削除はいずれも同じ ID を使う。保存先と内容が異なる文書は読み込まない。
+export const parseAnalysisSnapshot = (snapshot: DocumentSnapshot) => {
+  const analysis = parseAnalysisDocument(snapshot.data({ serverTimestamps: 'estimate' }));
+  return analysis?.id === snapshot.id ? analysis : null;
+};
+
 export type NewAnalysisDocument = Omit<AnalysisDocument, 'createdAt' | 'updatedAt'> & {
   createdAt: FieldValue;
   updatedAt: FieldValue;
 };
 
 type AssertEqual<T, Expected> = T extends Expected ? (Expected extends T ? unknown : never) : never;
-
-const _testAnalysisSystemType: AssertEqual<AnalysisDocument['systemId'], System> = true;
 
 const _testAnalysisResultsType: AssertEqual<
   AnalysisDocument['characterResults'][number],

@@ -8,7 +8,7 @@ import { meAtom } from '@/features/account/firebase/accountStore';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button } from '@/shared/components/ui/button';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
 import { CcfoliaSavedCharacterGrid } from './CcfoliaSavedCharacterGrid';
 import { CcfoliaSavedCharactersAlert } from './CcfoliaSavedCharactersAlert';
@@ -36,7 +36,7 @@ export const CcfoliaSavedCharactersContent: FC = () => {
           type="button"
           variant="ghost"
           size="sm"
-          className="w-full"
+          className="h-auto min-h-9 w-full whitespace-normal wrap-anywhere"
           onClick={() => void loadMoreCharacters()}
           disabled={characters.loadingMore}
         >

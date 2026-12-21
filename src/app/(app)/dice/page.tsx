@@ -22,23 +22,23 @@ export const generateMetadata: MetadataGenerator = async () => {
 
 export const viewport = viewportGenerator();
 
-const DicePage: NextPage = async () => {
+const DicePage: NextPage = () => {
   return (
-    <div className="space-y-12">
+    <div className="space-y-6 sm:space-y-12">
       <div>
         <PageTitle icon={IconDice5}>ダイスロール</PageTitle>
         <PageDescriptionContainer>
-          <PageDescriptionText>
-            シンプルモードでは基本的なダイスを、アドバンスドモードでは様々なゲームシステムのダイスを振ることができます。
+          <PageDescriptionText className="max-sm:text-sm/5">
+            基本のダイスはシンプルで、ゲームごとの判定はアドバンスドで振れます。
           </PageDescriptionText>
         </PageDescriptionContainer>
       </div>
 
       <DiceRollModeTabs
         simpleTabContent={
-          <div className="space-y-12">
+          <div className="mx-auto max-w-xl space-y-6">
             <SimpleDiceOutput />
-            <div className="max-w-xl space-y-3">
+            <div className="@container space-y-3">
               <SimpleDiceInput />
               <SimpleDiceQuickInput />
             </div>

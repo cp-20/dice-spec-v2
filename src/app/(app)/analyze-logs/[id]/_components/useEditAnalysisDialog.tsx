@@ -2,30 +2,23 @@
 
 import { IconLoader2, IconLock, IconLockOpen, IconSparkles } from '@tabler/icons-react';
 import { Timestamp } from 'firebase/firestore';
-import { useAtomValue } from 'jotai';
-import { useState } from 'react';
+import { type ReactElement, startTransition, useActionState, useState } from 'react';
 
-import { useUpdateAnalysis } from '@/features/log-analysis/firebase/mutations';
-import type { AnalysisVisibilityLevel } from '@/features/log-analysis/firebase/schema';
+import { type UpdateAnalysisPayload, useUpdateAnalysis } from '@/features/log-analysis/firebase/mutations';
+import type { AnalysisFileIssue } from '@/features/log-analysis/firebase/privacy';
+import type { AnalysisDocument, AnalysisVisibilityLevel } from '@/features/log-analysis/firebase/schema';
 import { Button } from '@/shared/components/ui/button';
-import { Checkbox } from '@/shared/components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/shared/components/ui/dialog';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
-import { useAnalysisOgImage } from '../../_components/hooks/useAnalysisOgImage';
-import { analysisIdAtom, currentAnalysisAtom } from './atoms';
+import { generateAnalysisOgImage } from '../../_components/generateAnalysisOgImage';
+import { RecordVisibilityField } from '../../_components/RecordVisibilityField';
 
 interface VisibilityOption {
   value: AnalysisVisibilityLevel;
@@ -39,88 +32,96 @@ const visibilityOptions: VisibilityOption[] = [
   { value: 'public', label: '公開 (一覧に表示)', icon: IconLockOpen },
 ];
 
-export const useEditAnalysisDialog = () => {
-  const analysisId = useAtomValue(analysisIdAtom);
-  const { analysis, loading } = useAtomValue(currentAnalysisAtom);
+type EditDraft = Partial<
+  Pick<AnalysisDocument, 'title' | 'visibilityLevel' | 'showRecordDetails'> & { sessionDate: string }
+>;
+
+export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [visibility, setVisibility] = useState<AnalysisVisibilityLevel>('private');
-  const [showRecordDetails, setShowRecordDetails] = useState(false);
-  const [sessionDate, setSessionDate] = useState('');
-  const { generateOgImage } = useAnalysisOgImage();
-  const { updateAnalysis, updating } = useUpdateAnalysis(generateOgImage);
-  const { toast } = useToast();
-  const { sendEvent } = useGoogleAnalytics();
+  const [draft, setDraft] = useState<EditDraft>({});
+  const updateAnalysis = useUpdateAnalysis(generateAnalysisOgImage);
 
-  const isValid = analysisId !== undefined && title.trim().length > 0;
+  // 変更していない欄は常に最新の文書に従い、保存時も上書きしない。
+  const title = draft.title ?? analysis.title;
+  const visibility = draft.visibilityLevel ?? analysis.visibilityLevel;
+  const showRecordDetails = draft.showRecordDetails ?? analysis.showRecordDetails;
+  const analysisSessionDate = analysis.sessionDate.toDate().toISOString().split('T')[0];
+  const sessionDate = draft.sessionDate ?? analysisSessionDate;
+  const sessionDateValue = new Date(sessionDate);
+  const validDate = !Number.isNaN(sessionDateValue.getTime());
+  const changes: UpdateAnalysisPayload = {};
+  if (title.trim() !== analysis.title) changes.title = title.trim();
+  if (visibility !== analysis.visibilityLevel) changes.visibilityLevel = visibility;
+  if (showRecordDetails !== analysis.showRecordDetails) changes.showRecordDetails = showRecordDetails;
+  if (validDate && sessionDate !== analysisSessionDate) changes.sessionDate = Timestamp.fromDate(sessionDateValue);
+  const isDirty = Object.keys(changes).length > 0 || !validDate;
 
-  const analysisSessionDate = analysis?.sessionDate
-    ? new Date(analysis.sessionDate.seconds * 1000).toISOString().split('T')[0]
-    : '';
-
-  const isDirty =
-    analysis &&
-    (title.trim() !== analysis.title ||
-      visibility !== analysis.visibilityLevel ||
-      showRecordDetails !== analysis.showRecordDetails ||
-      sessionDate !== analysisSessionDate);
-
-  const handleSave = async () => {
-    if (!isValid || !isDirty || loading || updating) return;
-    try {
-      await updateAnalysis(analysisId, {
-        title: title.trim(),
-        visibilityLevel: visibility,
-        showRecordDetails: showRecordDetails,
-        sessionDate: Timestamp.fromDate(new Date(sessionDate)),
-      });
-      sendEvent('update_analysis', { visibility });
-      setIsOpen(false);
-    } catch (error) {
-      console.error(error);
-      if (Number.isNaN(new Date(sessionDate).getTime())) {
-        sendEvent('update_analysis_error', { visibility, reason: 'invalid_date' });
-      } else {
-        captureClientException(error);
-      }
-      toast({ title: '解析結果を更新できませんでした', variant: 'destructive' });
-    }
+  // 通知はダイアログと違ってログアウト後の画面にも残る。
+  const notifyOwner = (notice: Parameters<typeof toast>[0]) => {
+    if (getFirebaseAuth().currentUser?.uid === analysis.ownerUid) toast(notice);
   };
 
-  const open = () => {
-    if (analysis) {
-      setTitle(analysis.title);
-      setVisibility(analysis.visibilityLevel);
-      setShowRecordDetails(analysis.showRecordDetails ?? false);
-      setSessionDate(
-        analysis.sessionDate ? new Date(analysis.sessionDate.seconds * 1000).toISOString().split('T')[0] : '',
-      );
+  const [issues, submit, updating] = useActionState(async (previous: AnalysisFileIssue[], retryFiles: boolean) => {
+    try {
+      const problems = await updateAnalysis(analysis.id, retryFiles ? 'retryFiles' : changes, previous);
+      if (!retryFiles) {
+        startTransition(() => setDraft({}));
+        sendGoogleAnalyticsEvent('update_analysis', { visibility });
+      }
+      if (!problems.length) {
+        if (retryFiles && isDirty) {
+          notifyOwner({ title: '保存済みの設定をファイルに反映しました' });
+        } else {
+          startTransition(() => setIsOpen(false));
+        }
+      }
+      return problems;
+    } catch (error) {
+      console.error(error);
+      captureClientException(error);
+      notifyOwner({
+        title: retryFiles ? '保存済みの設定を取得できませんでした' : '解析結果を更新できませんでした',
+        variant: 'destructive',
+      });
+      return previous;
     }
-    setIsOpen(true);
+  }, []);
+  const canSave = isDirty && validDate && title.trim().length > 0 && !updating;
+  const save = (retryFiles: boolean) => startTransition(() => submit(retryFiles));
+
+  const changeOpen = (open: boolean) => {
+    if (open) setDraft({});
+    setIsOpen(open);
   };
 
   const close = () => setIsOpen(false);
 
-  const render = () => (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>解析結果を編集</DialogTitle>
-          <DialogDescription>タイトルと公開設定を変更できます</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
+  const retry = (
+    <Button type="button" variant="outline" disabled={updating} onClick={() => save(true)}>
+      ファイルへの反映を再試行
+    </Button>
+  );
+
+  const render = (trigger: ReactElement) => (
+    <Dialog open={isOpen} onOpenChange={changeOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent title="解析結果を編集" description="タイトルと公開設定を変更できます">
+        <fieldset disabled={updating} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="edit-title">タイトル</Label>
             <Input
               id="edit-title"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               placeholder="タイトルを入力"
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="edit-visibility">公開設定</Label>
-            <Select value={visibility} onValueChange={(v) => setVisibility(v as AnalysisVisibilityLevel)}>
+            <Select
+              value={visibility}
+              onValueChange={(v) => setDraft({ ...draft, visibilityLevel: v as AnalysisVisibilityLevel })}
+            >
               <SelectTrigger id="edit-visibility">
                 <SelectValue />
               </SelectTrigger>
@@ -142,28 +143,39 @@ export const useEditAnalysisDialog = () => {
               id="edit-sessionDate"
               type="date"
               value={sessionDate}
-              onChange={(e) => setSessionDate(e.target.value)}
+              onChange={(e) => setDraft({ ...draft, sessionDate: e.target.value })}
             />
           </div>
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="edit-showRecordDetails"
-              checked={showRecordDetails}
-              onCheckedChange={(checked) => setShowRecordDetails(checked === true)}
-            />
-            <label
-              htmlFor="edit-showRecordDetails"
-              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-            >
-              ダイスログを公開する
-            </label>
+          <RecordVisibilityField
+            checked={showRecordDetails}
+            onChange={(value) => setDraft({ ...draft, showRecordDetails: value })}
+          />
+        </fieldset>
+        {issues.length > 0 ? (
+          <div className="space-y-2 text-sm">
+            <div role="alert">
+              <p>解析結果の設定は保存済みです。</p>
+              {issues.includes('records') && <p>原文に公開設定を反映できませんでした。</p>}
+              {issues.includes('missingRecords') && <p>原文ファイルが見つかりません。</p>}
+              {issues.includes('image') && <p>共有画像を更新できませんでした。</p>}
+              {issues.some((issue) => issue !== 'missingRecords') && (
+                <p>ファイルのURLから、変更前の公開範囲で閲覧できる場合があります。</p>
+              )}
+            </div>
+            {retry}
           </div>
-        </div>
+        ) : (
+          <details className="text-sm">
+            <summary className="cursor-pointer">保存した公開設定がファイルに反映されない場合</summary>
+            <p className="my-2">保存済みの設定で原文の公開範囲と共有画像を更新します。編集中の変更は保存しません。</p>
+            {retry}
+          </details>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={updating}>
             キャンセル
           </Button>
-          <Button onClick={handleSave} disabled={!isValid || !isDirty || loading || updating}>
+          <Button onClick={() => save(false)} disabled={!canSave}>
             {updating ? (
               <>
                 <IconLoader2 className="size-4 animate-spin" />
@@ -178,5 +190,5 @@ export const useEditAnalysisDialog = () => {
     </Dialog>
   );
 
-  return { open, close, render };
+  return { render, updating };
 };

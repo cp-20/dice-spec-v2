@@ -3,22 +3,35 @@
 import { IconAlertCircle } from '@tabler/icons-react';
 import type { FC } from 'react';
 
-import { useLogAnalysis } from './hooks/useLogAnalysis';
+import { useLogAnalysis, useLogFiles, useLogTabSelect } from './hooks/useLogAnalysis';
 
 export const AnalyzeLogsErrorAlert: FC = () => {
-  const { result } = useLogAnalysis();
+  const { result, system } = useLogAnalysis();
+  const { logFiles } = useLogFiles();
+
+  const { enabledTabs } = useLogTabSelect();
+  if (logFiles.length === 0) return null;
+  if (enabledTabs.length === 0 || system === null) {
+    return (
+      <output className="block rounded-md bg-slate-100 p-4 text-sm text-slate-700">
+        {enabledTabs.length === 0
+          ? '解析するタブを1つ以上選択してください。'
+          : 'ゲームシステムを判別できませんでした。ゲームシステムを手動で選択するか、別のログを追加してください。'}
+      </output>
+    );
+  }
 
   if (result?.type !== 'error') return null;
 
   return (
-    <div className="rounded-md bg-red-50 p-4">
+    <div role="alert" className="rounded-md bg-red-50 p-4">
       <div className="flex">
         <div className="shrink-0">
           <IconAlertCircle className="h-5 w-5 text-red-700" aria-hidden="true" />
         </div>
         <div className="ml-3">
           <h3 className="text-sm font-medium text-red-700">
-            解析中にエラーが発生しました。正しいログファイルをアップロードしているか、正しいシステムが選択されているかを確認してください。
+            選択中のゲームシステムとタブで解析できる判定がありません。ゲームシステムやタブを変更するか、別のログを追加してください。
           </h3>
         </div>
       </div>

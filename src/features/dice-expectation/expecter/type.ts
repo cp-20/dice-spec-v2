@@ -3,7 +3,7 @@ export type DiceAST = Expression | ComparingExpression;
 type ComparingExpression = {
   type: 'comparing';
   expression: Expression;
-  target: number;
+  target: string;
   sign: InequalitySign;
 };
 
@@ -18,7 +18,7 @@ export type DiceExpression = {
 
 export type NumberExpression = {
   type: 'number';
-  value: number;
+  value: bigint;
 };
 
 export type OperationExpression = {
@@ -28,22 +28,13 @@ export type OperationExpression = {
   right: Expression;
 };
 
-export type ResolvedExpression = {
-  type: 'resolved';
-  result: RawExpectResult;
-};
-
 export type Operator = '+' | '-' | '*' | '/';
 
 export type Parenthesis = '(' | ')';
 
 type InequalitySign = '>=' | '<=';
 
-export type DiceStr = `${number}${'d' | 'D' | 'bd' | 'BD' | 'pd' | 'PD'}${number | ''}`;
-
-export type Token = Parenthesis | Operator | DiceStr;
-
-type RawExpectResult = Omit<ExpectResult, 'CI' | 'SD' | 'chance' | 'distribution' | 'withTarget'>;
+export type Token = Parenthesis | Operator | NumberExpression | DiceExpression;
 
 export type ExpectResult = ExpectResultWithTarget | ExpectResultWithoutTarget;
 
@@ -73,8 +64,10 @@ type ExpectResultWithTarget = {
   withTarget: true;
   target: {
     sign: InequalitySign;
-    // 目標の数字
-    value: number;
+    // 比較と表示に同じ10進表記を使う。
+    text: string;
+    // 「以上」なら達成できる最小の出目、「以下」なら最大の出目。達成できない場合はnull。
+    boundary: number | null;
   };
   // 確率 (possibility)
   chance: number;

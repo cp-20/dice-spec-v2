@@ -1,58 +1,63 @@
 'use client';
 
 import { IconLoader2 } from '@tabler/icons-react';
-import { useAtomValue } from 'jotai';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { type ReactElement, useState, useTransition } from 'react';
 
 import { useDeleteAnalysis } from '@/features/log-analysis/firebase/mutations';
 import { Button } from '@/shared/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/shared/components/ui/dialog';
+import { toast } from '@/shared/components/ui/use-toast';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
-import { analysisIdAtom } from './atoms';
-
-export const useDeleteAnalysisDialog = () => {
-  const analysisId = useAtomValue(analysisIdAtom);
+export const useDeleteAnalysisDialog = (analysisId: string) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { deleteAnalysis, deleting } = useDeleteAnalysis();
+  const [deleting, startDelete] = useTransition();
+  const deleteAnalysis = useDeleteAnalysis();
   const router = useRouter();
-  const { toast } = useToast();
-  const { sendEvent } = useGoogleAnalytics();
 
-  const handleDelete = async () => {
-    if (!analysisId) return;
-    try {
-      await deleteAnalysis(analysisId);
-      sendEvent('delete_analysis');
-      router.push('/analyze-logs/list');
-    } catch (error) {
-      console.error(error);
-      captureClientException(error);
-      toast({ title: '解析結果を削除できませんでした', variant: 'destructive' });
-    }
-  };
-
-  const open = () => setIsOpen(true);
+  const handleDelete = () =>
+    startDelete(async () => {
+      const page = window.location.pathname;
+      const auth = getFirebaseAuth();
+      const owner = auth.currentUser?.uid;
+      try {
+        const { mayRemainPublic } = await deleteAnalysis(analysisId);
+        sendGoogleAnalyticsEvent('delete_analysis');
+        if (auth.currentUser?.uid !== owner) return;
+        if (mayRemainPublic) {
+          toast({
+            title: '解析結果は削除しましたが、一部のファイルが残っています',
+            description: 'ファイルのURLから引き続き閲覧できる場合があります。',
+            variant: 'destructive',
+          });
+        }
+        // 削除が画面に反映されるとボタン自体は消えるので、操作開始時のページと照合する。
+        if (window.location.pathname === page) router.push('/analyze-logs/list');
+      } catch (error) {
+        setIsOpen(false);
+        console.error(error);
+        captureClientException(error);
+        if (auth.currentUser?.uid !== owner) return;
+        toast({
+          title: '解析結果を削除できませんでした',
+          description: '公開設定を確認し、もう一度削除してください。',
+          variant: 'destructive',
+        });
+      }
+    });
 
   const close = () => setIsOpen(false);
 
-  const render = () => (
+  const render = (trigger: ReactElement) => (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>解析結果を削除</DialogTitle>
-          <DialogDescription>この操作は取り消せません。本当に削除しますか？</DialogDescription>
-        </DialogHeader>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        title="解析結果を削除"
+        description="先に解析結果を非公開にします。削除後は元に戻せません。削除しますか？"
+      >
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={deleting}>
             キャンセル
@@ -72,5 +77,5 @@ export const useDeleteAnalysisDialog = () => {
     </Dialog>
   );
 
-  return { open, close, render };
+  return { render, deleting };
 };

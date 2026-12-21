@@ -1,15 +1,38 @@
 name: Setup Workspace
 description: install pnpm dependencies
 
+inputs:
+  chromium:
+    description: Install Chromium for browser tests
+    default: 'false'
+
 runs:
   using: 'composite'
   steps:
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v6
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
       with:
-        node-version: 24
+        node-version-file: .node-version
         cache: pnpm
 
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
+      shell: bash
+
+    - name: Read Playwright version
+      if: inputs.chromium == 'true'
+      id: playwright
+      shell: bash
+      run: node -p '"version=" + require("@playwright/test/package.json").version' >> "$GITHUB_OUTPUT"
+
+    - name: Cache Chromium Headless Shell and FFmpeg
+      if: inputs.chromium == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ runner.os }}-${{ runner.arch }}-playwright-shell-${{ steps.playwright.outputs.version }}
+
+    - name: Install Chromium Headless Shell
+      if: inputs.chromium == 'true'
+      run: pnpm exec playwright install --with-deps --only-shell chromium
       shell: bash

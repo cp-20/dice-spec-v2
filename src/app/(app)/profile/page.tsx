@@ -18,7 +18,7 @@ export const generateMetadata: MetadataGenerator = async () => {
 
 export const viewport = viewportGenerator();
 
-const ProfilePage: NextPage = async () => {
+const ProfilePage: NextPage = () => {
   return (
     <div className="space-y-6">
       <div>

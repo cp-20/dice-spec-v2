@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
-import { atomWithStorage, createJSONStorage } from 'jotai/utils';
 import * as v from 'valibot';
 
+import { atomWithLocalStorage } from '@/shared/lib/atomWithLocalStorage';
 import { gameSystems, gameSystemsById } from '@/shared/lib/bcdice/loader';
 
 const recentSystemsSchema = v.pipe(
@@ -15,13 +15,7 @@ type RecentSystem = v.InferOutput<typeof recentSystemsSchema>[number];
 const systemId = (system: RecentSystem) => (typeof system === 'string' ? system : system.id);
 
 // 既知のシステムは ID だけを保存し、旧データにある未収録システムの名称は保持する。
-const recentSystemsAtom = atomWithStorage<RecentSystem[]>(
-  'game-system-list',
-  [],
-  createJSONStorage(() => localStorage, {
-    reviver: (key, value) => (key === '' ? v.parse(recentSystemsSchema, value) : value),
-  }),
-);
+const recentSystemsAtom = atomWithLocalStorage<RecentSystem[]>('game-system-list', [], recentSystemsSchema);
 
 export const gameSystemListAtom = atom((get) => {
   const recent = get(recentSystemsAtom);

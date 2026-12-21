@@ -11,12 +11,8 @@ import { cn } from '@/shared/lib/shadcn-utils';
 
 import { CCFOLIA_EDITOR_FORM_ID, editorContentVersionAtom } from '../character-form/editorForm';
 import { selectionAtom } from '../saved-characters/savedCharacters';
-import {
-  canCreateCharacterFromEditorAtom,
-  canOverwriteSelectedCharacterAtom,
-  createFromCurrentEditorAtom,
-} from './characterSave';
-import { saveFeedbackKey, saveOperationKey, savingOperationsAtom, successfulSaveFeedbacksAtom } from './saveOperation';
+import { canCreateCharacterFromEditorAtom, overwriteTargetAtom, createFromCurrentEditorAtom } from './characterSave';
+import { saveOperationKey, savingOperationsAtom, saveFeedbackAtom } from './saveOperation';
 
 const feedbackState = (saving: boolean, saved: boolean): ActionButtonState => {
   if (saving) return 'pending';
@@ -57,9 +53,9 @@ export const CcfoliaSaveActions: FC = () => {
   const selectedCharacterId = useAtomValue(selectionAtom).characterId;
   const editorContentVersion = useAtomValue(editorContentVersionAtom);
   const savingOperations = useAtomValue(savingOperationsAtom);
-  const successfulSaveFeedbacks = useAtomValue(successfulSaveFeedbacksAtom);
+  const saved = useAtomValue(saveFeedbackAtom);
   const canCreateNew = useAtomValue(canCreateCharacterFromEditorAtom);
-  const canOverwrite = useAtomValue(canOverwriteSelectedCharacterAtom);
+  const canOverwrite = useAtomValue(overwriteTargetAtom) !== null;
   const createFromCurrentEditor = useSetAtom(createFromCurrentEditorAtom);
   if (!uid) return null;
 
@@ -73,12 +69,10 @@ export const CcfoliaSaveActions: FC = () => {
     characterId: selectedCharacterId,
     editorContentVersion,
   });
-  const createFeedbackKey = saveFeedbackKey('create', selectedCharacterId);
-  const overwriteFeedbackKey = saveFeedbackKey('overwrite', selectedCharacterId);
   const creating = savingOperations.has(createOperationKey);
   const overwriting = savingOperations.has(overwriteOperationKey);
-  const created = successfulSaveFeedbacks.has(createFeedbackKey);
-  const overwritten = successfulSaveFeedbacks.has(overwriteFeedbackKey);
+  const created = saved === 'create';
+  const overwritten = saved === 'overwrite';
 
   const createButton = (
     <Button

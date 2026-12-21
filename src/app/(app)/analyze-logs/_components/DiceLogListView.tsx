@@ -1,7 +1,7 @@
 'use client';
 
-import { type ComponentProps, type FC, useState, useTransition } from 'react';
-import { twMerge } from 'tailwind-merge';
+import clsx from 'clsx';
+import { type FC, memo, useState, useTransition } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { Button } from '@/shared/components/ui/button';
@@ -14,28 +14,23 @@ interface LogResult {
 }
 
 interface DiceLogListViewProps {
-  results?: LogResult[];
+  results: LogResult[];
 }
 
 export const DiceLogListView: FC<DiceLogListViewProps> = ({ results }) => {
+  // oxlint-disable-next-line dice/no-state-copy -- 同じ件数でも集計対象が変われば先頭に戻すため、配列の同一性を記録する。
   const [pagination, setPagination] = useState({ results, count: PAGE_SIZE });
   const [loadingMore, startTransition] = useTransition();
-  const visibleCount = pagination.results === results ? pagination.count : PAGE_SIZE;
+  if (pagination.results !== results) setPagination({ results, count: PAGE_SIZE });
+  const visibleCount = pagination.count;
 
   return (
     <ContainerSection label="ダイスログ">
-      {results && results.length > 0 ? (
+      {results.length > 0 ? (
         <div className="space-y-4">
           <div className="space-y-1">
             {results.slice(0, visibleCount).map((log, index) => (
-              <DiceLog
-                key={`${log.fullStr}-${index}`}
-                log={{
-                  success: log.evaluationStatus === 'success',
-                  failure: log.evaluationStatus === 'failure',
-                  value: log.fullStr,
-                }}
-              />
+              <DiceLog key={index} log={log} />
             ))}
           </div>
           {visibleCount < results.length && (
@@ -56,26 +51,12 @@ export const DiceLogListView: FC<DiceLogListViewProps> = ({ results }) => {
   );
 };
 
-type DiceLogType = {
-  success: boolean;
-  failure: boolean;
-  value: string;
-};
-
-type DiceLogProps = {
-  log: DiceLogType;
-};
-
-const DiceLog: FC<DiceLogProps & ComponentProps<'div'>> = ({ log, className, ...props }) => (
-  <div
-    className={twMerge(
-      'text-sm text-slate-500',
-      log.success && 'text-blue-500',
-      log.failure && 'text-red-600',
-      className,
-    )}
-    {...props}
-  >
-    {log.value}
-  </div>
-);
+const DiceLog = memo(function DiceLog({ log }: { log: LogResult }) {
+  const color =
+    log.evaluationStatus === 'success'
+      ? 'text-blue-500'
+      : log.evaluationStatus === 'failure'
+        ? 'text-red-600'
+        : 'text-slate-500';
+  return <div className={clsx('wrap-anywhere text-sm', color)}>{log.fullStr}</div>;
+});
