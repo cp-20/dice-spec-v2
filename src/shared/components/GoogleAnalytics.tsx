@@ -2,6 +2,8 @@
 
 import Script from 'next/script';
 
+import { onGoogleAnalyticsLoad } from '@/shared/lib/googleAnalytics';
+
 export const GoogleAnalytics = ({ measurementId }: { measurementId: string }) => {
   return (
     <>
@@ -21,9 +23,7 @@ export const GoogleAnalytics = ({ measurementId }: { measurementId: string }) =>
         id="google-analytics"
         strategy="afterInteractive"
         src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`}
-        onLoad={() => {
-          window.googleAnalyticsLoaded = true;
-        }}
+        onLoad={onGoogleAnalyticsLoad}
       />
     </>
   );
