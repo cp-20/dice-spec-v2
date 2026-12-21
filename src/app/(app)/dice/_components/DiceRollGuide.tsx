@@ -1,3 +1,4 @@
+import { InlineCommand } from '@/app/(app)/_components/InlineCommand';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
 const examples = [
@@ -35,7 +36,7 @@ export const DiceRollGuide = () => (
           <tbody>
             {examples.map(({ command, meaning, range, usage }) => (
               <tr key={command} className="border-b">
-                <th scope="row" className="py-2 pr-4 font-mono">
+                <th scope="row" className="py-2 pr-4 font-mono whitespace-nowrap">
                   {command}
                 </th>
                 <td className="py-2 pr-4">{meaning}</td>
@@ -46,10 +47,9 @@ export const DiceRollGuide = () => (
           </tbody>
         </table>
       </section>
-      <p>
+      <p className="leading-7">
         アドバンスドモードでは、ゲームシステムを選んで固有の判定を振れます。たとえばクトゥルフ神話TRPG (6版) は
-        <code className="font-mono">CCB&lt;=50</code>、新クトゥルフ神話TRPG (7版) は
-        <code className="font-mono">CC&lt;=50</code>
+        <InlineCommand>CCB&lt;=50</InlineCommand>、新クトゥルフ神話TRPG (7版) は<InlineCommand>CC&lt;=50</InlineCommand>
         と入力します。
       </p>
       <p>

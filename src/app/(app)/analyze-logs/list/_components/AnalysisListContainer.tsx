@@ -3,8 +3,7 @@
 import { useAtom } from 'jotai';
 import type { FC } from 'react';
 
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
+import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
 
@@ -25,8 +24,7 @@ export const AnalysisListContainer: FC = () => {
       <div className="flex flex-col items-center gap-4 py-8">
         <div className="text-slate-500 text-sm text-center">この機能を利用するにはログインが必要です</div>
         <div className="flex flex-col gap-2 items-center">
-          <GoogleSignInButton />
-          <GoogleSignInAgreement />
+          <GoogleSignIn />
         </div>
       </div>
     );

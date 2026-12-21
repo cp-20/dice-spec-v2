@@ -24,12 +24,12 @@ export const viewport = viewportGenerator();
 
 const DicePage: NextPage = () => {
   return (
-    <div className="space-y-12">
+    <div className="space-y-6 sm:space-y-12">
       <div>
         <PageTitle icon={IconDice5}>ダイスロール</PageTitle>
         <PageDescriptionContainer>
-          <PageDescriptionText>
-            シンプルモードでは基本的なダイスを、アドバンスドモードでは様々なゲームシステムのダイスを振ることができます。
+          <PageDescriptionText className="max-sm:text-sm/5">
+            基本のダイスはシンプルで、ゲームごとの判定はアドバンスドで振れます。
           </PageDescriptionText>
         </PageDescriptionContainer>
       </div>

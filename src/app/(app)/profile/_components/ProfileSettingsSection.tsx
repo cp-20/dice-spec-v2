@@ -108,9 +108,9 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
   };
 
   return (
-    <ContainerSection label="アカウント情報" className="space-y-6">
-      <div className="grid gap-6 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <div className="flex items-center justify-center sm:px-6">
+    <ContainerSection aria-label="アカウント情報" className="@container">
+      <div className="grid grid-cols-1 gap-6 @xl:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="flex items-center justify-center @xl:px-6">
           <input
             id="avatar-upload"
             accept="image/jpeg,image/png,image/webp"
@@ -120,7 +120,7 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
             {...inputProps}
           />
           <div
-            className="size-32 rounded-full relative peer-focus-visible:ring-2 peer-focus-visible:ring-slate-500"
+            className="rounded-full relative peer-focus-visible:ring-2 peer-focus-visible:ring-slate-500"
             {...containerProps}
           >
             <UserAvatar avatarUrl={me.avatarUrl} size={128} />
@@ -156,18 +156,18 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
                 value={displayName}
                 onChange={(e) => setDraft(e.target.value)}
                 aria-invalid={invalid}
-                aria-describedby="displayName-hint"
-                placeholder="表示名を入力"
+                aria-describedby={invalid ? 'displayName-error' : undefined}
               />
-              <p id="displayName-hint" className={invalid ? 'text-xs text-red-600' : 'text-xs text-slate-500'}>
-                前後の空白を除き、1〜{MAX_DISPLAY_NAME_LENGTH}文字で入力してください
-              </p>
+              {invalid && (
+                <p id="displayName-error" role="alert" className="text-sm text-red-600">
+                  1〜{MAX_DISPLAY_NAME_LENGTH}文字で入力してください
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="email">メールアドレス</Label>
-              <Input id="email" value={email} readOnly />
-              <div className="text-xs text-slate-500">メールアドレスは変更できません</div>
+              <Input id="email" value={email} readOnly className="bg-slate-50 text-slate-600" />
             </div>
           </div>
 

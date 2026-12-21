@@ -5,7 +5,7 @@ import { commands } from 'vitest/browser';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
-import { GoogleSignInButton } from './GoogleSignInButton';
+import { GoogleSignIn } from './GoogleSignIn';
 
 setupFirebaseIntegration();
 const events = () => window.dataLayer.map((event) => Array.from(event as ArrayLike<unknown>));
@@ -17,11 +17,15 @@ test('Googleの認証画面を閉じたら再試行でき、認証後のアカ�
   window.dataLayer = [];
   render(
     <Provider>
-      <GoogleSignInButton />
+      <GoogleSignIn />
     </Provider>,
   );
   const login = screen.getByRole<HTMLButtonElement>('button', { name: 'Google でログイン' });
   await waitFor(() => expect(login.disabled).toBe(false));
+  expect(screen.getByRole<HTMLAnchorElement>('link', { name: '利用規約' }).pathname).toBe('/terms');
+  expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'プライバシーポリシー' }).pathname).toBe(
+    '/privacy-policy',
+  );
   const other = window.open('about:blank', '_blank');
   expect(other).not.toBeNull();
   try {

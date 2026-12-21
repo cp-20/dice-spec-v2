@@ -132,27 +132,37 @@ export const ProbabilityBars: FC<{
 };
 
 export const OpposedProbabilityBar: FC<{
-  activeLabel: string;
-  passiveLabel: string;
   activeProbability: number;
   passiveProbability: number;
   drawProbability?: number;
-}> = ({ activeLabel, passiveLabel, activeProbability, passiveProbability, drawProbability = 0 }) => (
-  <div className="space-y-3">
-    <div className="flex flex-wrap justify-between gap-2 text-sm font-bold">
-      <span className="text-blue-700">
-        {activeLabel} {percent(activeProbability)}%
-      </span>
-      {drawProbability > 0 && <span className="text-slate-700">引き分け {percent(drawProbability)}%</span>}
-      <span className="text-red-700">
-        {passiveLabel} {percent(passiveProbability)}%
-      </span>
-    </div>
+}> = ({ activeProbability, passiveProbability, drawProbability = 0 }) => {
+  const outcomes = [
+    { label: '能動側', probability: activeProbability, color: 'bg-slate-800' },
+    ...(drawProbability > 0 ? [{ label: '引き分け', probability: drawProbability, color: 'bg-slate-200' }] : []),
+    { label: '受動側', probability: passiveProbability, color: 'bg-slate-500' },
+  ];
 
-    <div className="flex h-9 overflow-hidden rounded-md bg-slate-100" aria-hidden="true">
-      <div className="bg-blue-200" style={{ width: `${activeProbability * 100}%` }} />
-      <div className="bg-slate-200" style={{ width: `${drawProbability * 100}%` }} />
-      <div className="bg-red-200" style={{ width: `${passiveProbability * 100}%` }} />
+  return (
+    <div className="space-y-2">
+      <ul
+        aria-label="対抗ロールの確率"
+        className="flex justify-between gap-2 text-sm font-semibold tabular-nums @max-[14rem]:flex-col"
+      >
+        {outcomes.map(({ label, probability, color }) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-sm', color)} />
+            <span>
+              {label} <br className="hidden @min-[14rem]:@max-[22rem]:block" />
+              {percent(probability)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex h-5 overflow-hidden rounded-md" aria-hidden="true">
+        {outcomes.map(({ label, probability, color }) => (
+          <div key={label} className={color} style={{ width: `${probability * 100}%` }} />
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};

@@ -251,6 +251,28 @@ test('文字を2倍に拡大しても各ゲームの入力欄がパネル内に�
   }
 });
 
+test('文字を2倍にしてもプロフィールの入力欄と契約管理を横スクロールせず使える', async ({
+  page,
+  firebaseUser,
+  checkpoint,
+}) => {
+  await firebaseUser.setPlan('pro');
+  await page.goto('/profile');
+  const portal = page.getByRole('button', { name: /サブスクリプション管理/ });
+  await expect(portal).toBeEnabled();
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await checkpoint(`プロフィール 幅${width}px`);
+    const name = page.getByRole('textbox', { name: '表示名' });
+    const section = page.getByRole('region', { name: 'アカウント情報' });
+    const bounds = (await section.boundingBox())!;
+    const field = (await name.boundingBox())!;
+    expect.soft(field.x + field.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+    await portal.scrollIntoViewIfNeeded();
+    await expect(portal).toBeInViewport({ ratio: 1 });
+  }
+});
+
 for (const path of ['/', '/pricing', '/blogs', '/blogs/stats-for-trpg/1-introduction']) {
   test(path + ' の見出しやボタンは200%の文字でも横に溢れない', async ({ page, checkpoint }) => {
     await page.goto(path);

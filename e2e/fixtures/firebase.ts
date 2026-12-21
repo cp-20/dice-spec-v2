@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { UserDocument } from '@/features/user/firebase/schema';
 import { e2eFirebaseEnv, testProjectId } from '@/test/firebaseConfig';
 
 import { test as base } from './app';
@@ -41,6 +42,7 @@ export type FirebaseE2eUser = {
   uid: string;
   email: string;
   seedCharacters: (characters: SeedCharacter[]) => Promise<void>;
+  setPlan: (plan: UserDocument['plan']) => Promise<void>;
   signIn: () => Promise<void>;
 };
 
@@ -197,8 +199,13 @@ export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
 
     await signIn();
     const uid = await account;
-    const seedCharacters = (characters: SeedCharacter[]) => seedCharactersForUser(uid, characters);
-    await use({ uid, email, seedCharacters, signIn });
+    await use({
+      uid,
+      email,
+      signIn,
+      seedCharacters: (characters) => seedCharactersForUser(uid, characters),
+      setPlan: (plan) => patchDocument(`users/${uid}?updateMask.fieldPaths=plan`, { plan: { stringValue: plan } }),
+    });
   },
 });
 

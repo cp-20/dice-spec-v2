@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/app';
+import { renderedLines } from '../fixtures/layout';
 
 test('本文は新しいページの先頭に移動し、履歴で戻る・進むとそれぞれの位置に戻る', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -116,11 +117,8 @@ test('下部ナビは4等分し、ラベルが折り返してもアイコンが�
       expect.soft(item.top).toBe(positions[0].top);
     }
     const output = nav.getByRole('link', { name: 'ココフォリア出力' });
-    const suffix = output.getByText('出力', { exact: true });
-    const lines = await suffix.evaluate((word) => {
-      const lineHeight = parseFloat(getComputedStyle(word).lineHeight);
-      return { word: word.clientHeight / lineHeight, label: word.parentElement!.clientHeight / lineHeight };
-    });
-    expect.soft(lines, `${width}px幅でラベルを読みやすく保つ`).toEqual({ word: 1, label: width < 360 ? 2 : 1 });
+    expect
+      .soft(await renderedLines(output), `${width}px幅の下部ナビ`)
+      .toEqual(width < 360 ? ['ココフォリア', '出力'] : ['ココフォリア出力']);
   }
 });

@@ -45,7 +45,24 @@ const mount = async (overrides: Record<string, unknown> = {}) => {
 };
 afterEach(cleanup);
 
-test('表示名の入力検証と旧形式の解析を含む同期、空欄の代替表示、ログアウト', async () => {
+test('表示名の文字数エラーは空欄・空白のみ・101文字以上のときにだけ入力欄で伝える', async () => {
+  await mount({ name: '探索者' });
+  const error = '1〜100文字で入力してください';
+  expect(screen.queryByText(/1〜100文字/)).toBeNull();
+  for (const value of ['', '　 ', 'あ'.repeat(101)]) {
+    changeName(value);
+    expect(screen.getByRole('alert').textContent).toBe(error);
+    expect(screen.getByRole('textbox', { name: '表示名', description: error })).toBe(nameInput());
+    expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+    expect(save().disabled).toBe(true);
+  }
+  changeName('　旅 ');
+  expect(screen.queryByText(error)).toBeNull();
+  expect(nameInput().hasAttribute('aria-describedby')).toBe(false);
+  expect(save().disabled).toBe(false);
+});
+
+test('既存の空欄は代替名で表示し、保存時に前後の空白を除いて旧形式の解析にも反映する', async () => {
   const uid = firebase.uid();
   await firebase.seed('analyses/legacy', analysisDoc('legacy', uid));
   await mount({ name: '　', avatarUrl: null, analysisCount: 1 });
@@ -60,11 +77,6 @@ test('表示名の入力検証と旧形式の解析を含む同期、空欄の�
   expect(await screen.findByText('ユーザー')).toBeTruthy();
   expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'プロフィール' }).pathname).toBe('/profile');
   fireEvent.keyDown(document, { key: 'Escape' });
-  for (const name of ['', '　 ', 'あ'.repeat(101)]) {
-    changeName(name);
-    expect(nameInput().getAttribute('aria-invalid')).toBe('true');
-    expect(save().disabled).toBe(true);
-  }
   const name = '🎲'.repeat(100);
   changeName('　' + name + ' ');
   expect(save().disabled).toBe(false);
@@ -84,7 +96,7 @@ test('表示名の入力検証と旧形式の解析を含む同期、空欄の�
   await click(button('ユーザーメニュー'));
   expect(await screen.findByText(name)).toBeTruthy();
   await click(button('ログアウト'));
-  await screen.findByText('ログインするとPROプランに登録できます');
+  await screen.findByRole('button', { name: 'Google でログイン' });
   expect(getFirebaseAuth().currentUser).toBeNull();
   expect(screen.queryByLabelText('表示名')).toBeNull();
   expect(screen.queryByRole('button', { name: /PROプランをはじめる/ })).toBeNull();
@@ -96,7 +108,7 @@ test('別の端末の変更で入力中の名前を失わず、保存拒否後�
   await act(async () => {
     await firebase.seedUser({ name: '別端末', plan: 'pro' });
   });
-  await screen.findByRole('button', { name: /Stripeで/ });
+  await screen.findByRole('button', { name: /サブスクリプション管理/ });
   expect(nameInput().value).toBe('  新しい名前  ');
   const uid = firebase.uid();
   await firebase.seed('analyses/invalid', { ownerUid: uid });
@@ -121,7 +133,7 @@ test('表示名の更新に失敗した後、アカウントだけが同じ名�
   await expectNotice('表示名の更新に失敗しました');
   await firebase.remove('analyses/invalid');
   await act(async () => firebase.seedUser({ name: '新しい名前', plan: 'pro', analysisCount: 1 }));
-  await screen.findByRole('button', { name: /Stripeで/ });
+  await screen.findByRole('button', { name: /サブスクリプション管理/ });
   expect((await read('analyses/existing'))?.owner.name).toBe('Alice');
   expect(nameInput().value).toBe('新しい名前');
   expect(save().disabled).toBe(false);
@@ -171,7 +183,7 @@ test('月払いと年払いの価格、年間割引と選択状態を切り替�
   expect(button(/PROプランをはじめる/).disabled).toBe(false);
 });
 
-test('PRO契約中はアップグレードの代わりに管理ページへのリンクを表示する', async () => {
+test('PRO契約中は利用中の案内と管理リンクを表示し、料金例を見ても登録や課金前の案内は出さない', async () => {
   await firebase.seedUser({ plan: 'pro' });
   render(
     <BrowserApp>
@@ -179,6 +191,12 @@ test('PRO契約中はアップグレードの代わりに管理ページへの�
     </BrowserApp>,
   );
   expect((await screen.findByRole<HTMLAnchorElement>('link', { name: 'プランを管理する' })).pathname).toBe('/profile');
+  expect(screen.getByRole('heading', { name: 'PROプランをご利用中です' })).toBeTruthy();
+  expect(screen.getByText('料金例')).toBeTruthy();
+  expect(screen.getByText('¥3000 年払い')).toBeTruthy();
+  await click(button('月ごと'));
+  expect(screen.getByText('月払い')).toBeTruthy();
+  expect(screen.queryByText(/課金前に/)).toBeNull();
   expect(screen.queryByRole('button', { name: /PROプランをはじめる/ })).toBeNull();
 });
 
@@ -432,7 +450,7 @@ test('アカウントの読み取り拒否を受けたら編集と課金を止�
     expect(screen.queryByText('現在のプラン')).toBeNull();
   });
   await click(button('再試行'));
-  await screen.findByRole('button', { name: /Stripeで/ });
+  await screen.findByRole('button', { name: /サブスクリプション管理/ });
   expect(nameInput().value).toBe('登録済み');
   expect(screen.queryByRole('button', { name: '再試行' })).toBeNull();
 });
@@ -495,7 +513,7 @@ test.each(['編集中', '表示名の保存中', 'アバターの保存中'])(
       }
       expect(screen.getByLabelText<HTMLInputElement>('アバター画像').disabled).toBe(stage !== '編集中');
       await act(async () => auth.updateCurrentUser(next));
-      await screen.findByRole('button', { name: /Stripeで/ });
+      await screen.findByRole('button', { name: /サブスクリプション管理/ });
       if (stage === 'アバターの保存中') await avatarRequest.promise;
       expect(nameInput().value).toBe('切替後');
       expect(save().disabled).toBe(true);

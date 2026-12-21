@@ -1,11 +1,10 @@
 import { IconDice5, IconSearch, IconTimeline } from '@tabler/icons-react';
 import type { NextPage } from 'next';
-import Image from 'next/image';
 
 import { systemNamesWithEdition } from '@/features/log-analysis/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { JsonLd } from '@/shared/components/elements/JsonLd';
-import { TitleLogo } from '@/shared/components/elements/TitleLogo';
+import { AppIcon, TitleLogo } from '@/shared/components/elements/TitleLogo';
 import { Footer } from '@/shared/components/Layout/Footer';
 import { H2 } from '@/shared/components/Typography/H2';
 import { Text } from '@/shared/components/Typography/Text';
@@ -39,18 +38,8 @@ const LandingPage: NextPage = () => {
         }}
       />
       <main className="mx-auto flex w-full max-w-(--breakpoint-lg) flex-1 flex-col items-center gap-16 px-8 py-8 max-sm:px-4">
-        <div className="mt-16 flex max-w-full items-center justify-center gap-8 max-md:mt-8 max-md:flex-col max-md:gap-2 max-sm:mt-4">
-          <div>
-            <Image
-              src="/icon.svg"
-              alt=""
-              width={128}
-              height={128}
-              loading="eager"
-              unoptimized
-              className="size-32 max-sm:h-24 max-sm:w-24"
-            />
-          </div>
+        <header className="mt-16 flex max-w-full items-center justify-center gap-8 max-md:mt-8 max-md:flex-col max-md:gap-2 max-sm:mt-4">
+          <AppIcon className="size-32 shrink-0 max-sm:size-24" />
 
           <div className="flex max-w-full flex-col">
             <h1 className="max-w-full max-md:mx-auto max-md:px-4">
@@ -62,7 +51,7 @@ const LandingPage: NextPage = () => {
               ダイススペックはTRPGのちょっとしたツールを集めたサービスです。
             </Text>
           </div>
-        </div>
+        </header>
 
         <Button className="h-auto max-w-full whitespace-normal text-center font-bold" asChild>
           <CustomLink href="/expect">今すぐ使ってみる！</CustomLink>

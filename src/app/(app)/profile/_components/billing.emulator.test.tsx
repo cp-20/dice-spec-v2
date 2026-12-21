@@ -67,7 +67,7 @@ test('決済完了後もWebhookの反映までは購入を計測せず、反映�
   expect(history.state).toEqual(original);
   cleanup();
   mount();
-  await screen.findByRole('button', { name: /Stripeで/ });
+  await screen.findByRole('button', { name: /サブスクリプション管理/ });
   expect(purchases()).toEqual([
     [
       'event',
@@ -108,7 +108,7 @@ test.each(['free', 'pro'] as const)(
       await enableNetwork(db);
     }
     await screen.findByText('PROプランへの登録が完了しました');
-    expect(button(/Stripeで/).disabled).toBe(false);
+    expect(button(/サブスクリプション管理/).disabled).toBe(false);
     expect(purchases()).toHaveLength(1);
   },
 );
@@ -150,7 +150,7 @@ test('別の契約へ切り替わったら、前の契約の登録完了を表�
     }),
   );
   await waitFor(() => expect(screen.queryByText('PROプランへの登録が完了しました')).toBeNull());
-  expect(button(/Stripeで/).disabled).toBe(false);
+  expect(button(/サブスクリプション管理/).disabled).toBe(false);
   expect(purchases()).toHaveLength(1);
 });
 
@@ -207,7 +207,7 @@ test('計測できず決済IDが残った場合も、PROの一時停止と復帰
   expect(purchases()).toEqual([]);
 
   await act(activate);
-  await screen.findByRole('button', { name: /Stripeで/ });
+  await screen.findByRole('button', { name: /サブスクリプション管理/ });
   expect(screen.queryByText(/登録が完了|反映を待っています/)).toBeNull();
   expect(purchases()).toEqual([]);
 });
@@ -219,7 +219,7 @@ test('決済から戻っても、未ログインの間はプロフィールと�
   const owner = auth.currentUser!;
   await signOutWithGuard(auth);
   mount();
-  await screen.findByText('ログインするとPROプランに登録できます');
+  await screen.findByRole('button', { name: 'Google でログイン' });
   expect(screen.queryByLabelText('表示名')).toBeNull();
   expect(screen.queryByText(/登録が完了|決済状況を確認/)).toBeNull();
   expect(location.search).toContain('session_id=');
@@ -291,7 +291,7 @@ test.each(['monthly', 'yearly'] as const)(
 test('PROユーザーは管理画面へ遷移できる', async () => {
   await activate();
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: /Stripeで/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /サブスクリプション管理/ }));
   expect(button(/読み込み中/).disabled).toBe(true);
   await waitFor(() => expect(location.hash).toMatch(/^#bps_/));
   expect(billing.sessions.get(location.hash.slice(1))?.get('return_url')).toBe(location.origin + '/profile');
@@ -299,8 +299,8 @@ test('PROユーザーは管理画面へ遷移できる', async () => {
 
 test('アカウント切り替え直後に前の利用者の管理ボタンを押しても、切り替え先のセッションを作らない', async () => {
   render(<PlanManagementSection me={{ ...userDoc(), plan: 'pro', stripeCustomerId: 'cus_previous' }} />);
-  fireEvent.click(button(/Stripeで/));
-  expect(button(/Stripeで/).disabled).toBe(false);
+  fireEvent.click(button(/サブスクリプション管理/));
+  expect(button(/サブスクリプション管理/).disabled).toBe(false);
   await waitForResponses();
   expect(billing.sessions.size).toBe(0);
   expect(location.hash).toBe('');
@@ -323,8 +323,8 @@ test('決済開始後に画面を離れたら、移動先には失敗を通知�
 
 test.each([
   ['free', /PROプランをはじめる/, 'begin_checkout', 'ログアウト'],
-  ['pro', /Stripeで/, 'open_billing_portal', 'ログアウト'],
-  ['pro', /Stripeで/, 'open_billing_portal', '画面移動'],
+  ['pro', /サブスクリプション管理/, 'open_billing_portal', 'ログアウト'],
+  ['pro', /サブスクリプション管理/, 'open_billing_portal', '画面移動'],
 ] as const)(
   '計測の完了待ちに離れた場合は以前のアカウントの決済画面を開かない (%s %s %s %s)',
   async (plan, name, event, action) => {
@@ -357,16 +357,16 @@ test('PROで顧客登録が未完了なら管理画面を開かず、契約情�
   await waitFor(() =>
     expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' })),
   );
-  fireEvent.click(button(/Stripeで/));
+  fireEvent.click(button(/サブスクリプション管理/));
   await screen.findByText('契約情報が見つかりませんでした');
-  expect(button(/Stripeで/).disabled).toBe(false);
+  expect(button(/サブスクリプション管理/).disabled).toBe(false);
   expect(billing.sessions.size).toBe(0);
   expect(location.hash).toBe('');
 });
 
 test.each([
   ['free', /PROプランをはじめる/, 'アップグレードに失敗しました'],
-  ['pro', /Stripeで/, 'サブスクリプション管理に失敗しました'],
+  ['pro', /サブスクリプション管理/, 'サブスクリプション管理に失敗しました'],
 ] as const)('顧客情報を取得できない場合は再試行できる (%s)', async (plan, name, message) => {
   await billing.seedUser({ plan, stripeCustomerId: 'cus_removed' });
   mount();

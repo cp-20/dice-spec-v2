@@ -22,6 +22,14 @@ import sitemap from './sitemap';
 const html = (node: ReactNode) => new DOMParser().parseFromString(renderToStaticMarkup(node), 'text/html');
 const props = { params: Promise.resolve({}), searchParams: Promise.resolve({}) };
 
+test('トップのマークとロゴは追加の画像取得を待たず初期HTMLだけで表示できる', () => {
+  const page = html(<Landing />);
+  const hero = page.querySelector('main header')!;
+  expect(hero.querySelector('h1')?.textContent).toBe('ダイススペック');
+  expect(hero.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
+  expect(hero.querySelector('img')).toBeNull();
+});
+
 test('トップページ、紹介記事、使い方で、ログ解析で選べる全システムをクトゥルフの版数付きで案内する', async () => {
   const article = html(
     await Article({ params: Promise.resolve({ category: 'stats-for-trpg', slug: '6-tool-introduction' }) }),

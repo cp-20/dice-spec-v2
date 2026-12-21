@@ -4,8 +4,7 @@ import { useAtomValue } from 'jotai';
 import type { FC } from 'react';
 
 import { useMeStore } from '@/features/account/firebase/accountStore';
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
+import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
 import { authUserAtom, authUserLoadingAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import { CharacterGridSkeleton } from './CcfoliaSavedCharacterGrid';
@@ -31,8 +30,7 @@ export const CcfoliaSavedCharacters: FC = () => {
             Googleでログインすると、キャラクターをアカウントに保存できます。
           </p>
           <div className="flex flex-col items-center gap-2">
-            <GoogleSignInButton size="md" />
-            <GoogleSignInAgreement />
+            <GoogleSignIn />
           </div>
         </div>
       ) : (

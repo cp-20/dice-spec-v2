@@ -25,6 +25,26 @@ test('初めて開くときもモードを往復するときもパネルが横�
   expect(await page.locator('[data-page-scroll]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
+test('初期表示で320×568では「振る」、360×640では6種のクイック入力も画面に収まる', async ({ page }) => {
+  await page.goto('/dice');
+  const roll = page.getByRole('button', { name: '振る', exact: true });
+  await expect.soft(roll).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 360, height: 640 });
+  const presets = page.getByRole('button', { name: /^\d+D\d+$/ });
+  await expect(presets).toHaveCount(6);
+  for (const preset of await presets.all()) await expect(preset).toBeInViewport({ ratio: 1 });
+});
+
+test('面数一覧は本文より広く画面を使い、先頭の候補と末尾の手入力欄を同時に表示する', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 568 });
+  await page.goto('/dice');
+  const trigger = page.getByRole('button', { name: /ダイスの面数/ });
+  await trigger.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+  await trigger.click();
+  await expect(page.getByRole('button', { name: 'D2', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel('その他の面数')).toBeInViewport({ ratio: 1 });
+});
+
 for (const width of [320, 1366]) {
   test(`幅${width}pxで出目と履歴と操作欄の中心が揃い、振っても操作位置がずれない`, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
@@ -120,9 +140,10 @@ test('動きを減らす設定を切り替えただけでは、タブと表示�
     if (reducedRoll) await roll.click();
     await settle();
     const replayed = await page.evaluateHandle(() => {
+      const main = document.querySelector('main')!;
       const events: string[] = [];
-      document.addEventListener('animationstart', (event) => events.push(event.animationName));
-      document.addEventListener('transitionrun', (event) => {
+      main.addEventListener('animationstart', (event) => events.push(event.animationName));
+      main.addEventListener('transitionrun', (event) => {
         if (['transform', 'translate', 'scale', 'opacity'].includes(event.propertyName))
           events.push(event.propertyName);
       });

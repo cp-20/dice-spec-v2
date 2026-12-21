@@ -1,9 +1,6 @@
-import { IconSparkles } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
-import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
 import { PricingCards } from '@/app/(app)/profile/_components/PricingCards';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
 import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
@@ -27,21 +24,23 @@ const comparison = [
 ];
 
 const PricingPage: NextPage = () => (
-  <div className="space-y-12">
-    <div>
-      <PageTitle icon={IconSparkles}>PROプラン</PageTitle>
-      <PageDescriptionContainer>
-        <PageDescriptionText>
-          基本機能は無料で使えます。PROプランでは技能ごとの成功率をすべて確認でき、保存件数の上限がなくなります。
-        </PageDescriptionText>
-      </PageDescriptionContainer>
-    </div>
+  <div className="space-y-6 sm:space-y-12">
+    <h1 className="sr-only">PROプラン</h1>
+    <PricingCards />
 
-    <ContainerSection label="フリープランとPROプランの違い">
+    <ContainerSection
+      label={
+        <h2 className="break-keep wrap-anywhere">
+          フリープランと
+          <wbr />
+          PROプランの違い
+        </h2>
+      }
+    >
       <table className="w-full max-sm:table-fixed text-left text-sm wrap-anywhere">
         <thead>
           <tr className="border-b">
-            <th scope="col" className="py-3 pr-1 sm:pr-4">
+            <th scope="col" className="py-3 pr-1 sm:pr-4 max-sm:w-1/2">
               機能
             </th>
             <th scope="col" className="py-3 pr-1 sm:pr-4">
@@ -66,13 +65,11 @@ const PricingPage: NextPage = () => (
       </table>
     </ContainerSection>
 
-    <PricingCards />
-
-    <ContainerSection label="よくある質問">
+    <ContainerSection label={<h2>よくある質問</h2>}>
       <dl className="space-y-4 text-sm">
         <div className="space-y-1">
           <dt className="font-semibold">解約はどこからできますか？</dt>
-          <dd>アカウント情報の「Stripeでサブスクリプションを管理する」から、いつでも解約できます。</dd>
+          <dd>アカウント情報の「サブスクリプション管理」から、いつでも解約できます。</dd>
         </div>
         <div className="space-y-1">
           <dt className="font-semibold">支払いはどのように行われますか？</dt>

@@ -52,32 +52,27 @@ export const PlanManagementSection = ({ me }: { me: UserDocument }) => {
           )}
         </div>
       )}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4 p-4 rounded-lg">
-          <div className="flex items-start gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">現在のプラン</span>
-                {me.plan === 'pro' ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 bg-indigo-100 px-2 py-1 rounded-full">
-                    <IconSparkles className="size-3" />
-                    PRO
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-slate-600 bg-slate-200 px-2 py-1 rounded-full">フリー</span>
-                )}
-              </div>
-            </div>
+      <div className="@container space-y-4">
+        <div className="flex flex-col gap-4 @xl:flex-row @xl:items-center @xl:justify-between @xl:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium">現在のプラン</span>
+            {me.plan === 'pro' ? (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 bg-indigo-100 px-2 py-1 rounded-full">
+                <IconSparkles className="size-3" />
+                PRO
+              </span>
+            ) : (
+              <span className="text-xs font-medium text-slate-600 bg-slate-200 px-2 py-1 rounded-full">フリー</span>
+            )}
           </div>
 
           {me.plan === 'pro' && (
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex min-w-0 flex-col gap-2 @xl:items-end">
               <Button
                 onClick={handleOpenPortal}
                 disabled={managingSubscription}
                 variant="outline"
-                size="sm"
-                className="px-3"
+                className="min-h-11 max-w-full px-3 whitespace-normal"
               >
                 {managingSubscription ? (
                   <>
@@ -86,14 +81,12 @@ export const PlanManagementSection = ({ me }: { me: UserDocument }) => {
                   </>
                 ) : (
                   <>
-                    <IconSettings className="size-4" />
-                    <span>Stripeでサブスクリプションを管理する</span>
+                    <IconSettings className="hidden size-4 shrink-0 @3xs:block" />
+                    <span className="text-balance wrap-anywhere">サブスクリプション管理</span>
                   </>
                 )}
               </Button>
-              <p className="text-xs text-slate-600">
-                外部サイト (Stripe) へ移動します。プラン変更や解約は遷移先で行えます。
-              </p>
+              <p className="text-xs text-slate-600">プランの変更・解約はStripeで行います。</p>
             </div>
           )}
         </div>
