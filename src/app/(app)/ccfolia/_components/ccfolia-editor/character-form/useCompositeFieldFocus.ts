@@ -1,22 +1,26 @@
-import { type ForwardedRef, useImperativeHandle, useRef } from 'react';
+import { type Ref, useImperativeHandle, useRef } from 'react';
 
 export type CompositeFieldFocusHandle = {
   focus: () => void;
 };
 
-export const useCompositeFieldFocus = <PrimaryElement extends HTMLElement, FallbackElement extends HTMLElement>(
-  forwardedRef: ForwardedRef<CompositeFieldFocusHandle>,
-) => {
-  const primaryRef = useRef<PrimaryElement>(null);
-  const fallbackRef = useRef<FallbackElement>(null);
+export const useCompositeFieldFocus = (ref?: Ref<CompositeFieldFocusHandle>) => {
+  const labels = useRef<(HTMLInputElement | null)[]>([]);
+  const fallbackRef = useRef<HTMLButtonElement>(null);
+  const labelRef = (index: number) => (input: HTMLInputElement | null) => {
+    labels.current[index] = input;
+  };
+  const focusNeighbor = (index: number) => {
+    (labels.current[index + 1] ?? labels.current[index - 1] ?? fallbackRef.current)?.focus();
+  };
 
   useImperativeHandle(
-    forwardedRef,
+    ref,
     () => ({
-      focus: () => (primaryRef.current ?? fallbackRef.current)?.focus(),
+      focus: () => (labels.current[0] ?? fallbackRef.current)?.focus(),
     }),
     [],
   );
 
-  return { primaryRef, fallbackRef };
+  return { labelRef, fallbackRef, focusNeighbor };
 };

@@ -442,6 +442,11 @@
     word-break: auto-phrase;
     overflow-wrap: break-word;
   }
+
+  textarea {
+    /* 長い日本語を編集するたびに文節を解析すると、入力と出力の両方の改行に時間がかかる。 */
+    word-break: normal;
+  }
 }
 
 * {

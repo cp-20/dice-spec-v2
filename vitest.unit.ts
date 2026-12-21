@@ -28,7 +28,8 @@ export default {
       { test: suites.app },
       // グローバルなプロトタイプを拡張するライブラリなどは専用ワーカーで実行する。
       { test: suites.isolated },
-      { test: { ...suites.dom, setupFiles: ['./src/test/happy-dom.ts'] } },
+      // ファイルごとにグローバルを分け、happy-dom を読み込んだワーカーを再利用する。
+      { test: { ...suites.dom, pool: 'vmThreads', environment: 'happy-dom' } },
       // BCDice の CommonJS からの動的 import は Node.js のローダーを使う。
       { test: { ...suites.isolatedDom, environment: 'happy-dom' } },
       { test: suites.scripts },

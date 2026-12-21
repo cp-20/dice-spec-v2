@@ -4,7 +4,7 @@ import { IconCheck, IconClipboard, IconLoader2, IconPlus, IconTrash } from '@tab
 import { useAtomValue, useSetAtom } from 'jotai';
 import { type FC, useId, useState } from 'react';
 
-import type { CcfoliaCharacterDocument } from '@/features/ccfolia/model';
+import type { CcfoliaCharacterDocument } from '@/features/ccfolia/firebase/schema';
 import { ActionButtonFeedback } from '@/shared/components/ui/action-button-feedback';
 import { Button } from '@/shared/components/ui/button';
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -29,7 +29,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
   const selectCharacter = useSetAtom(selectCharacterAtom);
   const exportCharacter = useSetAtom(exportCharacterAtom);
   const deleteCharacter = useSetAtom(deleteCharacterAtom);
-  const { visible: exported, show: showExported } = useTimedFeedback(1_500);
+  const { visible: exported, show: showExported } = useTimedFeedback(1_500, character.revision);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const updatedAt = character.updatedAt.toDate().toLocaleString('ja-JP', {
@@ -62,7 +62,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
     <article
       aria-labelledby={nameId}
       className={cn(
-        'flex min-h-32 flex-col overflow-hidden rounded-lg border bg-card',
+        '@container flex min-h-32 flex-col overflow-hidden rounded-lg border bg-card',
         selected && 'border-primary/20 bg-muted/30',
       )}
     >
@@ -72,8 +72,8 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
         onClick={() => selectCharacter(character.id)}
         aria-pressed={selected}
       >
-        <span className="flex w-full items-start justify-between gap-2">
-          <span id={nameId} className="line-clamp-2 min-w-0 wrap-break-word font-semibold" title={character.name}>
+        <span className="flex w-full flex-col items-start justify-between gap-2 @min-[11rem]:flex-row">
+          <span id={nameId} className="line-clamp-2 min-w-0 wrap-anywhere font-semibold" title={character.name}>
             {character.name}
           </span>
           {selected && (
@@ -85,12 +85,12 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
         <span className="text-xs text-muted-foreground">{`${updatedAt} 更新`}</span>
       </button>
 
-      <div className="grid grid-cols-2 border-t">
+      <div className="grid border-t @min-[14rem]:grid-cols-[1fr_auto]">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="rounded-none border-r"
+          className="h-auto min-h-9 rounded-none border-b py-1 @min-[14rem]:border-b-0 @min-[14rem]:border-r"
           onClick={() => void handleExport()}
           disabled={exporting}
           aria-label={exported ? `コピーしました: ${character.name}` : `エクスポート: ${character.name}`}
@@ -122,7 +122,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
           variant="ghost"
           size="sm"
           className={cn(
-            'rounded-none text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400',
+            'h-auto min-h-9 whitespace-normal rounded-none text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400',
             deleting && 'disabled:opacity-100',
           )}
           onClick={() => void handleDelete()}
@@ -157,7 +157,7 @@ export const NewCharacterCard: FC = () => {
       </span>
       <span className="font-semibold">新しいキャラクター</span>
       <span className="text-xs text-muted-foreground">
-        {canCreate ? '空のフォームから作成' : '空のフォームから作成(アカウント保存は上限)'}
+        {canCreate ? '空のフォームから作成' : '空のフォームから作成 (アカウント保存は上限)'}
       </span>
     </button>
   );

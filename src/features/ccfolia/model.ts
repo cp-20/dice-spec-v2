@@ -1,11 +1,10 @@
-import { type FieldValue, Timestamp } from 'firebase/firestore';
 import { nanoid } from 'nanoid';
 import * as v from 'valibot';
 
 export const CCFOLIA_CHARACTER_SCHEMA_VERSION = 1 as const;
 export const CCFOLIA_CHARACTER_SAVE_LIMIT_FREE = 3;
 export const CCFOLIA_CHARACTER_PAGE_SIZE = 12;
-// Firestore のドキュメントは1つあたり 1MiB の制限があるため、ドキュメント本体以外のメタデータを考慮した 800KiB 以下に保つ
+// Firestoreの1MiB制限に対し、管理用のフィールドや保存形式の差が収まる余裕を残す。
 const MAX_CCFOLIA_CHARACTER_DOCUMENT_BYTES = 800_000;
 export const MAX_CCFOLIA_CHARACTER_NAME_LENGTH = 100;
 export const MAX_CCFOLIA_CHARACTER_MEMO_LENGTH = 50_000;
@@ -40,8 +39,6 @@ const clipboardExtensionsSchema = v.object({
   owner: v.optional(v.nullable(clipboardOwnerSchema)),
 });
 
-type CcfoliaClipboardExtensions = v.InferOutput<typeof clipboardExtensionsSchema>;
-
 const ccfoliaStatusSchema = v.object({
   label: labelSchema,
   value: v.nullable(finiteNumberSchema),
@@ -53,7 +50,7 @@ const ccfoliaParameterSchema = v.object({
   value: paramValueSchema,
 });
 
-const ccfoliaCharacterDataSchema = v.object({
+export const ccfoliaCharacterDataSchema = v.object({
   name: nameSchema,
   memo: memoSchema,
   initiative: v.nullable(finiteNumberSchema),
@@ -76,25 +73,6 @@ export class CcfoliaCharacterTooLargeError extends Error {
 
 const getCcfoliaCharacterDataByteLength = (data: CcfoliaCharacterData): number =>
   new TextEncoder().encode(JSON.stringify(data)).byteLength;
-
-const ccfoliaCharacterDocumentSchema = v.object({
-  id: v.string(),
-  schemaVersion: v.literal(CCFOLIA_CHARACTER_SCHEMA_VERSION),
-  revision: v.pipe(v.number(), v.integer(), v.minValue(1)),
-  ...ccfoliaCharacterDataSchema.entries,
-  createdAt: v.instance(Timestamp),
-  updatedAt: v.instance(Timestamp),
-});
-
-export type CcfoliaCharacterDocument = v.InferOutput<typeof ccfoliaCharacterDocumentSchema>;
-
-export type NewCcfoliaCharacterDocument = Omit<CcfoliaCharacterDocument, 'createdAt' | 'updatedAt'> & {
-  createdAt: FieldValue;
-  updatedAt: FieldValue;
-};
-
-export const parseCcfoliaCharacterDocument = (value: unknown): CcfoliaCharacterDocument =>
-  v.parse(ccfoliaCharacterDocumentSchema, value);
 
 const editorStatusSchema = v.object({
   key: v.string(),
@@ -123,10 +101,13 @@ export const ccfoliaEditorCharacterSchema = v.object({
 
 export type CcfoliaEditorCharacter = v.InferOutput<typeof ccfoliaEditorCharacterSchema>;
 
+// 単一行の入力欄は改行を表示できない。新規の取り込みだけを制限し、保存済みデータは変えない。
+const singleLine = v.check<string>((value) => !/[\r\n]/.test(value));
+const clipboardLabelSchema = v.pipe(labelSchema, singleLine);
 const clipboardStatusSchema = v.pipe(
   v.array(
     v.object({
-      label: labelSchema,
+      label: clipboardLabelSchema,
       value: finiteNumberSchema,
       max: finiteNumberSchema,
     }),
@@ -137,18 +118,18 @@ const clipboardStatusSchema = v.pipe(
 const clipboardParamsSchema = v.pipe(
   v.array(
     v.object({
-      label: labelSchema,
-      value: paramValueSchema,
+      label: clipboardLabelSchema,
+      value: v.pipe(paramValueSchema, singleLine),
     }),
   ),
   v.maxLength(MAX_CCFOLIA_CHARACTER_PARAMS),
 );
 
 const clipboardCharacterDataSchema = v.object({
-  name: v.optional(v.pipe(v.string(), v.maxLength(MAX_CCFOLIA_CHARACTER_NAME_LENGTH))),
+  name: v.optional(v.pipe(v.string(), v.maxLength(MAX_CCFOLIA_CHARACTER_NAME_LENGTH), singleLine)),
   memo: v.optional(memoSchema),
   initiative: v.optional(finiteNumberSchema),
-  externalUrl: v.optional(externalUrlSchema),
+  externalUrl: v.optional(v.pipe(externalUrlSchema, singleLine)),
   status: v.optional(clipboardStatusSchema),
   params: v.optional(clipboardParamsSchema),
   ...clipboardExtensionsSchema.entries,
@@ -224,30 +205,19 @@ export const toCcfoliaEditorCharacter = (character: CcfoliaCharacterData): Ccfol
 export const parseCcfoliaClipboardCharacter = (text: string): CcfoliaEditorCharacter => {
   const parsedJson: unknown = JSON.parse(text);
   const data = v.parse(clipboardCharacterSchema, parsedJson);
-  const character = data.data;
-  const clipboardExtensions: CcfoliaClipboardExtensions = {
-    ...(character.angle === undefined ? {} : { angle: character.angle }),
-    ...(character.width === undefined ? {} : { width: character.width }),
-    ...(character.height === undefined ? {} : { height: character.height }),
-    ...(character.secret === undefined ? {} : { secret: character.secret }),
-    ...(character.invisible === undefined ? {} : { invisible: character.invisible }),
-    ...(character.hideStatus === undefined ? {} : { hideStatus: character.hideStatus }),
-    ...(character.owner === undefined ? {} : { owner: character.owner }),
-  };
+  const { name, memo, initiative, externalUrl, status, params, color, commands, ...clipboardExtensions } = data.data;
 
   const defaults = createDefaultCcfoliaEditorCharacter();
-  const status = character.status?.map((status) => ({ key: nanoid(), ...status })) ?? defaults.status;
-  const params = character.params?.map((param) => ({ key: nanoid(), ...param })) ?? defaults.params;
 
   return {
-    name: character.name ?? defaults.name,
-    memo: character.memo ?? defaults.memo,
-    initiative: character.initiative ?? defaults.initiative,
-    externalUrl: character.externalUrl ?? defaults.externalUrl,
-    status,
-    params,
-    color: character.color ?? defaults.color,
-    commands: character.commands ?? defaults.commands,
+    name: name ?? defaults.name,
+    memo: memo ?? defaults.memo,
+    initiative: initiative ?? defaults.initiative,
+    externalUrl: externalUrl ?? defaults.externalUrl,
+    status: status?.map((item) => ({ key: nanoid(), ...item })) ?? defaults.status,
+    params: params?.map((item) => ({ key: nanoid(), ...item })) ?? defaults.params,
+    color: color ?? defaults.color,
+    commands: commands ?? defaults.commands,
     clipboardExtensions,
   };
 };

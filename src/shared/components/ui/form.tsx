@@ -24,7 +24,7 @@ type FormFieldContextValue<
   name: TName;
 };
 
-const FormFieldContext = React.createContext<FormFieldContextValue>({} as FormFieldContextValue);
+const FormFieldContext = React.createContext<FormFieldContextValue | null>(null);
 
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
@@ -42,37 +42,39 @@ const FormField = <
 const useFormField = () => {
   const fieldContext = React.useContext(FormFieldContext);
   const itemContext = React.useContext(FormItemContext);
-  const { getFieldState, formState } = useFormContext();
-
-  const fieldState = getFieldState(fieldContext.name, formState);
+  const form = useFormContext();
 
   if (!fieldContext) {
     throw new Error('useFormField should be used within <FormField>');
   }
 
+  if (!itemContext) throw new Error('useFormField should be used within <FormItem>');
   const { id } = itemContext;
 
   return {
-    id,
-    name: fieldContext.name,
+    ...itemContext,
     formItemId: `${id}-form-item`,
-    formDescriptionId: `${id}-form-item-description`,
-    formMessageId: `${id}-form-item-message`,
-    ...fieldState,
+    error: form.getFieldState(fieldContext.name, form.formState).error,
   };
 };
 
 type FormItemContextValue = {
   id: string;
+  descriptionId?: string;
+  messageId?: string;
+  setDescriptionId: (id: string | undefined) => void;
+  setMessageId: (id: string | undefined) => void;
 };
 
-const FormItemContext = React.createContext<FormItemContextValue>({} as FormItemContextValue);
+const FormItemContext = React.createContext<FormItemContextValue | null>(null);
 
 const FormItem: React.FC<React.ComponentPropsWithRef<'div'>> = ({ ref, className, ...props }) => {
   const id = React.useId();
+  const [descriptionId, setDescriptionId] = React.useState<string>();
+  const [messageId, setMessageId] = React.useState<string>();
 
   return (
-    <FormItemContext.Provider value={{ id }}>
+    <FormItemContext.Provider value={{ id, descriptionId, messageId, setDescriptionId, setMessageId }}>
       <div ref={ref} className={cn('space-y-2', className)} {...props} />
     </FormItemContext.Provider>
   );
@@ -86,14 +88,18 @@ const FormLabel: React.FC<React.ComponentPropsWithRef<typeof LabelPrimitive.Root
 };
 FormLabel.displayName = 'FormLabel';
 
-const FormControl: React.FC<React.ComponentPropsWithRef<typeof Slot>> = ({ ref, ...props }) => {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
+const FormControl: React.FC<React.ComponentPropsWithRef<typeof Slot>> = ({
+  ref,
+  'aria-describedby': external,
+  ...props
+}) => {
+  const { error, formItemId, descriptionId, messageId } = useFormField();
 
   return (
     <Slot
       ref={ref}
       id={formItemId}
-      aria-describedby={!error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`}
+      aria-describedby={[external, descriptionId, messageId].filter(Boolean).join(' ') || undefined}
       aria-invalid={!!error}
       {...props}
     />
@@ -101,16 +107,28 @@ const FormControl: React.FC<React.ComponentPropsWithRef<typeof Slot>> = ({ ref, 
 };
 FormControl.displayName = 'FormControl';
 
-const FormDescription: React.FC<React.ComponentPropsWithRef<'p'>> = ({ ref, className, ...props }) => {
-  const { formDescriptionId } = useFormField();
+// 条件付きで表示する説明やエラーは、実際にマウントしている間だけ読み上げ先に含める。
+const useDescriptionId = (id: string | undefined, register: (value: string | undefined) => void) => {
+  React.useLayoutEffect(() => {
+    if (!id) return;
+    register(id);
+    return () => register(undefined);
+  }, [id, register]);
+};
 
-  return <p ref={ref} id={formDescriptionId} className={cn('text-sm text-muted-foreground', className)} {...props} />;
+const FormDescription: React.FC<React.ComponentPropsWithRef<'p'>> = ({ ref, className, id, ...props }) => {
+  const { formItemId, setDescriptionId } = useFormField();
+  const descriptionId = id ?? `${formItemId}-description`;
+  useDescriptionId(descriptionId, setDescriptionId);
+  return <p ref={ref} id={descriptionId} className={cn('text-sm text-muted-foreground', className)} {...props} />;
 };
 FormDescription.displayName = 'FormDescription';
 
-const FormMessage: React.FC<React.ComponentPropsWithRef<'p'>> = ({ ref, className, children, ...props }) => {
-  const { error, formMessageId } = useFormField();
+const FormMessage: React.FC<React.ComponentPropsWithRef<'p'>> = ({ ref, className, children, id, ...props }) => {
+  const { error, formItemId, setMessageId } = useFormField();
   const body = error ? (children ?? String(error.message ?? '')) : undefined;
+  const formMessageId = id ?? `${formItemId}-message`;
+  useDescriptionId(body ? formMessageId : undefined, setMessageId);
 
   if (!body) return null;
 

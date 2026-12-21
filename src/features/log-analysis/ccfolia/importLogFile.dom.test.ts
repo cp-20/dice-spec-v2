@@ -1,18 +1,15 @@
-import { readFileSync } from 'node:fs';
-
 import { strToU8, zipSync } from 'fflate';
 
 import { detectSystem } from './detector';
+import newHtml from './fixtures/new.html?raw';
+import json from './fixtures/new.json?raw';
+import oldHtml from './fixtures/old.html?raw';
 import { parseHtmlLog } from './htmlParser';
 import { importLogFile } from './importLogFile';
 import { analyzeCcfoliaLog } from './index';
 import { parseJsonLog } from './jsonParser';
 import { mergeStructuredLogs } from './structuredLog';
 
-const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
-const oldHtml = fixture('old.html');
-const newHtml = fixture('new.html');
-const json = fixture('new.json');
 const archive = (entries: Record<string, string>) =>
   new File(
     [zipSync(Object.fromEntries(Object.entries(entries).map(([name, content]) => [name, strToU8(content)])))],
