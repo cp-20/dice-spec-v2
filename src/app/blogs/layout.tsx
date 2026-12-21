@@ -1,5 +1,3 @@
-'use client';
-
 import type { FC } from 'react';
 
 import { AuthWidget } from '@/features/account/ui/AuthWidget';
