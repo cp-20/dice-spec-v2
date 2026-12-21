@@ -277,7 +277,7 @@ export const useDeleteAnalysis = () => {
     // 件数と本体は確定済み。残ったファイルは後から回収できる。
     const cleanup = await Promise.allSettled([
       deleteAnalysisRecordsFromStorage(storage, authUser.uid, id).catch(ignoreMissingFile),
-      deleteAnalysisOgImageFromStorage(storage, id).catch(ignoreMissingFile),
+      deleteAnalysisOgImageFromStorage(storage, authUser.uid, id).catch(ignoreMissingFile),
     ]);
     const mayRemainPublic = cleanup.some(
       (result, index) => result.status === 'rejected' && closed[index].status === 'rejected',

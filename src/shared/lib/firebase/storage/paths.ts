@@ -11,5 +11,6 @@ export const storagePaths = {
   getSharedImagePath: (scope: SharedImageScope, imageId: string) => `shared-images/${scope}/${imageId}`,
   getAnalysisRecordsPath: (ownerUid: string, analysisId: string) =>
     `${analysisFilePrefixes.records}${ownerUid}/${analysisId}`,
-  getAnalysisOgImagePath: (analysisId: string) => analysisFilePrefixes.ogImages + analysisId,
+  getAnalysisOgImagePath: (ownerUid: string, analysisId: string) =>
+    `${analysisFilePrefixes.ogImages}${ownerUid}/${analysisId}`,
 } as const;

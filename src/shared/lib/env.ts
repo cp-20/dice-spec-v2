@@ -202,6 +202,16 @@ export const runtimeEnv = {
 };
 
 export const mixedEnv = {
+  get firestoreDocumentsUrl(): string {
+    const emulator = testEnv?.emulators;
+    const origin = emulator
+      ? `http://${emulator.firestoreHost}:${emulator.firestorePort}`
+      : 'https://firestore.googleapis.com';
+    const project = optionalEnv('NEXT_PUBLIC_FIREBASE_PROJECT_ID', 'client') ?? runtimeEnv.firebase.projectId;
+    const database =
+      optionalEnv('NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID', 'client') ?? runtimeEnv.firebase.firestoreDatabaseId;
+    return `${origin}/v1/projects/${project}/databases/${database}/documents`;
+  },
   get firebaseStorageBucket(): string {
     return (
       optionalEnv('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET', 'client') ?? requiredEnv('FIREBASE_STORAGE_BUCKET', 'runtime')

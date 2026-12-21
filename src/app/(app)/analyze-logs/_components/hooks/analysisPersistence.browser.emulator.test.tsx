@@ -37,7 +37,7 @@ const read = async (id: string) => (await getDocFromServer(doc(getFirebaseFirest
 const count = async () =>
   (await getDocFromServer(doc(getFirebaseFirestore(), 'users', firebase.uid()))).data()!.analysisCount;
 const recordsRef = (uid: string, id: string) => ref(getFirebaseStorage(), storagePaths.getAnalysisRecordsPath(uid, id));
-const imageRef = (id: string) => ref(getFirebaseStorage(), storagePaths.getAnalysisOgImagePath(id));
+const imageRef = (id: string) => ref(getFirebaseStorage(), storagePaths.getAnalysisOgImagePath(firebase.uid(), id));
 const waitForImage = async (id: string, visibilityLevel: string) => {
   await waitFor(
     async () => expect((await getMetadata(imageRef(id))).customMetadata).toMatchObject({ visibilityLevel }),
@@ -172,10 +172,11 @@ test('保存完了直後に非公開に切り替えても、遅れて公開画�
     return saved;
   });
   await waitForImage(id, 'private');
+  const image = imageRef(id);
   await act(async () => {
     await signOutWithGuard(getFirebaseAuth());
   });
-  await expect(getBytes(imageRef(id))).rejects.toMatchObject({ code: 'storage/unauthorized' });
+  await expect(getBytes(image)).rejects.toMatchObject({ code: 'storage/unauthorized' });
 });
 
 test('全体集計が先頭にない場合は保存先に書き込まない', async () => {

@@ -22,6 +22,7 @@ import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
+import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { analysisResults, savedAnalysis, messages } from '@/test/analysis';
 import { click, expectNotice, selectOption } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
@@ -198,16 +199,45 @@ test('権限のない非公開文書と存在しない文書を同じ表示に�
   expect(screen.getByRole('link', { name: '解析一覧に戻る' }).getAttribute('href')).toBe('/analyze-logs/list');
 });
 
+const metadata = async (params: { id?: string | string[] }) =>
+  await generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
+const fallback = 'https://dicespec.app/ogp.png';
+
+test('共有ページは公開中の解析の所有者の画像だけを参照する', async () => {
+  const ownerUid = firebase.uid();
+  await firebase.seedLegacyOgImage(id, ownerUid);
+  const legacyUrl = storageObjectUrl('analysis-og-images/' + id) + '?alt=media';
+  expect((await fetch(legacyUrl)).status).toBe(403);
+  const other = firebase.storageFor('other').ref(storagePaths.getAnalysisOgImagePath('other', id));
+  await other.putString('AA==', 'base64', {
+    contentType: 'image/png',
+    customMetadata: { visibilityLevel: 'public' },
+  });
+  expect((await metadata({ id })).openGraph?.images).toBe(fallback);
+  await firebase.seed('analyses/' + id, { visibilityLevel: 'public' });
+  expect((await metadata({ id })).openGraph?.images).toBe(fallback);
+  await firebase.seed('analyses/' + id, savedAnalysis(id, ownerUid));
+  expect((await metadata({ id })).openGraph?.images).toBe(fallback);
+  await uploadAnalysisOgImageToStorage(getFirebaseStorage(), id, 'data:image/png;base64,AA==', {
+    ownerUid,
+    visibilityLevel: 'public',
+  });
+  expect((await metadata({ id })).openGraph?.images).toContain('analysis-og-images%2F' + ownerUid + '%2F' + id);
+  await firebase.seed('analyses/' + id, savedAnalysis(id, ownerUid, { visibilityLevel: 'private' }));
+  expect((await metadata({ id })).openGraph?.images).toBe(fallback);
+});
+
 test('OG 画像は無認証で公開中だけ表示し、非公開に変更したら配布済みの URL からも読めなくなる', async () => {
-  const metadata = async (params: { id?: string | string[] }) =>
-    await generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
-  const fallback = 'https://dicespec.app/ogp.png';
+  const ownerUid = firebase.uid();
+  await firebase.seed('analyses/' + id, savedAnalysis(id, ownerUid, { visibilityLevel: 'unlisted' }));
   expect((await metadata({})).openGraph?.images).toEqual(fallback);
   expect((await metadata({ id })).openGraph?.images).toEqual(fallback);
   const image = await act(async () => generateAnalysisOgImage(analysisResults()[0], '共有するシナリオ'));
   const storage = getFirebaseStorage();
-  const ownerUid = firebase.uid();
-  await uploadAnalysisOgImageToStorage(storage, id, image, { ownerUid, visibilityLevel: 'unlisted' });
+  await uploadAnalysisOgImageToStorage(storage, id, image, {
+    ownerUid,
+    visibilityLevel: 'unlisted',
+  });
   await withStorageDisconnected('GET', 'analysis-og-images', async () => {
     expect((await metadata({ id })).openGraph?.images).toBe(fallback);
   });
@@ -215,7 +245,7 @@ test('OG 画像は無認証で公開中だけ表示し、非公開に変更し�
   const url = og.openGraph?.images;
   if (typeof url !== 'string') throw new Error('共有画像のURLがありません');
   expect(og.twitter?.images).toBe(url);
-  expect(url).toContain('analysis-og-images%2F' + id);
+  expect(url).toContain('analysis-og-images%2F' + ownerUid + '%2F' + id);
   expect(new URL(url).searchParams.has('token')).toBe(false);
   const response = await fetch(url);
   expect(response.headers.get('Content-Type')).toBe('image/png');
@@ -328,7 +358,7 @@ test('解析本体の削除に失敗しても、所有者は原文を失わず�
   const uid = firebase.uid();
   const storage = getFirebaseStorage();
   const records = ref(storage, storagePaths.getAnalysisRecordsPath(uid, id));
-  const image = ref(storage, storagePaths.getAnalysisOgImagePath(id));
+  const image = ref(storage, storagePaths.getAnalysisOgImagePath(firebase.uid(), id));
   await uploadAnalysisOgImageToStorage(storage, id, 'data:image/png;base64,AA==', {
     ownerUid: uid,
     visibilityLevel: 'public',
@@ -470,7 +500,7 @@ test('再読み込み後のファイル再反映では、別端末が変更し�
     visibilityLevel: 'private',
     showRecordDetails: 'false',
   });
-  const image = ref(storage, storagePaths.getAnalysisOgImagePath(id));
+  const image = ref(storage, storagePaths.getAnalysisOgImagePath(firebase.uid(), id));
   expect((await getMetadata(image)).customMetadata?.visibilityLevel).toBe('private');
 });
 
@@ -613,7 +643,9 @@ test('画像が更新できなければ保存済みのタイトルを保ち、�
   expect(await firebase.storagePaths('analysis-og-images')).toEqual([]);
   fireEvent.click(button('ファイルへの反映を再試行'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(await firebase.storagePaths('analysis-og-images')).toEqual([storagePaths.getAnalysisOgImagePath(id)]);
+  expect(await firebase.storagePaths('analysis-og-images')).toEqual([
+    storagePaths.getAnalysisOgImagePath(firebase.uid(), id),
+  ]);
 });
 
 test('原文側に選択したキャラクターがなければ、別の人のログや空の表を出さず集計だけを残す', async () => {

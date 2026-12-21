@@ -909,50 +909,48 @@ describe('Firebase セキュリティルール', () => {
 
     describe('analysis-og-images', () => {
       test('存在しない共有画像と、他人の非公開画像の読み取り失敗は区別できる', async () => {
-        const path = 'analysis-og-images/missing';
+        const path = 'analysis-og-images/owner/missing';
         const reader = emulator.storage('other').ref(path);
         await expect(reader.getMetadata()).rejects.toMatchObject({ code: 'storage/object-not-found' });
-        await assertFails(reader.updateMetadata({ customMetadata: { ownerUid: 'other', visibilityLevel: 'public' } }));
+        await assertFails(reader.updateMetadata({ customMetadata: { visibilityLevel: 'public' } }));
         await assertFails(reader.delete());
         await expect(reader.getMetadata()).rejects.toMatchObject({ code: 'storage/object-not-found' });
         await ownerStorage.ref(path).putString('data:image/png;base64,AA==', 'data_url', {
           contentType: 'image/png',
-          customMetadata: { ownerUid: 'owner', visibilityLevel: 'private' },
+          customMetadata: { visibilityLevel: 'private' },
         });
         await expect(reader.getMetadata()).rejects.toMatchObject({ code: 'storage/unauthorized' });
         await assertFails(reader.delete());
         await assertSucceeds(ownerStorage.ref(path).getMetadata());
       });
-      test('所有者は ownerUid metadata を持つ画像を書き込める', async () => {
-        await assertSucceeds(
-          ownerStorage
-            .ref('analysis-og-images/a1')
-            .putString('data:image/png;base64,AA==', 'data_url', {
-              contentType: 'image/png',
-              customMetadata: {
-                ownerUid: 'owner',
-                visibilityLevel: 'private',
-              },
-            })
-            .then(() => undefined),
-        );
+
+      test('認証した本人だけが自分の保存先に画像を作成・変更・削除できる', async () => {
+        const image = { contentType: 'image/png', customMetadata: { visibilityLevel: 'public' } };
+        const path = 'analysis-og-images/owner/a1';
+        const file = ownerStorage.ref(path);
+        const other = emulator.storage('other').ref(path);
+        const upload = (target: typeof file) => target.put(new Uint8Array(1), image).then(() => undefined);
+        await assertFails(upload(ownerStorage.ref('analysis-og-images/a1')));
+        await assertFails(upload(other));
+        await assertSucceeds(upload(file));
+        await assertFails(upload(other));
+        await assertFails(other.updateMetadata({ customMetadata: { visibilityLevel: 'private' } }));
+        await assertFails(other.delete());
+        await assertSucceeds(file.updateMetadata({ customMetadata: { visibilityLevel: 'private' } }));
+        await assertSucceeds(file.delete());
       });
 
-      test('ownerUid metadata が認証ユーザーと不一致なら拒否される', async () => {
-        const otherStorage = emulator.storage('other');
-
-        await assertFails(
-          otherStorage
-            .ref('analysis-og-images/a1')
-            .putString('data:image/png;base64,AA==', 'data_url', {
-              contentType: 'image/png',
-              customMetadata: {
-                ownerUid: 'owner',
-                visibilityLevel: 'private',
-              },
-            })
-            .then(() => undefined),
-        );
+      test('保存済み解析の画像は公開範囲を指定した1MiB未満のPNGに限る', async () => {
+        const file = ownerStorage.ref('analysis-og-images/owner/a1');
+        const upload = (size: number, type: string, visibilityLevel: string) =>
+          file
+            .put(new Uint8Array(size), { contentType: type, customMetadata: { visibilityLevel } })
+            .then(() => undefined);
+        await assertFails(upload(1, 'image/png', 'unknown'));
+        await assertFails(upload(1, 'text/plain', 'public'));
+        await assertFails(upload(1024 * 1024, 'image/png', 'public'));
+        await assertSucceeds(upload(1024 * 1024 - 1, 'image/png', 'unlisted'));
+        await assertSucceeds(emulator.anonymousStorage().ref(file.fullPath).getMetadata());
       });
 
       test('visibilityLevel=public なら他ユーザーが読み取りできる', async () => {
@@ -960,11 +958,10 @@ describe('Firebase セキュリティルール', () => {
 
         await assertSucceeds(
           ownerStorage
-            .ref(`analysis-og-images/${analysisId}`)
+            .ref(`analysis-og-images/owner/${analysisId}`)
             .putString('data:image/png;base64,AA==', 'data_url', {
               contentType: 'image/png',
               customMetadata: {
-                ownerUid: 'owner',
                 visibilityLevel: 'public',
               },
             })
@@ -972,7 +969,7 @@ describe('Firebase セキュリティルール', () => {
         );
 
         const otherStorage = emulator.storage('other');
-        await assertSucceeds(otherStorage.ref(`analysis-og-images/${analysisId}`).getMetadata());
+        await assertSucceeds(otherStorage.ref(`analysis-og-images/owner/${analysisId}`).getMetadata());
       });
 
       test('visibilityLevel=private なら他ユーザーは読み取りできない', async () => {
@@ -980,11 +977,10 @@ describe('Firebase セキュリティルール', () => {
 
         await assertSucceeds(
           ownerStorage
-            .ref(`analysis-og-images/${analysisId}`)
+            .ref(`analysis-og-images/owner/${analysisId}`)
             .putString('data:image/png;base64,AA==', 'data_url', {
               contentType: 'image/png',
               customMetadata: {
-                ownerUid: 'owner',
                 visibilityLevel: 'private',
               },
             })
@@ -992,7 +988,7 @@ describe('Firebase セキュリティルール', () => {
         );
 
         const anonStorage = emulator.anonymousStorage();
-        await assertFails(anonStorage.ref(`analysis-og-images/${analysisId}`).getMetadata());
+        await assertFails(anonStorage.ref(`analysis-og-images/owner/${analysisId}`).getMetadata());
       });
     });
 
@@ -1134,7 +1130,7 @@ describe('Firebase セキュリティルール', () => {
       );
       await assertSucceeds(
         ownerStorage
-          .ref('analysis-og-images/a1')
+          .ref('analysis-og-images/owner/a1')
           .putString('data:image/png;base64,AA==', 'data_url', {
             contentType: 'image/png',
             customMetadata: {
@@ -1148,6 +1144,7 @@ describe('Firebase セキュリティルール', () => {
       await assertFails(storageList(storageRef(ownerStorage, 'avatars')));
       await assertFails(storageList(storageRef(ownerStorage, 'analysis-records/owner')));
       await assertFails(storageList(storageRef(ownerStorage, 'analysis-og-images')));
+      await assertFails(storageList(storageRef(ownerStorage, 'analysis-og-images/owner')));
     });
   });
 });

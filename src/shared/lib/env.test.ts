@@ -37,6 +37,7 @@ test('同じ用途でも公開設定とサーバーの設定を混ぜず、必�
     {
       FIREBASE_PROJECT_ID: 'server-project',
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: 'client-project',
+      NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID: 'client-database',
       FIREBASE_FIRESTORE_DATABASE_ID: 'server-database',
       FIREBASE_WEB_API_KEY: 'server-api-key',
       FIREBASE_STORAGE_BUCKET: 'server-bucket',
@@ -71,6 +72,9 @@ test('同じ用途でも公開設定とサーバーの設定を混ぜず、必�
       expect(clientEnv.firebaseProjectId).toBe('client-project');
       expect(clientEnv.firebaseStorageBucket).toBe('client-bucket');
       expect(mixedEnv.firebaseStorageBucket).toBe('client-bucket');
+      expect(mixedEnv.firestoreDocumentsUrl).toBe(
+        'https://firestore.googleapis.com/v1/projects/client-project/databases/client-database/documents',
+      );
       expect(storageObjectUrl('共有/画像?#.png')).toBe(
         'https://firebasestorage.googleapis.com/v0/b/client-bucket/o/%E5%85%B1%E6%9C%89%2F%E7%94%BB%E5%83%8F%3F%23.png',
       );
@@ -90,6 +94,11 @@ test('同じ用途でも公開設定とサーバーの設定を混ぜず、必�
       setVariable('STRIPE_AUDIT_DISCORD_WEBHOOK_URL', 'http://example.invalid');
       expect(() => runtimeEnv.stripe.auditDiscordWebhookUrl).toThrow('must use HTTPS');
       setVariable('NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET');
+      setVariable('NEXT_PUBLIC_FIREBASE_PROJECT_ID');
+      setVariable('NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID');
+      expect(mixedEnv.firestoreDocumentsUrl).toBe(
+        'https://firestore.googleapis.com/v1/projects/server-project/databases/server-database/documents',
+      );
       expect(mixedEnv.firebaseStorageBucket).toBe('server-bucket');
     },
   );

@@ -16,15 +16,12 @@ export const uploadAnalysisOgImageToStorage = async (
   dataUrl: string,
   metadata: AnalysisOgImageMetadata,
 ) => {
-  const storagePath = storagePaths.getAnalysisOgImagePath(analysisId);
+  const storagePath = storagePaths.getAnalysisOgImagePath(metadata.ownerUid, analysisId);
 
   await uploadDataUrlToStorage(storage, storagePath, dataUrl, {
     contentType: 'image/png',
     cacheControl: 'private, no-store',
-    customMetadata: {
-      ownerUid: metadata.ownerUid,
-      visibilityLevel: metadata.visibilityLevel,
-    },
+    customMetadata: { visibilityLevel: metadata.visibilityLevel },
   });
 
   return storagePath;
@@ -35,17 +32,17 @@ export const updateAnalysisOgImageMetadataInStorage = async (
   analysisId: string,
   metadata: AnalysisOgImageMetadata,
 ) => {
-  const storagePath = storagePaths.getAnalysisOgImagePath(analysisId);
+  const storagePath = storagePaths.getAnalysisOgImagePath(metadata.ownerUid, analysisId);
   await updateStorageMetadata(storage, storagePath, {
     cacheControl: 'private, no-store',
-    customMetadata: {
-      ownerUid: metadata.ownerUid,
-      visibilityLevel: metadata.visibilityLevel,
-    },
+    customMetadata: { visibilityLevel: metadata.visibilityLevel },
   });
 };
 
-export const deleteAnalysisOgImageFromStorage = async (storage: FirebaseStorage, analysisId: string) => {
-  const storagePath = storagePaths.getAnalysisOgImagePath(analysisId);
-  await deleteFromStorage(storage, storagePath);
+export const deleteAnalysisOgImageFromStorage = async (
+  storage: FirebaseStorage,
+  ownerUid: string,
+  analysisId: string,
+) => {
+  await deleteFromStorage(storage, storagePaths.getAnalysisOgImagePath(ownerUid, analysisId));
 };

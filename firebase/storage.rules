@@ -20,43 +20,6 @@ service firebase.storage {
       return value == 'private' || value == 'unlisted' || value == 'public';
     }
 
-    function analysisOgImageMetadata() {
-      return resource.metadata;
-    }
-
-    function requestAnalysisOgImageMetadata() {
-      return request.resource.metadata;
-    }
-
-    function isAnalysisOgImageOwner(metadata) {
-      return isSignedIn() && metadata.ownerUid == request.auth.uid;
-    }
-
-    function canReadAnalysisOgImage() {
-      let metadata = analysisOgImageMetadata();
-      let visibilityLevel = metadata.visibilityLevel;
-      let isPublicOrUnlisted = visibilityLevel == 'public' || visibilityLevel == 'unlisted';
-      return isAnalysisOgImageOwner(metadata) || isPublicOrUnlisted;
-    }
-
-    function canCreateAnalysisOgImage() {
-      let metadata = requestAnalysisOgImageMetadata();
-      return isAnalysisOgImageOwner(metadata)
-        && isValidVisibilityLevel(metadata.visibilityLevel)
-        && request.resource.size < 1 * 1024 * 1024
-        && request.resource.contentType == 'image/png';
-    }
-
-    function canUpdateAnalysisOgImage() {
-      let currentMetadata = analysisOgImageMetadata();
-      let nextMetadata = requestAnalysisOgImageMetadata();
-      return isAnalysisOgImageOwner(currentMetadata)
-        && currentMetadata.ownerUid == nextMetadata.ownerUid
-        && isValidVisibilityLevel(nextMetadata.visibilityLevel)
-        && request.resource.size < 1 * 1024 * 1024
-        && request.resource.contentType == 'image/png';
-    }
-
     match /avatars/{uid}/{allPaths=**} {
       allow get: if true;
       allow list: if false;
@@ -97,13 +60,18 @@ service firebase.storage {
       allow delete: if isSelf(ownerUid);
     }
 
-    match /analysis-og-images/{analysisId} {
+    match /analysis-og-images/{ownerUid}/{analysisId} {
       // 画像の生成失敗・削除済みと、他の利用者の非公開画像を区別する。
-      allow get: if resource == null ? isSignedIn() : canReadAnalysisOgImage();
+      allow get: if resource == null ? isSignedIn()
+        : isSelf(ownerUid) || resource.metadata.visibilityLevel in ['public', 'unlisted'];
       allow list: if false;
-      allow create: if canCreateAnalysisOgImage();
-      allow update: if resource != null && canUpdateAnalysisOgImage();
-      allow delete: if resource != null && isAnalysisOgImageOwner(analysisOgImageMetadata());
+      allow create, update: if isSelf(ownerUid)
+        && request.resource != null
+        && request.resource.metadata.keys().hasAll(['visibilityLevel'])
+        && isValidVisibilityLevel(request.resource.metadata.visibilityLevel)
+        && request.resource.size < 1 * 1024 * 1024
+        && request.resource.contentType == 'image/png';
+      allow delete: if isSelf(ownerUid);
     }
 
     match /{allPaths=**} {

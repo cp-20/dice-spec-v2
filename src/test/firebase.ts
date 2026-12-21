@@ -67,11 +67,24 @@ export const setupFirebaseIntegration = () => {
     uid: () => getFirebaseAuth().currentUser!.uid,
     storageFor: (uid: string) =>
       environment.authenticatedContext(uid).storage(`gs://${clientEnv.firebaseStorageBucket}`),
+    seedLegacyOgImage: (id: string, ownerUid: string, visibilityLevel = 'public') =>
+      environment.withSecurityRulesDisabled(async (context) => {
+        const storage = context.storage(`gs://${clientEnv.firebaseStorageBucket}`);
+        await storage.ref('analysis-og-images/' + id).putString('AA==', 'base64', {
+          contentType: 'image/png',
+          customMetadata: { ownerUid, visibilityLevel },
+        });
+      }),
     storagePaths: async (prefix: string) => {
       const paths: string[] = [];
       await environment.withSecurityRulesDisabled(async (context) => {
-        const metadata = await context.storage(`gs://${clientEnv.firebaseStorageBucket}`).ref(prefix).listAll();
-        paths.push(...metadata.items.map((item) => item.fullPath));
+        const storage = context.storage(`gs://${clientEnv.firebaseStorageBucket}`);
+        const collect = async (path: string) => {
+          const { items, prefixes } = await storage.ref(path).listAll();
+          paths.push(...items.map((item) => item.fullPath));
+          for (const subdirectory of prefixes) await collect(subdirectory.fullPath);
+        };
+        await collect(prefix);
       });
       return paths;
     },

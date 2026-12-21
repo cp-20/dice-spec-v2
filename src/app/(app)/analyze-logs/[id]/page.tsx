@@ -1,3 +1,5 @@
+import { mixedEnv } from '@/shared/lib/env';
+import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
 import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
@@ -5,14 +7,24 @@ import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/sha
 import AnalyzeLogDetailPageClient from './_components/AnalyzeLogDetailPageClient';
 
 const getAnalysisOgpUrl = async (analysisId: string) => {
-  const url = storageObjectUrl(storagePaths.getAnalysisOgImagePath(analysisId));
-
   try {
     // 未生成・非公開のときは既定の画像を使う。本文の表示を長時間待たせない。
-    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const options = { cache: 'no-store', signal: AbortSignal.timeout(3000) } as const;
+    // 公開・限定公開の解析だけを匿名で読み、画像の所有者を解析本体から決める。
+    const document = `${mixedEnv.firestoreDocumentsUrl}/${FIREBASE_COLLECTIONS.analyses}/${encodeURIComponent(analysisId)}`;
+    const analysis = await fetch(`${document}?mask.fieldPaths=ownerUid`, options);
+    if (!analysis.ok) {
+      await analysis.body?.cancel();
+      return undefined;
+    }
+    const { fields } = (await analysis.json()) as { fields?: { ownerUid?: { stringValue?: string } } };
+    const ownerUid = fields?.ownerUid?.stringValue;
+    if (!ownerUid) return undefined;
+
+    const url = storageObjectUrl(storagePaths.getAnalysisOgImagePath(ownerUid, analysisId));
+    const response = await fetch(url, options);
     await response.body?.cancel();
-    if (!response.ok) return undefined;
-    return `${url}?alt=media`;
+    if (response.ok) return `${url}?alt=media`;
   } catch (error) {
     console.error(error);
     return undefined;
