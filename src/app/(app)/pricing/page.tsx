@@ -37,11 +37,13 @@ const PricingPage: NextPage = () => (
       </PageDescriptionContainer>
     </div>
 
-    <ContainerSection label="フリープランとPROプランの違い">
+    <PricingCards />
+
+    <ContainerSection label={<h2>フリープランとPROプランの違い</h2>}>
       <table className="w-full max-sm:table-fixed text-left text-sm wrap-anywhere">
         <thead>
           <tr className="border-b">
-            <th scope="col" className="py-3 pr-1 sm:pr-4">
+            <th scope="col" className="py-3 pr-1 sm:pr-4 max-sm:w-1/2">
               機能
             </th>
             <th scope="col" className="py-3 pr-1 sm:pr-4">
@@ -66,9 +68,7 @@ const PricingPage: NextPage = () => (
       </table>
     </ContainerSection>
 
-    <PricingCards />
-
-    <ContainerSection label="よくある質問">
+    <ContainerSection label={<h2>よくある質問</h2>}>
       <dl className="space-y-4 text-sm">
         <div className="space-y-1">
           <dt className="font-semibold">解約はどこからできますか？</dt>

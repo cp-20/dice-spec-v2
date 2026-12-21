@@ -13,7 +13,6 @@ import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignIn
 import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
 import { Button } from '@/shared/components/ui/button';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
-import { cn } from '@/shared/lib/shadcn-utils';
 
 import { useBillingNavigation } from './useBillingNavigation';
 
@@ -55,43 +54,37 @@ export const PricingCards = () => {
       <h2 className="text-2xl font-bold text-center text-slate-900">アップグレードでより便利に</h2>
 
       <div className="mx-auto flex w-fit max-w-full items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setInterval('monthly')}
-          aria-pressed={interval === 'monthly'}
-          disabled={loading}
-          className={cn(
-            'rounded-md px-5 py-2 text-sm font-semibold transition-colors @max-[18rem]:px-2',
-            interval === 'monthly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-          )}
-        >
-          月ごと
-        </button>
-        <button
-          type="button"
-          onClick={() => setInterval('yearly')}
-          aria-pressed={interval === 'yearly'}
-          disabled={loading}
-          className={cn(
-            'relative rounded-md px-5 py-2 text-sm font-semibold transition-colors @max-[18rem]:px-2',
-            interval === 'yearly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-          )}
-        >
-          年ごと
-          <span className="absolute -right-2 -top-2 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
-            -{yearlyDiscountPercentage}%
-          </span>
-        </button>
+        {(['monthly', 'yearly'] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setInterval(value)}
+            aria-pressed={interval === value}
+            disabled={loading}
+            className="relative rounded-md px-5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 aria-pressed:bg-white aria-pressed:text-slate-900 aria-pressed:shadow-sm @max-[18rem]:px-2"
+          >
+            {value === 'monthly' ? '月ごと' : '年ごと'}
+            {value === 'yearly' && (
+              <span className="absolute -right-2 -top-2 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                -{yearlyDiscountPercentage}%
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm @max-[18rem]:p-3">
         <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div
+            className="flex flex-wrap items-start justify-between gap-3 tabular-nums"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <div className="space-y-2">
               <div className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-700">
                 PRO
               </div>
-              <div className="flex items-end gap-1">
+              <div className="flex flex-wrap items-end gap-1">
                 <span className="text-4xl font-bold leading-none text-slate-900">
                   ¥{interval === 'monthly' ? MONTHLY_PRICE : yearlyMonthlyEquivalent}
                 </span>
@@ -99,10 +92,10 @@ export const PricingCards = () => {
               </div>
             </div>
 
-            <div className="rounded-md bg-slate-100 px-3 py-2 text-right text-xs text-slate-700">
-              <div className="font-semibold">{interval === 'monthly' ? '月払い' : `¥${`${YEARLY_PRICE}`} 年払い`}</div>
+            <div className="grid min-h-13 w-26 max-w-full content-center rounded-md bg-slate-100 px-3 py-2 text-right text-xs text-slate-700">
+              <div className="font-semibold">{interval === 'monthly' ? '月払い' : `¥${YEARLY_PRICE} 年払い`}</div>
               {interval === 'yearly' && (
-                <div className="mt-1 text-[11px] font-medium text-slate-600">
+                <div className="mt-1 font-medium text-slate-600">
                   <span className="mr-1 line-through">¥{yearlyOriginalPrice}</span>
                   <span className="text-blue-700">-¥{yearlySaving}</span>
                 </div>
@@ -140,7 +133,7 @@ export const PricingCards = () => {
             <Button
               onClick={handleUpgrade}
               disabled={loading || !me}
-              className="w-full h-auto min-h-12 whitespace-normal text-base font-semibold rounded-full bg-blue-600 hover:bg-blue-700 transition-colors"
+              className="w-full h-auto min-h-12 whitespace-normal text-base font-semibold rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800"
               size="lg"
             >
               {loading ? (
