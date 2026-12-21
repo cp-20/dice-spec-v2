@@ -1,5 +1,3 @@
-/* oxlint-disable next/no-html-link-for-pages -- 復帰画面ではクライアントルーターに依存しない。 */
-
 export const notFoundTitle = '404 | DiceSpec';
 
 export function NotFoundContent() {
@@ -11,6 +9,7 @@ export function NotFoundContent() {
         <p>指定されたページは存在しないか、移動または削除された可能性があります。</p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
+        {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- 復帰画面ではクライアントルーターに依存しない。 */}
         <a className="inline-flex min-h-11 items-center rounded-md border px-4 py-2 hover:bg-accent" href="/">
           トップへ
         </a>

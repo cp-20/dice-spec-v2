@@ -1,4 +1,4 @@
-// oxlint-disable-next-line no-restricted-imports -- signOut をキャンセル可能にする唯一の低水準ラッパー
+// oxlint-disable-next-line dice/guard-sign-out -- 離脱確認が通った後にだけFirebaseへログアウトを依頼する。
 import { signOut, type Auth } from 'firebase/auth';
 
 export const BEFORE_SIGN_OUT_EVENT = 'dice-spec:before-sign-out';

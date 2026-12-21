@@ -1,7 +1,5 @@
 'use client';
 
-/* oxlint-disable jsx_a11y/prefer-tag-over-role -- SVG 全体を一つの画像として読み上げる */
-
 import { type FC, useId } from 'react';
 
 import { calcNormalCDF, calcNormalDistribution } from '@/shared/lib/normalDistribution';

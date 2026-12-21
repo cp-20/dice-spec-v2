@@ -23,6 +23,7 @@ type Preview = {
 
 const usePreview = (result: DiceResultForCharacter, title: string) => {
   const [preview, setPreview] = useState<Preview>();
+  // oxlint-disable-next-line dice/no-effect -- 入力が止まった後に画像を生成し、入力変更や画面を閉じたときにタイマーと受信を止める。
   useEffect(() => {
     let stop: (() => void) | undefined;
     const timeout = window.setTimeout(() => {

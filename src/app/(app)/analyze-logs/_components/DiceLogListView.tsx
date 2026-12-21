@@ -18,6 +18,7 @@ interface DiceLogListViewProps {
 }
 
 export const DiceLogListView: FC<DiceLogListViewProps> = ({ results }) => {
+  // oxlint-disable-next-line dice/no-state-copy -- 同じ件数でも集計対象が変われば先頭に戻すため、配列の同一性を記録する。
   const [pagination, setPagination] = useState({ results, count: PAGE_SIZE });
   const [loadingMore, startTransition] = useTransition();
   if (pagination.results !== results) setPagination({ results, count: PAGE_SIZE });

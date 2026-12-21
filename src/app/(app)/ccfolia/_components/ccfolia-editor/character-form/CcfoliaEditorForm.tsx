@@ -38,6 +38,7 @@ export const CcfoliaEditorForm: FC = () => {
   );
 
   // 保存直後の描画に変更前のisDirtyを残すと、上書きボタンと離脱確認が一瞬だけ有効になる。
+  // oxlint-disable-next-line dice/no-effect -- React Hook Formの変更を描画前に離脱確認と保存ボタンへ反映する。
   useLayoutEffect(() => {
     if (isDirty) setSaveFeedback(null);
     syncForm({ port: formPort, characterName, isDirty });

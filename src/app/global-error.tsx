@@ -1,6 +1,6 @@
 'use client';
 
-import { reloadOnceOnChunkLoadError } from '@/shared/lib/chunkLoadRecovery';
+import { reloadOnceOnChunkLoadError, reloadPage } from '@/shared/lib/chunkLoadRecovery';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
 const reported = new WeakSet<object>();
@@ -33,7 +33,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
           <button
             type="button"
             // 失敗した import() はブラウザに保持されるため、Reactの再描画ではなく文書全体を読み直す。
-            onClick={() => window.location.reload()}
+            onClick={reloadPage}
             style={{
               minHeight: 44,
               padding: '8px 16px',
