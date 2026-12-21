@@ -1,8 +1,7 @@
-import Image from 'next/image';
 import { FC, ReactNode, Ref } from 'react';
 
 import type { DiceResultForCharacter } from '@/features/log-analysis/model';
-import { TitleLogo } from '@/shared/components/elements/TitleLogo';
+import { AppIcon, TitleLogo } from '@/shared/components/elements/TitleLogo';
 
 import { formatAnalysisStats } from './formatAnalysisStats';
 import { LogAnalysisRankingChartView } from './LogAnalysisRankingChartView';
@@ -57,7 +56,7 @@ export const SharingAnalysisResultScreen = ({ scenarioName, analysisResult, ref 
         </div>
       </div>
       <div className="flex items-center gap-1 justify-end absolute bottom-4 right-4">
-        <Image src="/icon.svg" alt="" width={32} height={32} loading="eager" unoptimized className="size-8" />
+        <AppIcon className="size-8" />
         <TitleLogo className="h-6" />
       </div>
     </div>
