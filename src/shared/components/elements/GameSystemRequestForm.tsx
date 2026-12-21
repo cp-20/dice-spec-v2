@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, useTransition } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -17,44 +17,43 @@ export const GameSystemRequestForm = ({
   onSubmitted?: () => void;
 }) => {
   const id = useId();
-  const [sending, setSending] = useState(false);
+  const [sending, startSending] = useTransition();
   const [system, setSystem] = useState('');
   const supported = /(CoC|クトゥルフ|エモクロア|シノビガミ|ネクロニカ|ソード[・･]?ワールド|SW2\.5)/i.test(system);
   const disabled = sending || !system.trim();
 
-  const submitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
+  const submitHandler = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (disabled) return;
     const form = e.currentTarget;
     // ダイアログを開き直すとファイル欄は空になる。送信時点で選択中のファイルだけを使う。
     const logFile = new FormData(form).get('logFile');
-    setSending(true);
-    try {
-      await sendGameSystemRequest({
-        system: system.trim(),
-        logFile: logFile instanceof File && logFile.name ? logFile : null,
-      });
-      // 送信中に開き直したダイアログの入力や添付は残す。
-      if (form.isConnected) {
-        form.reset();
-        setSystem('');
-        onSubmitted?.();
+    startSending(async () => {
+      try {
+        await sendGameSystemRequest({
+          system: system.trim(),
+          logFile: logFile instanceof File && logFile.name ? logFile : null,
+        });
+        // 送信中に開き直したダイアログの入力や添付は残す。
+        if (form.isConnected) {
+          form.reset();
+          setSystem('');
+          onSubmitted?.();
+        }
+        toast({
+          title: 'リクエストを送信しました！',
+          description: 'リクエストありがとうございます！',
+          variant: 'default',
+        });
+      } catch (err) {
+        console.error(err);
+        captureClientException(err);
+        toast({
+          title: 'リクエストの送信に失敗しました',
+          variant: 'destructive',
+        });
       }
-      toast({
-        title: 'リクエストを送信しました！',
-        description: 'リクエストありがとうございます！',
-        variant: 'default',
-      });
-    } catch (err) {
-      console.error(err);
-      captureClientException(err);
-      toast({
-        title: 'リクエストの送信に失敗しました',
-        variant: 'destructive',
-      });
-    } finally {
-      setSending(false);
-    }
+    });
   };
 
   return (

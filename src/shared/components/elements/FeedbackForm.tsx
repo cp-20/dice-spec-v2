@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, useTransition } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -13,43 +13,42 @@ import { sendFeedback } from '@/shared/lib/webhook';
 
 export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean; onSubmitted?: () => void }) => {
   const id = useId();
-  const [name, setName] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [sending, setSending] = useState(false);
+  const [sending, startSending] = useTransition();
   const disabled = sending || !feedback.trim();
 
-  const feedbackSubmitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
+  const feedbackSubmitHandler = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (disabled) return;
     const form = e.currentTarget;
-    setSending(true);
-    try {
-      await sendFeedback({
-        name: name.trim(),
-        feedback: feedback.trim(),
-      });
-      toast({
-        title: 'フィードバックを送信しました！',
-        description: 'フィードバックを送信していただきありがとうございます！',
-        variant: 'default',
-      });
-      sendGoogleAnalyticsEvent('submit_feedback');
-      // 送信中に閉じて開き直した別のダイアログを閉じない。
-      if (form.isConnected) {
-        setName('');
-        setFeedback('');
-        onSubmitted?.();
+    const name = new FormData(form).get('name') as string;
+    startSending(async () => {
+      try {
+        await sendFeedback({
+          name: name.trim(),
+          feedback: feedback.trim(),
+        });
+        toast({
+          title: 'フィードバックを送信しました！',
+          description: 'フィードバックを送信していただきありがとうございます！',
+          variant: 'default',
+        });
+        sendGoogleAnalyticsEvent('submit_feedback');
+        // 送信中に閉じて開き直した別のダイアログを閉じない。
+        if (form.isConnected) {
+          form.reset();
+          setFeedback('');
+          onSubmitted?.();
+        }
+      } catch (err) {
+        console.error('Failed to send feedback', err);
+        captureClientException(err);
+        toast({
+          title: 'フィードバックの送信に失敗しました',
+          variant: 'destructive',
+        });
       }
-    } catch (err) {
-      console.error('Failed to send feedback', err);
-      captureClientException(err);
-      toast({
-        title: 'フィードバックの送信に失敗しました',
-        variant: 'destructive',
-      });
-    } finally {
-      setSending(false);
-    }
+    });
   };
 
   return (
@@ -67,7 +66,7 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
         <div className="space-y-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor={id + '-name'}>名前 (任意)</Label>
-            <Input id={id + '-name'} value={name} disabled={sending} onChange={(e) => setName(e.currentTarget.value)} />
+            <Input id={id + '-name'} name="name" disabled={sending} />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor={id + '-feedback'}>フィードバック</Label>
