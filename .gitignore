@@ -8,6 +8,8 @@
 /test-results
 /playwright-report
 /blob-report
+/exploration-results
+/e2e/explore/local
 
 # next.js
 /.next/

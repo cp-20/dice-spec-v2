@@ -1,13 +1,16 @@
-import { testEnv } from '@/shared/lib/env';
+import { randomUUID } from 'node:crypto';
+
+import { e2eFirebaseEnv, testProjectId } from '@/test/firebaseConfig';
 
 import { test as base } from './app';
 
-if (!testEnv) throw new Error('E2E テストは production 環境では実行できません');
-const { firebase } = testEnv;
-const projectId = firebase.projectId;
-const databaseId = firebase.firestoreDatabaseId;
-const authOrigin = firebase.emulators.auth.url;
-const firestoreOrigin = `http://${firebase.emulators.firestore.host}:${firebase.emulators.firestore.e2ePort}`;
+const {
+  NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID: databaseId,
+  NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: authOrigin,
+  NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_HOST: host,
+  NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT: port,
+} = e2eFirebaseEnv;
+const firestoreOrigin = `http://${host}:${port}`;
 // `/` は認証を必要としないため、E2E用にAuthを常時起動せず、認証を利用するCCFOLIA画面でログインする。
 const appPath = '/ccfolia';
 
@@ -38,18 +41,7 @@ export type FirebaseE2eUser = {
   uid: string;
   email: string;
   seedCharacters: (characters: SeedCharacter[]) => Promise<void>;
-};
-
-type WorkerAuthState = FirebaseE2eUser & {
-  password: string;
-};
-
-type TestFixtures = {
-  firebaseUser: FirebaseE2eUser;
-};
-
-type WorkerFixtures = {
-  firebaseWorker: WorkerAuthState;
+  signIn: () => Promise<void>;
 };
 
 const ownerHeaders = {
@@ -57,8 +49,8 @@ const ownerHeaders = {
   'Content-Type': 'application/json',
 };
 
-const firestoreDocumentUrl = (documentPath: string) =>
-  `${firestoreOrigin}/v1/projects/${projectId}/databases/${databaseId}/documents/${documentPath}`;
+export const firestoreDocumentUrl = (documentPath: string) =>
+  `${firestoreOrigin}/v1/projects/${testProjectId}/databases/${databaseId}/documents/${documentPath}`;
 
 const requestJson = async <T>(url: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(url, init);
@@ -86,7 +78,7 @@ const deleteDocument = async (documentName: string) => {
   }
 };
 
-const userFields = (uid: string, characterCount: number): Record<string, FirestoreValue> => {
+const userFields = (uid: string): Record<string, FirestoreValue> => {
   const now = new Date().toISOString();
   return {
     id: { stringValue: uid },
@@ -98,7 +90,7 @@ const userFields = (uid: string, characterCount: number): Record<string, Firesto
     stripeSubscriptionId: { stringValue: '' },
     analysisCount: { integerValue: '0' },
     analysisCountSyncAnalysisId: { nullValue: null },
-    ccfoliaCharacterCount: { integerValue: String(characterCount) },
+    ccfoliaCharacterCount: { integerValue: '0' },
     ccfoliaCharacterCountSyncCharacterId: { nullValue: null },
   };
 };
@@ -156,12 +148,18 @@ const seedCharactersForUser = async (uid: string, characters: SeedCharacter[]) =
       patchDocument(`users/${uid}/ccfoliaCharacters/${character.id}`, characterFields(character)),
     ),
   );
-  await patchDocument(`users/${uid}`, userFields(uid, characters.length));
+  await patchDocument(
+    `users/${uid}?updateMask.fieldPaths=ccfoliaCharacterCount&updateMask.fieldPaths=ccfoliaCharacterCountSyncCharacterId`,
+    {
+      ccfoliaCharacterCount: { integerValue: String(characters.length) },
+      ccfoliaCharacterCountSyncCharacterId: { nullValue: null },
+    },
+  );
 };
 
 const createAuthUser = async (email: string, password: string): Promise<string> => {
   const response = await requestJson<{ localId: string }>(
-    `${authOrigin}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${firebase.apiKey}`,
+    `${authOrigin}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${e2eFirebaseEnv.NEXT_PUBLIC_FIREBASE_API_KEY}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -175,34 +173,28 @@ const createAuthUser = async (email: string, password: string): Promise<string> 
   return response.localId;
 };
 
-export const test = base.extend<TestFixtures, WorkerFixtures>({
-  firebaseWorker: [
-    async ({ browserName }, use, workerInfo) => {
-      const uniqueWorkerId = `${browserName}-${process.pid}-${workerInfo.parallelIndex}-${Date.now()}`;
-      const email = `dice-spec-e2e-${uniqueWorkerId}@dicespec.test`;
-      const password = `e2e-password-${uniqueWorkerId}`;
-      const uid = await createAuthUser(email, password);
-      await seedCharactersForUser(uid, []);
+// 同じワーカーで繰り返しても保存件数や解析結果を別のテストに引き継がない。
+export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
+  firebaseUser: async ({ page }, use) => {
+    const email = `dice-spec-e2e-${randomUUID()}@dicespec.test`;
+    const password = randomUUID();
+    const uid = await createAuthUser(email, password);
+    const seedCharacters = (characters: SeedCharacter[]) => seedCharactersForUser(uid, characters);
+    const signIn = async () => {
+      await page.goto(appPath);
+      await page.waitForFunction(() => typeof window.__diceSpecFirebaseEmulatorSignIn === 'function');
+      await page.evaluate(
+        async ({ email, password }) => {
+          await window.__diceSpecFirebaseEmulatorSignIn?.(email, password);
+        },
+        { email, password },
+      );
+      await page.getByRole('button', { name: 'アカウントに新規保存' }).waitFor();
+    };
 
-      const seedCharacters = (characters: SeedCharacter[]) => seedCharactersForUser(uid, characters);
-      await use({ uid, email, password, seedCharacters });
-      await seedCharacters([]);
-    },
-    { scope: 'worker', timeout: 120_000 },
-  ],
-
-  firebaseUser: async ({ firebaseWorker, page }, use) => {
-    await firebaseWorker.seedCharacters([]);
-    await page.goto(appPath);
-    await page.waitForFunction(() => typeof window.__diceSpecFirebaseEmulatorSignIn === 'function');
-    await page.evaluate(
-      async ({ email, password }) => {
-        await window.__diceSpecFirebaseEmulatorSignIn?.(email, password);
-      },
-      { email: firebaseWorker.email, password: firebaseWorker.password },
-    );
-    await page.getByRole('button', { name: 'アカウントに新規保存' }).waitFor();
-    await use(firebaseWorker);
+    await patchDocument(`users/${uid}`, userFields(uid));
+    await signIn();
+    await use({ uid, email, seedCharacters, signIn });
   },
 });
 

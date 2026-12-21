@@ -28,7 +28,7 @@ const emulatorConnectionState = (): FirebaseEmulatorConnectionState => {
 };
 
 export const connectFirebaseAuthEmulator = (auth: Auth) => {
-  const emulators = testEnv?.firebase.emulators.client;
+  const emulators = testEnv?.emulators;
   if (!emulators) return;
 
   const connectionState = emulatorConnectionState();
@@ -44,7 +44,7 @@ export const connectFirebaseAuthEmulator = (auth: Auth) => {
 };
 
 export const connectFirebaseFirestoreEmulator = (firestore: Firestore) => {
-  const emulators = testEnv?.firebase.emulators.client;
+  const emulators = testEnv?.emulators;
   if (!emulators) return;
 
   const connectionState = emulatorConnectionState();
@@ -55,7 +55,7 @@ export const connectFirebaseFirestoreEmulator = (firestore: Firestore) => {
 };
 
 export const connectFirebaseStorageEmulator = (storage: FirebaseStorage) => {
-  const emulators = testEnv?.firebase.emulators.client;
+  const emulators = testEnv?.emulators;
   if (!emulators) return;
 
   const connectionState = emulatorConnectionState();

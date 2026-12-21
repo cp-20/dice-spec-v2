@@ -1,5 +1,5 @@
 import { useAtomValue } from 'jotai';
-import { Loader2 } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import type { FC } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
@@ -35,7 +35,7 @@ const AnalysisRecordsViewMain: FC = () => {
   if (loading) {
     return (
       <div className="flex justify-center py-8">
-        <Loader2 className="size-6 animate-spin text-slate-400" />
+        <LoaderCircle className="size-6 animate-spin text-slate-400" />
       </div>
     );
   }

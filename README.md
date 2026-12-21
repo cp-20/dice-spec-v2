@@ -22,12 +22,14 @@ TRPGのちょっとしたツールをまとめたようなアプリです。現�
 ## 環境セットアップ
 
 開発にはNode.js 24と [package.json](package.json) で指定したpnpmを使います。
-エミュレータを使うテストには [指定バージョンのJava](.java-version) も必要です。
 
 ```sh
 pnpm install
 pnpm dev
 ```
+
+テストの実行には、対象に応じて [指定バージョンのJava](.java-version) とChromiumが必要です。
+[テストガイド](docs/testing.md) でセットアップ手順と変更箇所に応じたコマンドを確認できます。
 
 ### 依存パッケージの監査
 

@@ -7,18 +7,20 @@ import { fileURLToPath } from 'node:url';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setLogLevel, writeBatch } from 'firebase/firestore';
 
-import { testEnv } from '@/shared/lib/env';
+import { testBucket, testProjectId } from '@/test/firebaseConfig';
 
-if (!testEnv) throw new Error('Firebase Rules テストは production 環境では実行できません');
-const PROJECT_ID = testEnv.firebase.projectId;
-const FIRESTORE_EMULATOR = {
-  name: 'Firestore',
-  host: testEnv.firebase.emulators.firestore.host,
-  port: testEnv.firebase.emulators.firestore.rulesPort,
+import { emulators } from '../firebase.json';
+import { clearStorage } from './clear-storage';
+
+if (process.env.NODE_ENV === 'production') throw new Error('Firebase Rules テストは production 環境では実行できません');
+const FIRESTORE_EMULATOR = { name: 'Firestore', ...emulators.firestore } as const;
+const STORAGE_EMULATOR = {
+  name: 'Storage',
+  host: emulators.storage.host,
+  port: Number(process.env.TEST_FIREBASE_STORAGE_EMULATOR_PORT ?? emulators.storage.port),
 } as const;
-const STORAGE_EMULATOR = { name: 'Storage', ...testEnv.firebase.emulators.storage } as const;
 
-export const STORAGE_BUCKET = `gs://${testEnv.firebase.storageBucket}`;
+export const STORAGE_BUCKET = `gs://${testBucket}`;
 
 export type TestFirestore = ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>;
 export type SeedDocument = { path: string; data: Record<string, unknown> };
@@ -127,7 +129,6 @@ export const setupRulesTestEnvironment = () => {
   let testEnv: RulesTestEnvironment | undefined;
   let emulatorProcess: ChildProcess | undefined;
   let startedByTest = false;
-  const errorSpy = vi.spyOn(console, 'error');
 
   const environment = () => {
     if (!testEnv) throw new Error('RulesTestEnvironment が初期化されていません');
@@ -135,7 +136,6 @@ export const setupRulesTestEnvironment = () => {
   };
 
   beforeAll(async () => {
-    errorSpy.mockImplementation(() => {});
     setLogLevel('silent');
 
     const emulatorStates = await Promise.all(
@@ -150,12 +150,12 @@ export const setupRulesTestEnvironment = () => {
       emulatorProcess = spawn(
         process.execPath,
         [
-          fileURLToPath(import.meta.resolve('firebase-tools/lib/bin/firebase.js')),
+          fileURLToPath(new URL('./emulator-cli.mjs', import.meta.url)),
           'emulators:start',
           '--only',
           missingEmulators.map(({ name }) => name.toLowerCase()).join(','),
           '--project',
-          PROJECT_ID,
+          testProjectId,
           '--config',
           'firebase/firebase.json',
         ],
@@ -174,7 +174,7 @@ export const setupRulesTestEnvironment = () => {
     }
 
     testEnv = await initializeTestEnvironment({
-      projectId: PROJECT_ID,
+      projectId: testProjectId,
       firestore: {
         host: FIRESTORE_EMULATOR.host,
         port: FIRESTORE_EMULATOR.port,
@@ -192,12 +192,11 @@ export const setupRulesTestEnvironment = () => {
     if (!testEnv) return;
     await Promise.all([
       retryOnConnectionError(() => testEnv!.clearFirestore()),
-      retryOnConnectionError(() => testEnv!.clearStorage()),
+      retryOnConnectionError(() => clearStorage(testEnv!, STORAGE_BUCKET)),
     ]);
   });
 
   afterAll(async () => {
-    errorSpy.mockRestore();
     await testEnv?.cleanup();
     if (startedByTest && emulatorProcess) await stopEmulator(emulatorProcess);
   });
