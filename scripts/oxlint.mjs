@@ -49,6 +49,35 @@ const noStateCopy = reactHook(['useState'], (context, node) => {
   }
 });
 
+const explicitTransition = {
+  create(context) {
+    const check = (node, value) => {
+      if (typeof value !== 'string' || !value.includes('transition-')) return;
+      const classes = value.split(/\s+/);
+      for (const name of classes) {
+        if (/(?:^|:)transition-all$/.test(name)) {
+          context.report({ node, message: '色や透明度など変化させるプロパティだけを指定してください。' });
+          return;
+        }
+        // durationだけが残ると、transition-propertyの初期値allで動いてしまう。
+        if (!name.includes('motion-safe:') || !name.includes('transition-')) continue;
+        const prefix = name.replace('motion-safe:', '').split('transition-')[0] + 'duration-';
+        if (classes.some((item) => item.startsWith(prefix) && item !== prefix + '0')) {
+          context.report({
+            node,
+            message: '端末の設定で動きを減らせるよう、durationにもmotion-safe:を付けてください。',
+          });
+          return;
+        }
+      }
+    };
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.raw),
+    };
+  },
+};
+
 const appRouter = {
   create(context) {
     return {
@@ -125,6 +154,7 @@ export default {
   rules: {
     'no-effect': noEffect,
     'no-state-copy': noStateCopy,
+    'explicit-transition': explicitTransition,
     'app-router': appRouter,
     'guard-sign-out': guardSignOut,
     'explain-ignore': explainIgnore,

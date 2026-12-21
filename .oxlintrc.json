@@ -43,6 +43,7 @@
         "react/no-unstable-nested-components": "error",
         "dice/no-effect": "error",
         "dice/no-state-copy": "error",
+        "dice/explicit-transition": "error",
         "dice/app-router": "error",
         "dice/guard-sign-out": "error",
         "dice/explain-ignore": "error"
