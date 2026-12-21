@@ -39,7 +39,7 @@ export const NextArticle = ({ category, article }: { category: string; article: 
   return (
     <CustomLink
       href={`/blogs/${category}/${slug}`}
-      className="w-full flex flex-col border rounded-md overflow-hidden group hover:opacity-70 transition"
+      className="w-full flex flex-col border rounded-md overflow-hidden group hover:opacity-80 transition-opacity duration-100"
     >
       <div className="w-full aspect-1200/630 relative">
         <Image src={`/assets/blog-images/og/${category}/${slug}.png`} alt={article.title} fill sizes="100vw" />

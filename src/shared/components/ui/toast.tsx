@@ -24,7 +24,7 @@ const ToastViewport: React.FC<React.ComponentPropsWithRef<typeof ToastPrimitives
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
 const toastVariants = cva(
-  'group pointer-events-auto relative flex min-h-0 w-full overflow-hidden rounded-md border p-[min(1.5rem,4vw)] pr-8 shadow-lg motion-safe:transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full sm:data-[state=open]:slide-in-from-bottom-full',
+  'group pointer-events-auto relative flex min-h-0 w-full overflow-hidden rounded-md border p-[min(1.5rem,4vw)] pr-8 shadow-lg motion-safe:data-[swipe=cancel]:transition-transform data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none overlay-fade',
   {
     variants: {
       variant: {

@@ -8,6 +8,6 @@
     "src/test/**/*.ts"
   ],
   "project": ["src/**/*.{js,jsx,ts,tsx,mdx}"],
-  "ignoreDependencies": ["tailwindcss-animate", "tailwindcss", "cssnano", "postcss-syntax", "next", "micromatch"],
+  "ignoreDependencies": ["tailwindcss", "cssnano", "postcss-syntax", "next", "micromatch"],
   "next": true
 }

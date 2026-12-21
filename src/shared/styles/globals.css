@@ -1,7 +1,5 @@
 @import 'tailwindcss';
 
-@plugin "tailwindcss-animate";
-
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -276,14 +274,51 @@
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-accordion-down: accordion-down 200ms var(--ease-out-quint);
+  --animate-accordion-up: accordion-up 140ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --animate-pulse: none;
+    --animate-spin: none;
     --animate-accordion-down: none;
     --animate-accordion-up: none;
+  }
+}
+
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    /* 入力先を動かさず、初めて表示するときだけ面全体を見せる。 */
+    .menu-fade {
+      transition: opacity 100ms var(--ease-out-quint);
+    }
+
+    .overlay-fade {
+      transition: opacity 140ms var(--ease-out-quint);
+    }
+
+    @starting-style {
+      .menu-fade {
+        opacity: 0.55;
+      }
+
+      .overlay-fade {
+        opacity: 0;
+      }
+    }
+
+    /* Radixは終了アニメーションが完了するまで要素を保持する。 */
+    .overlay-fade[data-state='closed'] {
+      animation: dismiss 90ms ease-in both;
+    }
+  }
+}
+
+@keyframes dismiss {
+  to {
+    opacity: 0;
   }
 }
 
@@ -375,6 +410,12 @@
 @layer base {
   * {
     @apply border-border;
+  }
+
+  /* アプリは本文内、記事などはページ全体がスクロールする。二重に余白を取らない。 */
+  html:not(:has([data-page-scroll])),
+  [data-page-scroll] {
+    scrollbar-gutter: stable;
   }
 
   body {

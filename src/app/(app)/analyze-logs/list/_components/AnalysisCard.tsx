@@ -17,7 +17,7 @@ export const AnalysisCard: FC<AnalysisCardProps> = ({ analysis, deviationScore =
 
   return (
     <CustomLink href={`/analyze-logs/${analysis.id}`}>
-      <div className="rounded-md border border-slate-200 bg-white p-4 transition-all hover:border-slate-300 hover:bg-slate-50">
+      <div className="rounded-md border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 hover:bg-slate-50">
         <div className="flex items-stretch gap-4">
           <div className="min-w-0 flex-1 space-y-3">
             <div>

@@ -31,10 +31,10 @@ export const DiceBotHelp: FC = () => {
         <RichText className="text-sm" text={engine.HELP_MESSAGE} />
       ) : (
         <div className="space-y-3" aria-hidden="true">
-          <Skeleton className="h-4 w-3/4 motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-full motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-5/6 motion-reduce:animate-none" />
-          <Skeleton className="h-4 w-2/3 motion-reduce:animate-none" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
         </div>
       )}
     </ContainerSection>
