@@ -1,12 +1,12 @@
 import { IconDice5, IconFileExport, IconList, IconSearch, IconSparkles, IconTimeline } from '@tabler/icons-react';
 
 export const navLinks = [
-  { label: 'ダイス予測', href: '/expect', icon: IconSearch, sideNavOnly: false },
-  { label: 'ダイスロール', href: '/dice', icon: IconDice5, sideNavOnly: false },
-  { label: 'ログ解析', href: '/analyze-logs', icon: IconTimeline, sideNavOnly: false },
-  { label: '解析一覧', href: '/analyze-logs/list', icon: IconList, sideNavOnly: true },
-  { label: 'ココフォリア出力', href: '/ccfolia', icon: IconFileExport, sideNavOnly: false },
-  { label: 'PROプラン', href: '/pricing', icon: IconSparkles, sideNavOnly: true },
+  { label: ['ダイス', '予測'], href: '/expect', icon: IconSearch, sideNavOnly: false },
+  { label: ['ダイス', 'ロール'], href: '/dice', icon: IconDice5, sideNavOnly: false },
+  { label: ['ログ', '解析'], href: '/analyze-logs', icon: IconTimeline, sideNavOnly: false },
+  { label: ['解析', '一覧'], href: '/analyze-logs/list', icon: IconList, sideNavOnly: true },
+  { label: ['ココフォリア', '出力'], href: '/ccfolia', icon: IconFileExport, sideNavOnly: false },
+  { label: ['PRO', 'プラン'], href: '/pricing', icon: IconSparkles, sideNavOnly: true },
 ] as const;
 
 export const normalizePathname = (pathname: string): string => {

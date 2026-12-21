@@ -80,12 +80,6 @@ for (const viewport of [
     await expect(first).toBeInViewport();
     await expect(header).toBeInViewport({ ratio: 1 });
     await expect(nav).toBeInViewport({ ratio: 1 });
-    if (viewport.width < 768) {
-      const tops = await nav
-        .locator('a svg')
-        .evaluateAll((icons) => icons.map((icon) => icon.getBoundingClientRect().top));
-      expect.soft(Math.max(...tops) - Math.min(...tops), '下部ナビのアイコンが横一列に揃う').toBeLessThan(1);
-    }
     const top = await header.boundingBox();
     const start = await nav.boundingBox();
 
@@ -103,3 +97,27 @@ for (const viewport of [
     expect(await nav.boundingBox()).toEqual(start);
   });
 }
+
+test('下部ナビは4等分し、ラベルが折り返してもアイコンが揃い「出力」が分かれない', async ({ page }) => {
+  await page.goto('/dice');
+  const nav = page.getByRole('navigation', { name: '主要機能' });
+  for (const width of [320, 375, 390, 414]) {
+    await page.setViewportSize({ width, height: 740 });
+    const links = nav.getByRole('link');
+    await expect(links).toHaveCount(4);
+    const positions = await links.evaluateAll((items) =>
+      items.map((link) => ({
+        width: link.getBoundingClientRect().width,
+        top: link.querySelector('svg')!.getBoundingClientRect().top,
+      })),
+    );
+    for (const item of positions) {
+      expect.soft(item.width).toBeCloseTo(width / 4, 0);
+      expect.soft(item.top).toBe(positions[0].top);
+    }
+    const output = nav.getByRole('link', { name: 'ココフォリア出力' });
+    const suffix = output.getByText('出力', { exact: true });
+    const lines = await suffix.evaluate((word) => word.clientHeight / parseFloat(getComputedStyle(word).lineHeight));
+    expect.soft(lines).toBe(1);
+  }
+});
