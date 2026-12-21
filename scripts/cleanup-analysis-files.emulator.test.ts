@@ -1,3 +1,5 @@
+import { channel } from 'node:diagnostics_channel';
+
 import { getBytes, getMetadata, ref, uploadString } from 'firebase/storage';
 
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
@@ -114,8 +116,21 @@ test('旧画像の移行は事前確認では書き込まず、公開範囲と�
   const [[source]] = await Array.fromAsync(openAnalysisFiles('emulator').pages(analysisFilePrefixes.ogImages, 2));
   performance.clearResourceTimings();
   const partial = migrateAnalysisImages({ target: 'emulator', apply: true }, 2);
-  expect((await partial.next()).value).toEqual({ path: original[0], status: '移行済み' });
-  await partial.return(undefined);
+  // Emulatorは省略したContent-Typeも引き継ぐため、コピー要求の本文も確認する。
+  const sent = channel('undici:request:bodyChunkSent');
+  const chunks: Uint8Array[] = [];
+  const recordCopy = (message: unknown) => {
+    const { request, chunk } = message as { request: { path: string }; chunk: Uint8Array };
+    if (request.path.includes('/copyTo/')) chunks.push(chunk);
+  };
+  sent.subscribe(recordCopy);
+  try {
+    expect((await partial.next()).value).toEqual({ path: original[0], status: '移行済み' });
+  } finally {
+    sent.unsubscribe(recordCopy);
+    await partial.return(undefined);
+  }
+  expect(JSON.parse(Buffer.concat(chunks).toString())).toMatchObject({ contentType: 'image/png' });
   // Emulatorは世代の条件を評価しない。実際のリクエストで、移行先の新規作成と移行元の世代を確認する。
   const requests = performance.getEntriesByType('resource').map(({ name }) => new URL(name));
   const copy = requests.find(({ pathname }) => pathname.includes('/copyTo/'));
