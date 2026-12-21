@@ -69,12 +69,11 @@ test('シンプルのプリセットで個数と面数が変わり、全ロー�
   ).toBe('https://dicespec.app/dice');
 });
 
-test('シンプルに戻ると未実行の個数と直前の結果を保持し、アニメーションを再生し直さない', async () => {
+test('シンプルに戻ると直前の結果を保持し、変更中だった個数で次のロールを振れる', async () => {
   await mount();
   fireEvent.click(button('2D10'));
   const latest = () => screen.getByRole('figure', { name: '出目と合計' });
   const result = latest().textContent;
-  expect(latest().firstElementChild).toHaveProperty('style.transitionDelay', '0s');
   await click(button('ダイスを1個増やす'));
   await click(screen.getByRole('tab', { name: 'アドバンスド' }));
   await screen.findByLabelText('ダイスコマンド');
@@ -82,9 +81,8 @@ test('シンプルに戻ると未実行の個数と直前の結果を保持し�
   expect(screen.getByLabelText('ダイスの個数').textContent).toBe('3');
   expect(button('ダイスの面数: 10')).toBeTruthy();
   expect(latest().textContent).toBe(result);
-  expect(Array.from(latest().children, (child) => (child as HTMLElement).style.transitionDelay)).toEqual(['', '', '']);
   fireEvent.click(button('振る'));
-  expect(latest().firstElementChild).toHaveProperty('style.transitionDelay', '0s');
+  expect(screen.getAllByText(/ => /).map((row) => row.textContent?.split(' => ')[0])).toEqual(['3D10', '2D10']);
 });
 
 test('モードを切り替えると入力中の式を保持し、ページを開き直すと履歴を残して入力を消す', async () => {
@@ -390,10 +388,10 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
   const simpleRows = within(simple.container).getAllByText(/ => /);
   expect(simpleRows).toHaveLength(103);
   expect(simpleRows.at(-1)?.textContent).toMatch(/^1D3 =>/);
-  expect(simpleRows[0].textContent).toMatch(/^2D2 \+ 1D6 =>/);
   expect(simpleRows[1].textContent).toMatch(/^1D104 =>/);
   const dice = simple.container.querySelectorAll<HTMLElement>('figure > :not(:last-child)');
-  expect(Array.from(dice, (el) => el.style.transitionDelay)).toEqual(['0s', '0.03s', '0.06s']);
+  const [a, b, c] = Array.from(dice, (die) => Number(die.textContent));
+  expect(simpleRows[0].textContent).toBe(`2D2 + 1D6 => ${a + b}[${a}, ${b}] + ${c}[${c}] => ${a + b + c}`);
   const advancedRows = within(advanced.container).getAllByText(/^\(1D1\+/);
   expect(advancedRows).toHaveLength(102);
   expect(advancedRows[0].textContent).toMatch(/^\(1D1\+102\)/);

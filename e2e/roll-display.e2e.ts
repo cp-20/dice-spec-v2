@@ -2,49 +2,85 @@ import { expect, test } from './fixtures/app';
 
 test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'no-preference' });
 
-test('タブ切り替えの途中でも本文が横にスクロールしない', async ({ page }) => {
+test('初めて開くときもモードを往復するときもパネルが横から入らず、本文が横にスクロールしない', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/dice');
-  const widths = await page.evaluateHandle(() => {
-    const scroller = document.querySelector('[data-page-scroll]')!;
-    const overflowing: number[] = [];
+  await page.addInitScript(() => {
     document.addEventListener('transitionrun', (event) => {
       if (
-        event.propertyName === 'transform' &&
+        ['transform', 'translate'].includes(event.propertyName) &&
         event.target instanceof Element &&
         event.target.matches('[role="tabpanel"]')
       ) {
-        overflowing.push(scroller.scrollWidth - scroller.clientWidth);
+        performance.mark('panel-motion');
       }
     });
-    return overflowing;
   });
+  await page.goto('/dice');
   await page.getByRole('tab', { name: 'アドバンスド' }).click();
   await expect(page.getByLabel('ダイスコマンド')).toBeVisible();
   await page.getByRole('tab', { name: 'シンプル' }).click();
-  await expect.poll(() => widths.evaluate((values) => values.length)).toBeGreaterThanOrEqual(2);
-  expect(await widths.jsonValue()).toEqual([0, 0]);
+  await expect(page.getByRole('button', { name: '振る', exact: true })).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => performance.getEntriesByName('panel-motion').length)).toBe(0);
+  expect(await page.locator('[data-page-scroll]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
+
+for (const width of [320, 1366]) {
+  test(`幅${width}pxで出目と履歴と操作欄の中心が揃い、振っても操作位置がずれない`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto('/dice');
+    const submit = page.getByRole('button', { name: '振る', exact: true });
+    const before = await submit.boundingBox();
+    for (let i = 0; i < 4; i++) await submit.click();
+    await page.getByRole('button', { name: '2D6', exact: true }).click();
+    await expect(page.getByText(/^2D6 =>/)).toBeVisible();
+    expect(await submit.boundingBox()).toEqual(before);
+    for (const content of [
+      page.getByRole('figure', { name: '出目と合計' }),
+      page.getByText(/^2D6 =>/),
+      page.getByText(/^1D6 =>/).first(),
+      submit.locator('..'),
+    ]) {
+      const offset = await content.evaluate((element) => {
+        const panel = element.closest('[role="tabpanel"]')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const visible = range.getBoundingClientRect();
+        return Math.abs(visible.left + visible.width / 2 - (panel.left + panel.width / 2));
+      });
+      expect(offset).toBeLessThanOrEqual(1);
+    }
+  });
+}
 
 test('シンプルに戻ると前の出目はすぐ読め、同じコマンドを振り直すと新しい出目が動く', async ({ page }) => {
   await page.goto('/dice');
   const roll = page.getByRole('button', { name: '2D6', exact: true });
   const result = page.getByText(/^2D6 =>/);
   const counter = await page.evaluateHandle(() => {
-    const events = { popups: 0 };
+    const events = { popups: 0, hidden: false, duration: 0 };
     document.addEventListener('transitionrun', (event) => {
       if (
         event.propertyName === 'transform' &&
         event.target instanceof Element &&
         event.target.matches('figure[aria-label="出目と合計"] > :not(:last-child)')
-      )
+      ) {
         events.popups++;
+        const figure = event.target.parentElement!;
+        events.hidden ||= [...figure.children].some((part) => getComputedStyle(part).opacity !== '1');
+        for (const animation of figure.getAnimations({ subtree: true })) {
+          events.duration = Math.max(events.duration, Number(animation.effect?.getComputedTiming().endTime ?? 0));
+        }
+      }
     });
     return events;
   });
   const popups = () => counter.evaluate((events) => events.popups);
   await roll.click();
   await expect.poll(popups).toBe(2);
+  const motion = await counter.jsonValue();
+  expect(motion.hidden).toBe(false);
+  expect(motion.duration).toBeLessThanOrEqual(350);
   const first = await result.innerText();
   await page.getByRole('tab', { name: 'アドバンスド' }).click();
   await expect(page.getByLabel('ダイスコマンド')).toBeVisible();

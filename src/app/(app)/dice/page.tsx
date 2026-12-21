@@ -36,9 +36,9 @@ const DicePage: NextPage = () => {
 
       <DiceRollModeTabs
         simpleTabContent={
-          <div className="space-y-12">
+          <div className="mx-auto max-w-xl space-y-6">
             <SimpleDiceOutput />
-            <div className="@container max-w-xl space-y-3">
+            <div className="@container space-y-3">
               <SimpleDiceInput />
               <SimpleDiceQuickInput />
             </div>

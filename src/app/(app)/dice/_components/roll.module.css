@@ -1,27 +1,12 @@
-/* 表示を始めた要素だけを動かす。端末の設定を切り替えても、表示中のタブや出目は動かさない。 */
+/* 表示を始めた出目だけを動かす。端末の設定を切り替えても、表示中の出目は動かさない。 */
 @media (prefers-reduced-motion: no-preference) {
-  .die,
-  .from-left,
-  .from-right {
-    transition:
-      opacity 0.2s ease,
-      transform 0.2s ease;
+  .die {
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.25, 1);
   }
 
   @starting-style {
     .die {
-      opacity: 0;
-      transform: scale(0.8);
-    }
-
-    .from-left {
-      opacity: 0;
-      transform: translateX(-0.75rem);
-    }
-
-    .from-right {
-      opacity: 0;
-      transform: translateX(0.75rem);
+      transform: translateY(-0.1875rem) scale(1.04);
     }
   }
 }
