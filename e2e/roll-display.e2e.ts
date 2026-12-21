@@ -156,29 +156,40 @@ test('動きを減らす設定を切り替えただけでは、タブと表示�
   await expect(page.getByText(/^3D6 =>/)).toHaveCount(2);
 });
 
-test('古い判定を読んだ後に振ると新しい結果が見え、長い式も出力欄の幅で折り返す', async ({ page }) => {
+test('振り直すと本文を動かさず出力欄だけ先頭に戻り、長い式も欄内で折り返す', async ({ page }) => {
   await page.goto('/dice');
   await page.getByRole('tab', { name: 'アドバンスド' }).click();
   const quick = page.getByRole('button', { name: '1d6', exact: true });
   for (let i = 0; i < 12; i++) await quick.click();
 
   const output = page.getByRole('region', { name: '出力', exact: true });
+  const input = page.getByLabel('ダイスコマンド');
+  const position = () => input.evaluate((el) => el.getBoundingClientRect().top);
+  // 入力欄のフォーカスでブラウザが本文をスクロールする前に、両方の欄を表示する。
   await output.evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
     el.scrollTop = el.scrollHeight;
   });
+  await expect(output).toBeInViewport({ ratio: 1 });
+  await expect(input).toBeInViewport({ ratio: 1 });
   expect(await output.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  const input = page.getByLabel('ダイスコマンド');
   await input.fill('2D1');
+  const before = await position();
   await input.press('Enter');
   const latest = page.getByText('(2D1) ＞ 2[1,1] ＞ 2', { exact: true });
   await expect(latest).toBeVisible();
   expect.soft(await output.evaluate((el) => el.scrollTop)).toBe(0);
   await expect.soft(latest).toBeInViewport();
+  expect(await position()).toBe(before);
 
   const long = Array(40).fill('1D1').join('+');
   await input.fill(long);
+  await input.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(output).not.toBeInViewport();
+  const scrolled = await position();
   await input.press('Enter');
   await expect(output).toContainText('＞ 40');
+  expect(await position()).toBe(scrolled);
   expect(await output.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   const command = page.getByRole('button', { name: long, exact: true });
   expect((await command.boundingBox())!.width).toBeLessThan(320);

@@ -1,10 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures/app';
+import { clientChunk } from './fixtures/clientChunk';
 
 const openAdvanced = async (page: Page) => {
   await page.goto('/dice');
-  await page.waitForFunction(() => window.__NEXT_HYDRATED === true);
   await page.getByRole('tab', { name: 'アドバンスド' }).click();
   await expect(page.getByRole('button', { name: 'DiceBot', exact: true })).toHaveAttribute('aria-busy', 'false');
 };
@@ -282,38 +282,27 @@ test.describe('チャンク通信の制御', () => {
 
   test('認証の読み込みに失敗してもダイス操作を維持し、履歴を残して認証だけを再試行できる', async ({ page }) => {
     test.setTimeout(60_000);
-    const authChunk = Promise.withResolvers<string>();
+    const authChunkUrl = await clientChunk(/export\s*\{[^}]*\bFirebaseAuthWidget\b/);
     const disconnect = Promise.withResolvers<void>();
-    let offline = false;
-    await page.route('**/_next/static/chunks/**', async (route) => {
-      if (offline) {
-        await route.continue();
-        return;
-      }
-      const response = await route.fetch();
-      // 本番ビルドではファイル名がハッシュになるため、export名で認証チャンクを特定する。
-      if (/export\s*\{[^}]*\bFirebaseAuthWidget\b[^}]*\}/.test(await response.text())) {
-        authChunk.resolve(route.request().url());
+    await page.route(
+      authChunkUrl,
+      async (route) => {
         await disconnect.promise;
         await route.abort('internetdisconnected');
-      } else {
-        await route.continue();
-      }
-    });
-    await openAdvanced(page);
+      },
+      { times: 1 },
+    );
+    await Promise.all([page.waitForRequest(authChunkUrl), openAdvanced(page)]);
     const input = page.getByPlaceholder('コマンドを入力してください');
     await input.fill('1D6');
     await page.getByRole('button', { name: 'ダイスを振る', exact: true }).click();
     const results = page.getByText(/^\(1D6\).*＞/);
     await expect(results).toHaveCount(1);
 
-    const authChunkUrl = await authChunk.promise;
-    offline = true;
     await page.context().setOffline(true);
     disconnect.resolve();
     const retry = page.getByRole('banner').getByRole('button', { name: '認証を読み込めませんでした。再試行' });
     await expect(retry).toBeVisible();
-    await page.unrouteAll({ behavior: 'wait' });
     await page.getByRole('button', { name: '1D6', exact: true }).click();
     await expect(results).toHaveCount(2);
     await page.getByRole('tab', { name: 'シンプル', exact: true }).click();

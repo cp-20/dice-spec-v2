@@ -44,12 +44,26 @@ test('トップページではPC幅でもスマホ幅でも機能と特長のカ
   }
 });
 
-for (const path of ['/en/blogs', '/blogs']) {
-  test(`${path} は正常に開ける`, async ({ page }) => {
-    expect((await page.goto(path))?.status()).toBe(200);
-    await expect(page.locator('main')).toBeVisible();
+test('/en/blogs からブログ一覧を開ける', async ({ page }) => {
+  expect((await page.goto('/en/blogs'))?.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'ブログトップ' })).toBeVisible();
+});
+
+test('ブログ一覧は公開記事ごとにビルド済みのサムネイルを表示する', async ({ page }) => {
+  expect((await page.goto('/blogs'))?.status()).toBe(200);
+  const images = page.locator('main a img');
+  const count = contents.flatMap(({ articles }) => articles).filter((article) => article.isPublished).length;
+  await expect(images).toHaveCount(count);
+  const paths = await images.evaluateAll(async (items: HTMLImageElement[]) => {
+    for (const image of items) {
+      image.scrollIntoView({ block: 'nearest' });
+      await image.decode();
+    }
+    return items.map((image) => new URL(image.currentSrc).pathname);
   });
-}
+  for (const path of paths) expect(path).toMatch(/^\/_next\/static\//);
+  expect(new Set(paths).size).toBe(count);
+});
 
 for (const prefix of ['', '/en']) {
   test(`${prefix}/analyze-logs の ID は実行時に解決する`, async ({ page }) => {

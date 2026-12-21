@@ -12,8 +12,6 @@ const {
   NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT: port,
 } = e2eFirebaseEnv;
 const firestoreOrigin = `http://${host}:${port}`;
-// `/` は認証を必要としないため、E2E用にAuthを常時起動せず、認証を利用するCCFOLIA画面でログインする。
-const appPath = '/ccfolia';
 
 type FirestoreValue =
   | { stringValue: string }
@@ -186,7 +184,8 @@ export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
       return uid;
     });
     const signIn = async () => {
-      await Promise.all([page.goto(appPath), account]);
+      // Googleログイン用の外部スクリプトを読まずに、共通ヘッダーで認証を確認する。
+      await Promise.all([page.goto('/dice'), account]);
       await page.waitForFunction(() => typeof window.__diceSpecFirebaseEmulatorSignIn === 'function');
       await page.evaluate(
         async ({ email, password }) => {
@@ -194,7 +193,7 @@ export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
         },
         { email, password },
       );
-      await page.getByRole('button', { name: 'アカウントに新規保存' }).waitFor();
+      await page.getByRole('button', { name: 'ユーザーメニュー', exact: true }).waitFor();
     };
 
     await signIn();

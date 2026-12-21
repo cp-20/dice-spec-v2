@@ -7,6 +7,8 @@ test('キャラクターを新規保存し、再読み込み後も編集でき�
   await page.getByLabel('名前').fill('E2E新規保存キャラクター');
   await page.getByLabel('メモ').fill('再読み込み後も残るメモ');
   await page.getByRole('button', { name: 'アカウントに新規保存' }).click();
+  // 一覧と件数には Firestore が書き込みを確定する前の変更も表示される。
+  await expect(page.getByRole('button', { name: '保存しました' })).toBeVisible();
 
   await expect(page.getByRole('article', { name: 'E2E新規保存キャラクター' })).toBeVisible();
   await expect(page.getByText('1 / 3件保存中')).toBeVisible();
@@ -47,6 +49,7 @@ test('保存済みキャラクターの編集内容を新しいキャラクタ�
   await page.getByLabel('名前').fill('複製したキャラクター');
   await page.getByLabel('メモ').fill('複製後のメモ');
   await page.getByRole('button', { name: 'アカウントに新規保存' }).click();
+  await expect(page.getByRole('button', { name: '保存しました' })).toBeVisible();
 
   await expect(page.getByRole('article', { name: '複製元キャラクター' })).toBeVisible();
   await expect(page.getByRole('article', { name: '複製したキャラクター' })).toBeVisible();

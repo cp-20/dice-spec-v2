@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 
 import { defineConfig } from '@playwright/test';
 
-import base, { browserName } from './playwright.config';
+import { base, browserName } from './playwright.config';
 
 // ワーカーと同じ値を使い、別プロセスの出力や再現用のトレースを上書きしない。
 const seed = Number((process.env.EXPLORE_SEED ??= String(randomInt(1, 2 ** 31))));
@@ -17,7 +17,6 @@ export default defineConfig({
   metadata: { seed },
   reporter: 'list',
   workers: 2,
-  retries: 0,
   timeout: 90_000,
   expect: { timeout: 12_000 },
   use: { ...base.use, browserName, actionTimeout: 12_000 },

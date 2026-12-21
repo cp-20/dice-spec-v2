@@ -103,9 +103,8 @@ test.each(published)(
     });
     expect(existsSync('public' + new URL(og).pathname)).toBe(true);
     for (const img of page.querySelectorAll('img')) {
-      const src = new URL(img.getAttribute('src')!, origin);
-      const path = src.searchParams.get('url') ?? src.pathname;
-      const file = 'public' + decodeURIComponent(path);
+      // WebPを表示できないブラウザも元画像を直接読める。
+      const file = 'public' + decodeURIComponent(new URL(img.getAttribute('src')!, origin).pathname);
       expect(existsSync(file)).toBe(true);
       if (!file.endsWith('.png') || !img.width || !img.height) continue;
       // PNGのIHDRにある縦横比と違うと、画像が読み込まれたときに記事の続きが動く。

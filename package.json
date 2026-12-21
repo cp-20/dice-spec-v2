@@ -1,6 +1,6 @@
 {
   "name": "dice-spec-v2",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "private": true,
   "license": "MIT",
   "author": "cp20",
@@ -125,6 +125,7 @@
     "unist-util-visit": "5.2.0",
     "vite": "8.4.4",
     "vite-css-modules": "1.16.1",
+    "vite-imagetools": "12.0.2",
     "vite-plugin-svgr": "5.2.0",
     "vitest": "5.1.2"
   },

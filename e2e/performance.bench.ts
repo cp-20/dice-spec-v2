@@ -55,9 +55,15 @@ for (const path of ['/', '/dice', '/expect', '/analyze-logs', '/ccfolia', '/pric
     const resources = await page.evaluate(() => {
       const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
       const scripts = entries.filter((e) => new URL(e.name).pathname.endsWith('.js'));
+      const images = entries.filter((e) => e.initiatorType === 'img');
+      const sizeKiB = (items: PerformanceResourceTiming[]) =>
+        Math.round(items.reduce((sum, e) => sum + e.decodedBodySize, 0) / 1024);
       return {
         scripts: scripts.length,
-        jsKiB: Math.round(scripts.reduce((sum, e) => sum + e.decodedBodySize, 0) / 1024),
+        jsKiB: sizeKiB(scripts),
+        images: images.length,
+        imageKiB: sizeKiB(images),
+        maxImageMs: Math.round(Math.max(0, ...images.map((e) => e.duration))),
       };
     });
     expect(resources.jsKiB).toBeGreaterThan(0);
