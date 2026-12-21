@@ -2,7 +2,7 @@
 
 import { IconLoader2, IconLock, IconLockOpen, IconSparkles } from '@tabler/icons-react';
 import { Timestamp } from 'firebase/firestore';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, startTransition, useActionState, useState } from 'react';
 
 import { type UpdateAnalysisPayload, useUpdateAnalysis } from '@/features/log-analysis/firebase/mutations';
 import type { AnalysisFileIssue } from '@/features/log-analysis/firebase/privacy';
@@ -37,10 +37,9 @@ type EditDraft = Partial<
 >;
 
 export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
-  const [issues, setIssues] = useState<AnalysisFileIssue[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState<EditDraft>({});
-  const { updateAnalysis, updating } = useUpdateAnalysis(generateAnalysisOgImage);
+  const updateAnalysis = useUpdateAnalysis(generateAnalysisOgImage);
 
   // 変更していない欄は常に最新の文書に従い、保存時も上書きしない。
   const title = draft.title ?? analysis.title;
@@ -56,27 +55,27 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
   if (showRecordDetails !== analysis.showRecordDetails) changes.showRecordDetails = showRecordDetails;
   if (validDate && sessionDate !== analysisSessionDate) changes.sessionDate = Timestamp.fromDate(sessionDateValue);
   const isDirty = Object.keys(changes).length > 0 || !validDate;
-  const canSave = isDirty && validDate && title.trim().length > 0 && !updating;
 
   // 通知はダイアログと違ってログアウト後の画面にも残る。
   const notifyOwner = (notice: Parameters<typeof toast>[0]) => {
     if (getFirebaseAuth().currentUser?.uid === analysis.ownerUid) toast(notice);
   };
 
-  const save = async (retryFiles: boolean) => {
+  const [issues, submit, updating] = useActionState(async (previous: AnalysisFileIssue[], retryFiles: boolean) => {
     try {
-      const problems = await updateAnalysis(analysis.id, retryFiles ? 'retryFiles' : changes, issues);
+      const problems = await updateAnalysis(analysis.id, retryFiles ? 'retryFiles' : changes, previous);
       if (!retryFiles) {
-        setDraft({});
+        startTransition(() => setDraft({}));
         sendGoogleAnalyticsEvent('update_analysis', { visibility });
       }
-      setIssues(problems);
-      if (problems.length > 0) return;
-      if (retryFiles && isDirty) {
-        notifyOwner({ title: '保存済みの設定をファイルに反映しました' });
-        return;
+      if (!problems.length) {
+        if (retryFiles && isDirty) {
+          notifyOwner({ title: '保存済みの設定をファイルに反映しました' });
+        } else {
+          startTransition(() => setIsOpen(false));
+        }
       }
-      setIsOpen(false);
+      return problems;
     } catch (error) {
       console.error(error);
       captureClientException(error);
@@ -84,8 +83,11 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
         title: retryFiles ? '保存済みの設定を取得できませんでした' : '解析結果を更新できませんでした',
         variant: 'destructive',
       });
+      return previous;
     }
-  };
+  }, []);
+  const canSave = isDirty && validDate && title.trim().length > 0 && !updating;
+  const save = (retryFiles: boolean) => startTransition(() => submit(retryFiles));
 
   const changeOpen = (open: boolean) => {
     if (open) setDraft({});

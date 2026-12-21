@@ -1,24 +1,31 @@
 'use client';
 
 import { IconFileOff, IconLoader2 } from '@tabler/icons-react';
-import { useAtomValue } from 'jotai';
-import type { FC } from 'react';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { useParams } from 'next/navigation';
+import { useMemo } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
+import { canReadAnalysisRecords } from '@/features/log-analysis/firebase/privacy';
+import { analysisAtomFamily } from '@/features/log-analysis/firebase/singleAnalysis';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button } from '@/shared/components/ui/button';
+import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
+import { createCharacterSelection } from '../../_components/characterSelection';
+import { CharacterSelectView } from '../../_components/CharacterSelectView';
 import { AnalysisHeader } from './AnalysisHeader';
 import { AnalysisRecordsView } from './AnalysisLogView';
-import { currentAnalysisAtom, useAnalysisIdSync } from './atoms';
-import { CharacterSelector } from './CharacterSelector';
 import { CharacterStats } from './CharacterStats';
 
-const AnalyzeLogDetailPageClient: FC = () => {
-  const ready = useAnalysisIdSync();
-  const { analysis, loading, error } = useAtomValue(currentAnalysisAtom);
-
-  if (!ready) return null;
+const AnalyzeLogDetailPageClient = () => {
+  const id = useParams<{ id: string }>()?.id;
+  const source = analysisAtomFamily(id);
+  const { analysis, loading, error } = useAtomValue(source);
+  const user = useAtomValue(authUserAtom);
+  const selection = useMemo(() => createCharacterSelection((get) => get(source).analysis?.characterResults), [source]);
+  const result = useAtomValue(selection.selectedResultAtom);
+  const select = useSetAtom(selection.selectedCharacterIdAtom);
 
   if (loading) {
     return (
@@ -40,7 +47,7 @@ const AnalyzeLogDetailPageClient: FC = () => {
   }
 
   // 非公開の解析の存在は、アクセス権限のない閲覧者に知らせない。
-  if (analysis === null) {
+  if (!analysis || !result) {
     return (
       <div className="space-y-8">
         <ContainerSection>
@@ -59,12 +66,22 @@ const AnalyzeLogDetailPageClient: FC = () => {
     );
   }
 
+  const isOwner = user?.uid === analysis.ownerUid;
   return (
     <div className="space-y-8">
-      <AnalysisHeader />
-      <CharacterSelector />
-      <CharacterStats />
-      <AnalysisRecordsView />
+      <AnalysisHeader analysis={analysis} isOwner={isOwner} />
+      <CharacterSelectView
+        enabled
+        characters={analysis.characterResults}
+        characterId={result.id}
+        setCharacterId={select}
+      />
+      <CharacterStats system={analysis.systemId} result={result} />
+      <AnalysisRecordsView
+        analysisId={analysis.id}
+        characterId={result.id}
+        canViewRecords={isOwner || canReadAnalysisRecords(analysis)}
+      />
     </div>
   );
 };

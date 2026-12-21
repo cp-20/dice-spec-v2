@@ -1,17 +1,15 @@
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom } from 'jotai';
 import { LoaderCircle } from 'lucide-react';
-import type { FC } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { DiceLogListView } from '@/app/(app)/analyze-logs/_components/DiceLogListView';
 import { DiceLogSummaryView } from '@/app/(app)/analyze-logs/_components/DiceLogSummary';
+import { analysisRecordsAtomFamily } from '@/features/log-analysis/firebase/analysisRecordsStore';
 import { Button } from '@/shared/components/ui/button';
 
-import { canViewRecordsAtom, currentAnalysisRecordsAtom, currentAnalysisRecordsStateAtom } from './atoms';
+type Selection = { analysisId: string; characterId: string };
 
-export const AnalysisRecordsView: FC = () => {
-  const canViewRecords = useAtomValue(canViewRecordsAtom);
-
+export const AnalysisRecordsView = ({ canViewRecords, ...selection }: Selection & { canViewRecords: boolean }) => {
   if (!canViewRecords) {
     return (
       <div className="space-y-4">
@@ -26,12 +24,11 @@ export const AnalysisRecordsView: FC = () => {
     );
   }
 
-  return <AnalysisRecordsViewMain />;
+  return <AnalysisRecordsViewMain {...selection} />;
 };
 
-const AnalysisRecordsViewMain: FC = () => {
-  const records = useAtomValue(currentAnalysisRecordsAtom);
-  const [{ loading, error }, retry] = useAtom(currentAnalysisRecordsStateAtom);
+const AnalysisRecordsViewMain = ({ analysisId, characterId }: Selection) => {
+  const [{ records: file, loading }, retry] = useAtom(analysisRecordsAtomFamily(analysisId));
 
   if (loading) {
     return (
@@ -42,7 +39,8 @@ const AnalysisRecordsViewMain: FC = () => {
     );
   }
 
-  if (error || records === null) {
+  const records = file?.characterRecords.find((entry) => entry.characterId === characterId)?.records;
+  if (!records) {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-center">
         <div className="text-sm text-red-600" role="alert">
