@@ -4,6 +4,14 @@ import { expect, test } from 'vitest';
 
 import { describeAsset, fetchPreviousAsset, retainClientAssets, retentionModuleName } from './retain-client-assets.mjs';
 
+test.each([
+  ['bundle.js', '6b308744a6605029b6f1fb77653731b5'],
+  ['bundle.css', 'd2381c55f54c12b412db638fd4779a58'],
+  ['bundle', '088aee50809d5c769b0a0606f72a217f'],
+])('配信済みの %s と同じ内容には、同じハッシュとバイト数を使う', (name, hash) => {
+  expect(describeAsset('/_next/static/' + name, Buffer.from('ダイス'))).toEqual({ hash, size: 9 });
+});
+
 const day = 24 * 60 * 60 * 1000;
 const file = (path, content) => ({ [path]: describeAsset(path, Buffer.from(content)) });
 const version = (module) => ({ modules: [module] });

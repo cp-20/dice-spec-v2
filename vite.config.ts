@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { cloudflare } from '@cloudflare/vite-plugin';
@@ -11,11 +12,21 @@ import { defineConfig } from 'vite';
 import { patchCssModules } from 'vite-css-modules';
 import svgr from 'vite-plugin-svgr';
 
-import { buildEnv } from './src/shared/lib/env';
+import { buildEnv } from './src/shared/lib/env.ts';
 
 const sentryAuthToken = buildEnv.sentryAuthToken;
 
+// Workers の nodejs_compat で gRPC 版が選ばれないよう、アプリのバンドルにだけ Web 版を指定する。
+// Node.js のテストや管理ツールでは標準の Node 版を利用する。
+const firebase = createRequire(import.meta.resolve('firebase/firestore'));
+const firestoreManifest = firebase.resolve('@firebase/firestore/package.json');
+const firestoreBrowser = path.resolve(
+  path.dirname(firestoreManifest),
+  firebase(firestoreManifest).exports['.'].browser.import,
+);
+
 export default defineConfig({
+  resolve: { alias: [{ find: /^@firebase\/firestore$/, replacement: firestoreBrowser }] },
   plugins: [
     patchCssModules({ exportMode: 'default' }),
     // vinext が自動登録する MDX プラグインは mdx-components.tsx を読まないため、明示的に登録する。

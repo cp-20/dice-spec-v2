@@ -21,7 +21,8 @@ TRPGのちょっとしたツールをまとめたようなアプリです。現�
 
 ## 環境セットアップ
 
-必要なもの: Node.js、pnpm
+開発にはNode.js 24と [package.json](package.json) で指定したpnpmを使います。
+エミュレータを使うテストには [指定バージョンのJava](.java-version) も必要です。
 
 ```sh
 pnpm install

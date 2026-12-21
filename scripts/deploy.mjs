@@ -1,9 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describeAsset, fetchPreviousAsset, retainClientAssets, retentionModuleName } from './retain-client-assets.mjs';
+import {
+  describeAsset,
+  fetchPreviousAsset,
+  readWorkerAssets,
+  retainClientAssets,
+  retentionModuleName,
+} from './retain-client-assets.mjs';
 
 const cf = fileURLToPath(new URL('./bin/cf', import.meta.resolve('cf/package.json')));
 const args = process.argv.slice(2);
@@ -26,15 +31,14 @@ if (!args.includes('--prebuilt')) {
   run([vite, 'build']);
 }
 
-const directory = '.cloudflare/output/v0/workers/default';
-const config = JSON.parse(readFileSync(join(directory, 'worker.config.json'), 'utf8'));
-const deployments = JSON.parse(run([cf, 'workers', 'deployments', 'list', '--worker', config.name], true));
+const { workerName, manifest } = await readWorkerAssets();
+const deployments = JSON.parse(run([cf, 'workers', 'deployments', 'list', '--worker', workerName], true));
 const versions = deployments.deployments[0]?.versions;
 if (versions?.length !== 1 || versions[0].percentage !== 100) {
   throw new Error('シークレットの継承元には、トラフィックが100%の本番バージョンが必要です。');
 }
 const versionId = process.env.CLOUDFLARE_SECRETS_VERSION_ID ?? versions[0].version_id;
-const version = JSON.parse(run([cf, 'workers', 'versions', 'get', versionId, '--worker-id', config.name], true));
+const version = JSON.parse(run([cf, 'workers', 'versions', 'get', versionId, '--worker-id', workerName], true));
 const secrets = version.bindings.filter((binding) => binding.type === 'secret_text' || binding.type === 'secret_key');
 if (secrets.length === 0) throw new Error('本番シークレットが見つからないため、デプロイを中止しました。');
 
@@ -78,21 +82,10 @@ const uploadOutput = run(
 if (!args.includes('--dry-run')) {
   const stagedId = uploadOutput.match(/Version ID:\s*([a-f0-9-]{36})/)?.[1];
   if (!stagedId) throw new Error('アップロードしたバージョンを確認できません。');
-  const staged = await api(`/workers/workers/${config.name}/versions/${stagedId}?include=modules`);
-  const previous = await api(`/workers/workers/${config.name}/versions/${versions[0].version_id}?include=modules`);
-  const manifest = {};
-  for (const name of readdirSync(join(directory, 'assets'), { recursive: true })) {
-    const path = join(directory, 'assets', name);
-    if (
-      !statSync(path).isFile() ||
-      name.startsWith('.vite/') ||
-      ['.assetsignore', '_headers', '_redirects'].includes(name)
-    )
-      continue;
-    manifest[`/${name.replaceAll('\\', '/')}`] = describeAsset(path, readFileSync(path));
-  }
+  const staged = await api(`/workers/workers/${workerName}/versions/${stagedId}?include=modules`);
+  const previous = await api(`/workers/workers/${workerName}/versions/${versions[0].version_id}?include=modules`);
   const retained = await retainClientAssets(previous, manifest);
-  const assets = await api(`/workers/scripts/${config.name}/assets-upload-session`, { manifest: retained.manifest });
+  const assets = await api(`/workers/scripts/${workerName}/assets-upload-session`, { manifest: retained.manifest });
   // Cloudflare が再アップロードを要求した旧ファイルだけ、固定バージョンURLから取得する。
   for (const bucket of assets.buckets) {
     const form = new FormData();
@@ -123,7 +116,7 @@ if (!args.includes('--dry-run')) {
       throw new Error(`旧アセットのアップロードに失敗しました (${response.status})。`);
     if (result.result.jwt) assets.jwt = result.result.jwt;
   }
-  const uploaded = await api(`/workers/workers/${config.name}/versions?deploy=false`, {
+  const uploaded = await api(`/workers/workers/${workerName}/versions?deploy=false`, {
     main_module: staged.main_module,
     modules: [...staged.modules.filter((module) => module.name !== retentionModuleName), retained.module],
     assets: { ...staged.assets, jwt: assets.jwt },
@@ -146,7 +139,7 @@ if (!args.includes('--dry-run')) {
   console.log(`本番シークレット${secrets.length}個の継承を確認しました。Version ID: ${uploaded.id}`);
   console.log(`旧クライアントアセット${retained.count}個を30日間保持します。`);
   if (!args.includes('--no-promote')) {
-    const current = JSON.parse(run([cf, 'workers', 'deployments', 'list', '--worker', config.name], true));
+    const current = JSON.parse(run([cf, 'workers', 'deployments', 'list', '--worker', workerName], true));
     if (current.deployments[0]?.id !== deployments.deployments[0].id) {
       throw new Error('本番デプロイが変更されたため、公開を中止しました。');
     }
@@ -156,7 +149,7 @@ if (!args.includes('--dry-run')) {
       'deployments',
       'create',
       '--worker',
-      config.name,
+      workerName,
       '--strategy',
       'percentage',
       '--versions',

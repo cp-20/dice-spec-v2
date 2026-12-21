@@ -30,9 +30,11 @@ export default defineConfig({
   ],
   webServer: {
     command: `firebase emulators:exec --only auth,firestore,storage --project ${firebase.projectId} --config firebase/firebase-e2e.json "pnpm preview --host 127.0.0.1 --port 3100 --strictPort"`,
-    url: `${appOrigin}/`,
-    reuseExistingServer: false,
+    // 起動前の接続確認がタイムアウトする環境でも、Vite の起動通知が届き次第テストを始める。
+    wait: { stdout: /Local:.*http:/ },
     timeout: 180_000,
+    // Firestore は別プロセスで起動する。Firebase CLI が終了処理を行う時間を確保する。
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 },
     env: {
       NEXT_PUBLIC_FIREBASE_API_KEY: firebase.apiKey,
       NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: firebase.authDomain,
