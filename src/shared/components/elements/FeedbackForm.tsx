@@ -11,7 +11,10 @@ import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 import { sendFeedback } from '@/shared/lib/webhook';
 
-export const FeedbackForm = ({ hideLabel, onSubmitted }: { hideLabel?: boolean; onSubmitted?: () => void }) => {
+export const feedbackDescription =
+  '「ここをこういう風に改善して欲しい！」「なんかバグった」「この機能が欲しい！」といったフィードバックをお寄せください (なるべく具体的に書いてもらえると嬉しいです！)';
+
+export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean; onSubmitted?: () => void }) => {
   const id = useId();
   const [feedback, setFeedback] = useState('');
   const [sending, startSending] = useTransition();
@@ -52,16 +55,17 @@ export const FeedbackForm = ({ hideLabel, onSubmitted }: { hideLabel?: boolean; 
   return (
     <form className="flex flex-col gap-4" onSubmit={feedbackSubmitHandler}>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={id + '-feedback'} className={hideLabel ? 'sr-only' : 'text-lg font-bold'}>
+        <Label htmlFor={id + '-feedback'} className={hideHeader ? 'sr-only' : 'text-lg font-bold'}>
           フィードバック
         </Label>
+        {!hideHeader && <p className="text-sm text-muted-foreground">{feedbackDescription}</p>}
         <Textarea
           id={id + '-feedback'}
           value={feedback}
           disabled={sending}
           onChange={(e) => setFeedback(e.currentTarget.value)}
           required
-          className="field-sizing-content min-h-24"
+          className="field-sizing-content min-h-16"
         />
       </div>
       <div className="flex flex-wrap items-end gap-3">
