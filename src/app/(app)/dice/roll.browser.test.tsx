@@ -374,7 +374,7 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
     }
   });
   // 別の出力欄が更新されても位置を失わず、新しいロールが来たら先頭を見せる。
-  const output = within(advanced.container).getByText('出力').parentElement!;
+  const output = within(advanced.container).getByRole('region', { name: '出力' });
   output.style.cssText = 'height: 120px; overflow-y: auto;';
   output.scrollTop = output.scrollHeight;
   expect(output.scrollTop).toBeGreaterThan(0);

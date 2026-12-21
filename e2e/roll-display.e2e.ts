@@ -141,7 +141,7 @@ test('古い判定を読んだ後に振ると新しい結果が見え、長い�
   const quick = page.getByRole('button', { name: '1d6', exact: true });
   for (let i = 0; i < 12; i++) await quick.click();
 
-  const output = page.getByText('出力', { exact: true }).locator('..');
+  const output = page.getByRole('region', { name: '出力', exact: true });
   await output.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });

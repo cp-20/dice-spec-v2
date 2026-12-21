@@ -30,7 +30,7 @@ export const BottomNavigation: FC<ComponentProps<'nav'> & BottomNavigationProps>
           )}
         >
           <Icon />
-          <span className="flex max-w-full flex-wrap justify-center text-center text-xs font-bold tracking-tight">
+          <span className="flex max-w-full flex-wrap justify-center text-center text-[clamp(0.6875rem,3vw,0.75rem)] leading-4 font-bold tracking-tight">
             {label.map((word) => (
               <span className="max-w-full wrap-anywhere text-balance" key={word}>
                 {word}
