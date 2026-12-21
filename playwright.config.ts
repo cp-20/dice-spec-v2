@@ -26,14 +26,13 @@ export const appServer = (command: 'dev --force' | 'preview') => ({
   },
 });
 
-export default defineConfig({
+export const base = defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   testIgnore: ['**/stripe-sandbox.e2e.ts', ...(browserName === 'chromium' ? [] : ['**/*.chromium.e2e.ts'])],
   outputDir: 'test-results/' + browserName,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
   workers: browserName === 'chromium' ? 4 : 2,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -41,8 +40,13 @@ export default defineConfig({
     locale: 'ja-JP',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'on-first-retry',
   },
   projects: [{ name: browserName, use: { browserName } }],
   webServer: process.env.EXPLORE_SHARED === '1' ? undefined : appServer('preview'),
+});
+
+export default defineConfig({
+  ...base,
+  retries: process.env.CI ? 1 : 0,
+  use: { ...base.use, trace: 'on-first-retry', video: 'on-first-retry' },
 });

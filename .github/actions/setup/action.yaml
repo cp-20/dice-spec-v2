@@ -25,14 +25,14 @@ runs:
       shell: bash
       run: node -p '"version=" + require("@playwright/test/package.json").version' >> "$GITHUB_OUTPUT"
 
-    - name: Cache Playwright browsers
+    - name: Cache Chromium Headless Shell and FFmpeg
       if: inputs.chromium == 'true'
       uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.playwright.outputs.version }}
+        key: ${{ runner.os }}-${{ runner.arch }}-playwright-shell-${{ steps.playwright.outputs.version }}
 
-    - name: Install Chromium
+    - name: Install Chromium Headless Shell
       if: inputs.chromium == 'true'
-      run: pnpm exec playwright install --with-deps chromium
+      run: pnpm exec playwright install --with-deps --only-shell chromium
       shell: bash

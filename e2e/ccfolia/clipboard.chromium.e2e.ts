@@ -63,6 +63,7 @@ test('保存済みキャラクターを上書き・出力・削除できる', as
   await page.getByLabel('名前').fill('上書き後キャラクター');
   await page.getByLabel('メモ').fill('上書き後');
   await page.getByRole('button', { name: '上書き保存' }).click();
+  await expect(page.getByRole('button', { name: '保存しました' })).toBeVisible();
   await expect(page.getByRole('article', { name: '上書き後キャラクター' })).toBeVisible();
 
   await page.reload();
