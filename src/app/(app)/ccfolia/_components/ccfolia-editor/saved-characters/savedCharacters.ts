@@ -49,11 +49,11 @@ export const hideCharacter = (set: Setter, characterId: string) => {
 };
 
 export const selectionAtom = withAtomEffect(selectionStateAtom, (get, set) => {
-  const uid = get(authUserAtom)?.uid ?? null;
+  const { uid, form } = get(editorSessionAtom);
   const selection = get(selectionStateAtom);
   const remote = get(selectedCharacterQueryAtom);
-  const form = get(formPortAtom);
   if (
+    !form ||
     !selection.characterId ||
     remote.ownerUid !== uid ||
     remote.characterId !== selection.characterId ||
@@ -76,7 +76,6 @@ export const selectionAtom = withAtomEffect(selectionStateAtom, (get, set) => {
     if (get(remoteConflictAtom) !== 'updated') set(remoteConflictAtom, 'updated');
     return;
   }
-  if (!form) return;
   set(selectionStateAtom, { characterId: selection.characterId, revision: latest.revision });
   set(remoteConflictAtom, null);
   form.reset(toCcfoliaEditorCharacter(latest));
@@ -231,10 +230,9 @@ export const deleteCharacterAtom = atom(null, async (get, set, character: Ccfoli
 });
 
 export const loadLatestCharacterAtom = atom(null, (get, set) => {
-  const form = get(formPortAtom);
+  const { form, uid } = get(editorSessionAtom);
   const selection = get(selectionAtom);
   const remote = get(selectedCharacterQueryAtom);
-  const uid = get(authUserAtom)?.uid ?? null;
   if (
     !form ||
     !selection.characterId ||

@@ -2,7 +2,7 @@
 
 import { IconCheck, IconClipboard, IconLoader2, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { type FC, useId, useState } from 'react';
+import { type FC, useId, useTransition } from 'react';
 
 import type { CcfoliaCharacterDocument } from '@/features/ccfolia/firebase/schema';
 import { ActionButtonFeedback } from '@/shared/components/ui/action-button-feedback';
@@ -30,8 +30,8 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
   const exportCharacter = useSetAtom(exportCharacterAtom);
   const deleteCharacter = useSetAtom(deleteCharacterAtom);
   const { visible: exported, show: showExported } = useTimedFeedback(1_500, character.revision);
-  const [exporting, setExporting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [exporting, startExport] = useTransition();
+  const [deleting, startDelete] = useTransition();
   const updatedAt = character.updatedAt.toDate().toLocaleString('ja-JP', {
     year: 'numeric',
     month: 'short',
@@ -40,23 +40,10 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
     minute: '2-digit',
   });
 
-  const handleExport = async () => {
-    setExporting(true);
-    try {
+  const handleExport = () =>
+    startExport(async () => {
       if (await exportCharacter(character)) showExported();
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    setDeleting(true);
-    try {
-      await deleteCharacter(character);
-    } finally {
-      setDeleting(false);
-    }
-  };
+    });
 
   return (
     <article
@@ -91,7 +78,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
           variant="ghost"
           size="sm"
           className="h-auto min-h-9 rounded-none border-b py-1 @min-[14rem]:border-b-0 @min-[14rem]:border-r"
-          onClick={() => void handleExport()}
+          onClick={handleExport}
           disabled={exporting}
           aria-label={exported ? `コピーしました: ${character.name}` : `エクスポート: ${character.name}`}
         >
@@ -125,7 +112,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
             'h-auto min-h-9 whitespace-normal rounded-none text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400',
             deleting && 'disabled:opacity-100',
           )}
-          onClick={() => void handleDelete()}
+          onClick={() => startDelete(() => deleteCharacter(character))}
           disabled={deleting}
           aria-label={`削除: ${character.name}`}
         >

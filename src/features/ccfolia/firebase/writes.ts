@@ -29,6 +29,13 @@ import {
   parseCcfoliaCharacterDocument,
 } from './schema';
 
+const readAfterPermissionDenied = (ref: DocumentReference, error: unknown) => {
+  if (!(error instanceof FirebaseError) || error.code !== 'permission-denied') throw error;
+  return getDocFromServer(ref).catch(() => {
+    throw error;
+  });
+};
+
 export const createCcfoliaCharacter = async (uid: string, data: CcfoliaCharacterData) => {
   const firestore = getFirebaseFirestore();
   const characterRef = doc(
@@ -55,16 +62,13 @@ export const createCcfoliaCharacter = async (uid: string, data: CcfoliaCharacter
     await batch.commit();
   } catch (error) {
     // 別タブが最後の無料枠を先に使った場合は、権限エラーではなく保存上限として表示する。
-    if (error instanceof FirebaseError && error.code === 'permission-denied') {
-      const latestUser = await getDocFromServer(userRef).catch(() => null);
-      const latestData = latestUser?.data();
-      if (
-        latestData?.plan !== 'pro' &&
-        typeof latestData?.ccfoliaCharacterCount === 'number' &&
-        latestData.ccfoliaCharacterCount >= CCFOLIA_CHARACTER_SAVE_LIMIT_FREE
-      ) {
-        throw new CcfoliaCharacterLimitError();
-      }
+    const latestData = (await readAfterPermissionDenied(userRef, error)).data();
+    if (
+      latestData?.plan !== 'pro' &&
+      typeof latestData?.ccfoliaCharacterCount === 'number' &&
+      latestData.ccfoliaCharacterCount >= CCFOLIA_CHARACTER_SAVE_LIMIT_FREE
+    ) {
+      throw new CcfoliaCharacterLimitError();
     }
     throw error;
   }
@@ -116,11 +120,8 @@ const changeCharacter = async (
   } catch (error) {
     // 同時更新時、トランザクションの再試行より先に Rules の版チェックで拒否されることがある。
     // 最新版を読めない場合や版が変わっていない場合は、元の権限エラーを維持する。
-    if (error instanceof FirebaseError && error.code === 'permission-denied') {
-      const latest = await getDocFromServer(ref).catch(() => null);
-      if (latest && !getWriteTarget(latest, input)) return;
-    }
-    throw error;
+    const latest = await readAfterPermissionDenied(ref, error);
+    if (getWriteTarget(latest, input)) throw error;
   }
 };
 

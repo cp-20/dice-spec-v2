@@ -38,6 +38,27 @@ test('行を削除して同じ内容を追加し直した場合は、離脱確�
   await expect(page).toHaveURL('/dice');
 });
 
+test('編集中の再読み込みを取り消すと入力を保ち、元に戻した後は確認なしで再読み込みできる', async ({ page }) => {
+  await page.goto('/ccfolia');
+  const name = page.getByRole('textbox', { name: '名前' });
+  await name.fill('編集中');
+  await name.click();
+
+  const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
+    await dialog.dismiss();
+    return dialog.type();
+  });
+  await page.evaluate(() => location.reload());
+  expect(await confirmation).toBe('beforeunload');
+  await expect(name).toHaveValue('編集中');
+
+  await name.clear();
+  const dialogs = dismissDialogs(page);
+  await page.reload();
+  expect(dialogs).toEqual([]);
+  await expect(name).toHaveValue('');
+});
+
 test('未保存の変更がある場合はページ離脱を確認し、キャンセルすると編集を保持する', async ({ context, page }) => {
   await page.goto('/ccfolia');
   await page.getByLabel('名前').fill('ページ離脱前の未保存キャラクター');
