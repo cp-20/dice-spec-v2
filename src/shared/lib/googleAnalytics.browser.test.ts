@@ -1,4 +1,4 @@
-import { sendGoogleAnalyticsEvent, sendEventBeforeNavigation } from './googleAnalytics';
+import { onGoogleAnalyticsLoad, sendGoogleAnalyticsEvent, sendEventBeforeNavigation } from './googleAnalytics';
 
 const events = () => window.dataLayer.map((entry) => Array.from(entry as IArguments));
 beforeEach(() => {
@@ -21,7 +21,7 @@ test('文字列・配列・オブジェクトをGAのキューに登録し、パ
 });
 
 test('SDKの送信完了と制限時間が両方来ても、遷移は1回だけ実行する', async () => {
-  window.googleAnalyticsLoaded = true;
+  onGoogleAnalyticsLoad();
   const destinations: string[] = [];
   for (const target of ['complete', 'timeout']) {
     sendEventBeforeNavigation('navigate', { target }, () => destinations.push(target));
@@ -41,7 +41,7 @@ test('SDKの準備前やキューに書き込めないときも即座に遷移�
   let count = 0;
   sendEventBeforeNavigation('first', {}, () => count++);
   expect(count).toBe(1);
-  window.googleAnalyticsLoaded = true;
+  onGoogleAnalyticsLoad();
   Object.freeze(window.dataLayer);
   expect(sendGoogleAnalyticsEvent('failure')).toBe(false);
   sendEventBeforeNavigation('second', {}, () => count++);

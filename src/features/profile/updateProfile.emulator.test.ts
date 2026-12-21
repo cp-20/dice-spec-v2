@@ -10,7 +10,7 @@ const firebase = setupFirebaseIntegration();
 const createdAt = Timestamp.fromMillis(1_000);
 const read = async (path: string) => (await getDocFromServer(doc(getFirebaseFirestore(), path))).data();
 
-test('プラン変更前に保存した解析があっても、表示名の変更を users と解析の owner へ反映する', async () => {
+test('プラン変更前の解析に表示名とプランを反映し、同じ名前で再保存しても解析の更新日時や件数は変わらない', async () => {
   const uid = firebase.uid();
   const user = {
     id: uid,
@@ -48,9 +48,13 @@ test('プラン変更前に保存した解析があっても、表示名の変�
   await updateProfile(getFirebaseFirestore(), uid, { name: '　変更後  ' });
 
   const profile = await read(`users/${uid}`);
-  expect(profile).toMatchObject({ name: '変更後', plan: 'pro' });
+  expect(profile).toMatchObject({ name: '変更後', plan: 'pro', analysisCount: 1 });
   expect(profile).not.toHaveProperty('avatarUrl');
-  expect((await read('analyses/analysis-1'))?.owner).toMatchObject({ id: uid, name: '変更後', plan: 'pro', createdAt });
+  const owner = (await read('analyses/analysis-1'))?.owner;
+  expect(owner).toMatchObject({ id: uid, name: '変更後', plan: 'pro', createdAt });
+  await updateProfile(getFirebaseFirestore(), uid, { name: '変更後' });
+  expect((await read('analyses/analysis-1'))?.owner).toEqual(owner);
+  expect(await read(`users/${uid}`)).toMatchObject({ name: '変更後', plan: 'pro', analysisCount: 1 });
 });
 
 test('別々に開始した表示名と画像の保存は両方とも反映され、解析の作成者も一致する', async () => {
@@ -127,20 +131,15 @@ test('プロフィールの再試行では反映済みの作成者の日時を�
   }
 });
 
-test('500件の保存済み解析があっても全件の作成者を更新でき、同じ操作を再実行しても件数やプランは変わらない', async () => {
+test('保存済み解析が500件あっても、複数のバッチにまたがる全件に表示名とプランを反映する', async () => {
   const id = firebase.uid();
   const firestore = getFirebaseFirestore();
   await firebase.seedUser({ plan: 'pro', stripeSubscriptionId: 'sub_existing', analysisCount: 500 });
   await firebase.seedMany(Array.from({ length: 500 }, (_, i) => seedAnalysis('entry-' + i, id)));
-  const owned = query(collection(firestore, 'analyses'), where('ownerUid', '==', id));
-  const updateAndReadTimestamps = async () => {
-    await updateProfile(firestore, id, { name: '全件更新' });
-    const all = await getDocsFromServer(owned);
-    expect(all.size).toBe(500);
-    expect(new Set(all.docs.map((doc) => doc.data().owner.name))).toEqual(new Set(['全件更新']));
-    expect(await read('users/' + id)).toMatchObject({ name: '全件更新', analysisCount: 500, plan: 'pro' });
-    return all.docs.map((doc) => doc.data().owner.updatedAt);
-  };
-  const timestamps = await updateAndReadTimestamps();
-  expect(await updateAndReadTimestamps()).toEqual(timestamps);
+  await updateProfile(firestore, id, { name: '全件更新' });
+  const all = await getDocsFromServer(query(collection(firestore, 'analyses'), where('ownerUid', '==', id)));
+  expect(all.size).toBe(500);
+  expect(new Set(all.docs.map((doc) => doc.get('owner.name')))).toEqual(new Set(['全件更新']));
+  expect(new Set(all.docs.map((doc) => doc.get('owner.plan')))).toEqual(new Set(['pro']));
+  expect(await read('users/' + id)).toMatchObject({ name: '全件更新', analysisCount: 500, plan: 'pro' });
 }, 30_000);

@@ -1,4 +1,11 @@
-import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 
 import { testEnv } from '@/shared/lib/env';
 
@@ -10,8 +17,11 @@ declare global {
   }
 }
 
+// getAuthと同じ優先順でログインを復元する。ポップアップ用の依存はログイン操作にだけ渡す。
+const authOptions = { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] };
+
 export const getFirebaseAuth = () => {
-  const auth = getAuth(getFirebaseApp());
+  const auth = initializeAuth(getFirebaseApp(), authOptions);
   if (testEnv) {
     connectEmulatorOnce(auth, ({ authUrl }) => {
       connectAuthEmulator(auth, authUrl, { disableWarnings: true });

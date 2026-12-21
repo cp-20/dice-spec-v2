@@ -1,3 +1,4 @@
+import type { Getter } from 'jotai';
 import { atomEffect } from 'jotai-effect';
 
 import { BEFORE_SIGN_OUT_EVENT } from '@/shared/lib/firebase/signOut';
@@ -5,22 +6,23 @@ import { isInternalPageClick } from '@/shared/lib/navigation';
 
 import { confirmDiscardChanges, hasUnsavedChangesAtom } from '../saved-characters/savedCharacters';
 
+export const guardHistoryNavigation = (get: Getter) => (event: NavigateEvent) => {
+  // iframe 内や連続した履歴移動など、取り消せない場合は確認も退避もしない。
+  if (event.navigationType !== 'traverse' || !event.cancelable || event.defaultPrevented || event.hashChange) return;
+  if (!confirmDiscardChanges(get)) event.preventDefault();
+};
+
 export const navigationAtom = atomEffect((get) => {
   if (!get(hasUnsavedChangesAtom)) return;
 
   const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-    if (!get.peek(hasUnsavedChangesAtom)) return;
     event.preventDefault();
     event.returnValue = '';
   };
   const handleBeforeSignOut = (event: Event) => {
     if (!confirmDiscardChanges(get.peek)) event.preventDefault();
   };
-  const handleHistoryNavigation = (event: NavigateEvent) => {
-    // iframe 内や連続した履歴移動など、取り消せない場合は確認も退避もしない。
-    if (event.navigationType !== 'traverse' || !event.cancelable || event.defaultPrevented || event.hashChange) return;
-    if (!confirmDiscardChanges(get.peek)) event.preventDefault();
-  };
+  const handleHistoryNavigation = guardHistoryNavigation(get.peek);
   const handleLinkNavigation = (event: MouseEvent) => {
     const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
     if (!link || !isInternalPageClick(event, link)) return;

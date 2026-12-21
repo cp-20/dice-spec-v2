@@ -28,6 +28,7 @@ import {
   loadClipboardCharacterAtom,
   readClipboardCharacter,
 } from './clipboard/clipboardImport';
+import { guardHistoryNavigation } from './navigation/navigationGuard';
 import {
   continueAsNewAtom,
   loadLatestCharacterAtom,
@@ -862,6 +863,41 @@ test('編集中だけ離脱を確認し、取り消したリンク遷移は中�
     expect(unload()).toBe(true);
   } finally {
     link.remove();
+  }
+});
+
+test('未保存の変更があるとき、ハッシュ移動は通し、戻る操作を取り消すと履歴と入力を保ち、許可すると前のページへ戻る', async () => {
+  const { store } = await mountEditor();
+  await act(async () => userEvent.keyboard('編集中'));
+  // iframe では履歴移動を取り消せないため、同一オリジンの親画面で実際の履歴を操作する。
+  const navigation = window.parent.navigation!;
+  const original = navigation.currentEntry!;
+  const guard = guardHistoryNavigation(store.get);
+  navigation.addEventListener('navigate', guard);
+  try {
+    window.parent.history.pushState(null, '', '/ccfolia');
+    const editor = navigation.currentEntry!;
+    await navigation.navigate('#top').finished;
+    await navigation.back().finished;
+    expect(navigation.currentEntry!.key).toBe(editor.key);
+    expect(await commands.takeDialog()).toBeUndefined();
+
+    await userEvent.click(field());
+    await commands.answerDialog(false);
+    const { committed, finished } = navigation.back();
+    await expect(Promise.all([committed, finished])).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await commands.takeDialog()).toBe('未保存の変更を破棄しますか？');
+    expect(navigation.currentEntry!.key).toBe(editor.key);
+    expect(field().value).toBe('編集中');
+
+    await userEvent.click(field());
+    await commands.answerDialog(true);
+    await navigation.back().finished;
+    expect(await commands.takeDialog()).toBe('未保存の変更を破棄しますか？');
+    expect(navigation.currentEntry!.key).toBe(original.key);
+  } finally {
+    navigation.removeEventListener('navigate', guard);
+    if (navigation.currentEntry!.key !== original.key) await navigation.traverseTo(original.key).finished;
   }
 });
 

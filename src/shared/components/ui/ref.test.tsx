@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 
 import { BreadcrumbLink } from './breadcrumb';
 import { Button } from './button';
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from './form';
+import { FormField } from './form';
 import { Input } from './input';
 
 test('パンくずは通常のリンクと子のリンクのどちらでも、同じ場所にフォーカスを移せる', () => {
@@ -52,30 +52,21 @@ test('asChildで親と子のrefを同じDOMへ接続し、破棄時にcleanupを
   expect(childRef.current).toBeNull();
 });
 
-test('フォーム検証でFormControlとInputを通してエラーのある入力へフォーカスする', async () => {
+test('フォームを送信するとエラーのある入力へフォーカスし、修正後に保存できる', async () => {
   const saved = new FormData();
   const TestForm = () => {
     const form = useForm({ defaultValues: { name: '' } });
     return (
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(({ name }) => saved.set('name', name))}>
-          <FormField
-            control={form.control}
-            name="name"
-            rules={{ required: '名前を入力してください' }}
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>名前</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Button type="submit">保存</Button>
-        </form>
-      </Form>
+      <form onSubmit={form.handleSubmit(({ name }) => saved.set('name', name))}>
+        <FormField
+          control={form.control}
+          name="name"
+          rules={{ required: '名前を入力してください' }}
+          label="名前"
+          render={(field) => <Input {...field} />}
+        />
+        <Button type="submit">保存</Button>
+      </form>
     );
   };
   render(<TestForm />);
@@ -98,28 +89,19 @@ test('表示している説明とエラーだけを入力の読み上げ先に�
   const Field = ({ hint }: { hint: boolean }) => {
     const form = useForm({ defaultValues: { dice: '' }, mode: 'onChange' });
     return (
-      <Form {...form}>
+      <>
         <p id="external">任意の式</p>
         <FormField
           control={form.control}
           name="dice"
           rules={{ pattern: /^\d+D\d+$/i }}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>コマンド</FormLabel>
-              <FormControl aria-describedby="external">
-                <Input {...field} />
-              </FormControl>
-              {hint && (
-                <div>
-                  <FormDescription>例 2D6</FormDescription>
-                </div>
-              )}
-              <FormMessage>式を確認してください</FormMessage>
-            </FormItem>
-          )}
+          label="コマンド"
+          description={hint ? '例 2D6' : undefined}
+          errorMessage="式を確認してください"
+          aria-describedby="external"
+          render={(field) => <Input {...field} />}
         />
-      </Form>
+      </>
     );
   };
   const { rerender } = render(<Field hint />);
@@ -139,47 +121,44 @@ test('表示している説明とエラーだけを入力の読み上げ先に�
   await waitFor(() => expect(descriptions()).toEqual(['任意の式']));
 });
 
-test('入力の配置を誤ったときに壊れたIDのまま描画せず、必要な親を伝える', () => {
-  const Invalid = ({ noField }: { noField: boolean }) => {
-    const form = useForm({ defaultValues: { name: '' } });
+test('同じフォーム内の複数の入力は、それぞれのラベルと説明文に結び付く', () => {
+  const Fields = () => {
+    const { control } = useForm({ defaultValues: { name: '', memo: '' } });
     return (
-      <Form {...form}>
-        {noField ? (
-          <FormItem>
-            <FormLabel>名前</FormLabel>
-          </FormItem>
-        ) : (
-          <FormField control={form.control} name="name" render={() => <FormLabel>名前</FormLabel>} />
-        )}
-      </Form>
+      <>
+        <FormField
+          name="name"
+          label="名前"
+          description="表示に使う名前"
+          control={control}
+          render={(field) => <Input {...field} />}
+        />
+        <FormField
+          name="memo"
+          label="メモ"
+          description="自分用のメモ"
+          control={control}
+          render={(field) => <Input {...field} />}
+        />
+      </>
     );
   };
-  expect(() => render(<Invalid noField />)).toThrow(/<FormField>/);
-  expect(() => render(<Invalid noField={false} />)).toThrow(/<FormItem>/);
+  render(<Fields />);
+  const name = screen.getByRole('textbox', { name: '名前', description: '表示に使う名前' });
+  const memo = screen.getByRole('textbox', { name: 'メモ', description: '自分用のメモ' });
+  expect(name.id).not.toBe(memo.id);
 });
 
 test('説明文のないエラーは無効状態だけを伝え、空の読み上げ領域への参照を作らない', async () => {
   const FormWithError = () => {
     const form = useForm({ defaultValues: { name: '' } });
     return (
-      <Form {...form}>
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>表示名</FormLabel>
-              <FormControl>
-                <Input {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+      <>
+        <FormField control={form.control} name="name" label="表示名" render={(field) => <Input {...field} />} />
         <Button type="button" onClick={() => form.setError('name', { type: 'server' })}>
           送信
         </Button>
-      </Form>
+      </>
     );
   };
   render(<FormWithError />);

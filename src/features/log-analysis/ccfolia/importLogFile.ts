@@ -22,19 +22,11 @@ const parseContent = (name: string, content: string) => {
   }
 };
 
-const readFile = async (file: File) => {
-  try {
-    return await file.arrayBuffer();
-  } catch {
-    throw new LogImportError('read');
-  }
-};
-
 export const importLogFile = async (file: File, { maxBytes = MAX_LOG_FILE_BYTES } = {}): Promise<ImportedLogFile> => {
   const zip = /\.zip$/i.test(file.name);
   if (!zip && !isLogName(file.name)) throw new LogImportError('unsupported');
   if (file.size > maxBytes) throw new LogImportError('too-large');
-  const bytes = new Uint8Array(await readFile(file));
+  const bytes = new Uint8Array(await file.arrayBuffer());
   let sources: StructuredLog[][];
   if (zip) {
     const { unzip } = await import('fflate').catch(() => {

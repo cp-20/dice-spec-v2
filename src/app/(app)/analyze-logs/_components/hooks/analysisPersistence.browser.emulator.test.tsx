@@ -23,9 +23,9 @@ const firebase = setupFirebaseIntegration();
 const mount = async () => {
   const hook = renderHook(
     () => ({
-      ...useSaveAnalysis(generateAnalysisOgImage),
-      ...useUpdateAnalysis(generateAnalysisOgImage),
-      ...useDeleteAnalysis(),
+      saveAnalysis: useSaveAnalysis(generateAnalysisOgImage),
+      updateAnalysis: useUpdateAnalysis(generateAnalysisOgImage),
+      deleteAnalysis: useDeleteAnalysis(),
       currentUser: useFirebaseAuth().authUser,
     }),
     { wrapper: Provider },
@@ -54,7 +54,6 @@ test('原文を閉じた公開解析では、第三者は各出目の集計用�
   const payload = await analysisPayload(uid);
   const id = await act(async () => result.current.saveAnalysis(payload));
   expect(await count()).toBe(1);
-  expect(result.current.saving).toBe(false);
   await waitForImage(id, 'public');
   const image = await createImageBitmap(new Blob([await getBytes(imageRef(id))], { type: 'image/png' }));
   expect([image.width, image.height]).toEqual([1200, 630]);
@@ -119,9 +118,7 @@ test('限定公開・非公開と原文の公開を切り替え、改題・日�
   const sessionDate = Timestamp.fromMillis(1730000000000);
   await act(async () => result.current.updateAnalysis(id, { sessionDate }));
   expect(await read(id)).toMatchObject({ title: '改題', sessionDate });
-  expect(result.current.updating).toBe(false);
   await act(async () => result.current.deleteAnalysis(id));
-  expect(result.current.deleting).toBe(false);
   expect(await count()).toBe(0);
   await expect(read(id)).rejects.toMatchObject({ code: 'permission-denied' });
   await expect(getMetadata(recordsRef(uid, id))).rejects.toMatchObject({ code: 'storage/object-not-found' });
@@ -140,7 +137,6 @@ test('無料枠の上限で保存を拒否された場合は原文のアップ�
   expect(await firebase.storagePaths('analysis-records/' + firebase.uid())).toEqual([]);
   expect(await firebase.storagePaths('analysis-og-images')).toEqual([]);
   expect(await count()).toBe(3);
-  expect(result.current.saving).toBe(false);
 });
 
 test('全体集計が欠けた解析は保存前に拒否する', async () => {
@@ -152,7 +148,6 @@ test('全体集計が欠けた解析は保存前に拒否する', async () => {
     ).rejects.toThrow('All character result');
   });
   expect(await count()).toBe(0);
-  expect(result.current.saving).toBe(false);
 });
 
 test('共有画像が欠けていても非公開に変更でき、解析本体と原文を削除できる', async () => {
@@ -230,14 +225,12 @@ test('不正な解析の更新と、ログアウト後の削除はファイル�
   await act(async () => {
     await expect(result.current.updateAnalysis(id, { title: '更新' })).rejects.toThrow('Invalid or missing analysis');
   });
-  expect(result.current.updating).toBe(false);
   await act(async () => {
     await signOutWithGuard(getFirebaseAuth());
   });
   await act(async () => {
     await expect(result.current.deleteAnalysis(id)).rejects.toThrow('Sign in to delete an analysis');
   });
-  expect(result.current.deleting).toBe(false);
   expect(await read(id)).toMatchObject({ title: 42, visibilityLevel: 'public' });
 });
 
@@ -257,7 +250,6 @@ test('本体の保存と原文の後片付けがともに失敗した場合、�
       });
     });
   });
-  expect(result.current.saving).toBe(false);
   expect(await count()).toBe(3);
   const paths = await firebase.storagePaths(prefix);
   expect(paths).toHaveLength(1);
@@ -281,7 +273,6 @@ test('本体削除後にファイルの削除だけが失敗しても件数と�
   await withStorageDisconnected('DELETE', undefined, async () => {
     await act(async () => result.current.deleteAnalysis(id));
   });
-  expect(result.current.deleting).toBe(false);
   expect(await count()).toBe(0);
   expect(await firebase.exists('analyses/' + id)).toBe(false);
   const files = [recordsRef(owner, id), imageRef(id)];

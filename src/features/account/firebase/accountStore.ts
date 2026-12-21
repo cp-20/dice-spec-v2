@@ -4,8 +4,8 @@ import { withAtomEffect } from 'jotai-effect';
 import type { UserDocument } from '@/features/user/firebase/schema';
 import { toast } from '@/shared/components/ui/use-toast';
 import { authUserAtom, authUserLoadingAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { observePromise } from '@/shared/lib/observePromise';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { subscribeAfterLoad } from '@/shared/lib/subscribeAfterLoad';
 
 const readVersionAtom = atom(0);
 export const retryAccountAtom = atom(null, (_get, set) => set(readVersionAtom, (version) => version + 1));
@@ -28,7 +28,7 @@ const accountAtom = withAtomEffect(atom<Account>({ me: null, meLoading: true }),
     });
   };
 
-  return subscribeAfterLoad(
+  return observePromise(
     import('./accountSubscription'),
     ({ subscribeToAccount }) => subscribeToAccount(user, publish, fail),
     fail,

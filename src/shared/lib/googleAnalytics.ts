@@ -33,6 +33,10 @@ export const sendGoogleAnalyticsEvent = (event: string, input: EventInput = {}) 
   }
 };
 
+export const onGoogleAnalyticsLoad = () => {
+  window.googleAnalyticsLoaded = true;
+};
+
 export const sendEventBeforeNavigation = (event: string, parameters: EventParameters, navigate: () => void) => {
   if (!window.googleAnalyticsLoaded) {
     navigate();

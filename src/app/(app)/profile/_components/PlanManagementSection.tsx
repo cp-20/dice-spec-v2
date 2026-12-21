@@ -37,7 +37,7 @@ export const PlanManagementSection = ({ me }: { me: UserDocument }) => {
       return;
     }
 
-    void open(event.currentTarget, { createSession: createPortalSession, event: 'open_billing_portal', errorTitle });
+    open(event.currentTarget, { createSession: createPortalSession, event: 'open_billing_portal', errorTitle });
   };
 
   return (

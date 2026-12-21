@@ -1,9 +1,14 @@
 import { atom, type Setter } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 
-import { authUserAtom, authUserLoadingAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { authUserLoadingAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
-import { editorContentVersionAtom, formPortAtom, formSnapshotAtom } from './character-form/editorForm';
+import {
+  editorContentVersionAtom,
+  editorSessionAtom,
+  formPortAtom,
+  formSnapshotAtom,
+} from './character-form/editorForm';
 import { savingOperationsAtom, saveFeedbackAtom } from './character-save/saveOperation';
 import { navigationAtom } from './navigation/navigationGuard';
 import {
@@ -24,13 +29,12 @@ const clearAccountState = (set: Setter) => {
 };
 
 const authSessionAtom = withAtomEffect(previousUidStateAtom, (get, set) => {
-  const uid = get(authUserAtom)?.uid ?? null;
-  const form = get(formPortAtom);
-  if (get(authUserLoadingAtom)) return;
+  const { uid, form } = get(editorSessionAtom);
+  if (!form || get(authUserLoadingAtom)) return;
   const previousUid = get(previousUidStateAtom);
   set(previousUidStateAtom, uid);
   if (previousUid == null || previousUid === uid) return;
-  if (form) resetEditorToNew(set, form);
+  resetEditorToNew(set, form);
   clearAccountState(set);
 });
 

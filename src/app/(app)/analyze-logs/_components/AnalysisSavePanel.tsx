@@ -12,7 +12,7 @@ import {
 import { Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import type { FC, MouseEventHandler } from 'react';
-import { useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { useMeStore } from '@/features/account/firebase/accountStore';
@@ -58,7 +58,7 @@ const formatDate = (date: Date): string => {
 export const AnalysisSavePanel: FC = () => {
   const { logFiles, sessionId } = useLogFiles();
   const ownerUid = useFirebaseAuth().authUser?.uid;
-  const firstFile = logFiles[0]?.name ?? '';
+  const firstFile = logFiles[0].name;
   // 追加時は入力を保ち、別の卓や所有者にタイトルや公開範囲を引き継がない。
   return <AnalysisSaveForm key={JSON.stringify([sessionId, ownerUid])} ownerUid={ownerUid} firstFile={firstFile} />;
 };
@@ -70,14 +70,13 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
     { value: 'public', label: '公開', icon: IconLockOpen },
   ];
 
-  const [saving, setSaving] = useState(false);
   const router = useRouter();
   const { system, result } = useLogAnalysis();
-  const { saveAnalysis } = useSaveAnalysis(generateAnalysisOgImage);
+  const saveAnalysis = useSaveAnalysis(generateAnalysisOgImage);
   const { me } = useMeStore();
 
   const [visibility, setVisibility] = useState<AnalysisVisibilityLevel>('private');
-  const [editedTitle, setTitle] = useState<string | null>(null);
+  const [editedTitle, setEditedTitle] = useState<string | null>(null);
   const title = editedTitle ?? titleFromLogFileName(firstFile);
   const [showRecordDetails, setShowRecordDetails] = useState(true);
   const [sessionDate, setSessionDate] = useState(() => formatDate(new Date()));
@@ -88,6 +87,35 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
   const limitReached = !isPro && savedCount >= SAVE_ANALYSIS_LIMIT_FREE;
   const sessionDateValue = new Date(sessionDate);
 
+  // 保存中も、成功して遷移を待つ間も、同じ解析を二重に送れない。
+  const [saved, submit, pending] = useActionState(
+    async (_saved: boolean, { button, payload }: { button: HTMLButtonElement; payload: SaveAnalysisPayload }) => {
+      try {
+        const analysisId = await saveAnalysis(payload);
+        sendGoogleAnalyticsEvent('save_analysis', {
+          visibility: payload.visibilityLevel,
+          show_record_details: payload.showRecordDetails,
+          plan: payload.owner.plan,
+        });
+        // 別の卓を開いたり画面を離れたりした後で、前の保存先へ移動しない。
+        if (button.isConnected) router.push(`/analyze-logs/${analysisId}`);
+        return true;
+      } catch (err) {
+        console.error(err);
+        captureClientException(err);
+        if (button.isConnected) {
+          toast({
+            title: '保存に失敗しました',
+            description: '保存中にエラーが発生しました。時間をおいて再度お試しください。',
+            variant: 'destructive',
+          });
+        }
+        return false;
+      }
+    },
+    false,
+  );
+  const saving = pending || saved;
   const canSave =
     ownerUid !== undefined &&
     me?.id === ownerUid &&
@@ -98,44 +126,22 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
     !Number.isNaN(sessionDateValue.getTime()) &&
     title.trim() !== '';
 
-  const handleSave: MouseEventHandler<HTMLButtonElement> = async ({ currentTarget }) => {
-    if (!canSave) return;
+  const handleSave: MouseEventHandler<HTMLButtonElement> | undefined = canSave
+    ? ({ currentTarget: button }) => {
+        const payload: SaveAnalysisPayload = {
+          title: title.trim(),
+          ownerUid,
+          owner: toPublicUser(me),
+          systemId: system,
+          showRecordDetails,
+          characterResults: result.results,
+          visibilityLevel: visibility,
+          sessionDate: Timestamp.fromDate(sessionDateValue),
+        };
 
-    setSaving(true);
-
-    try {
-      const payload: SaveAnalysisPayload = {
-        title: title.trim(),
-        ownerUid,
-        owner: toPublicUser(me),
-        systemId: system,
-        showRecordDetails,
-        characterResults: result.results,
-        visibilityLevel: visibility,
-        sessionDate: Timestamp.fromDate(sessionDateValue),
-      };
-
-      const analysisId = await saveAnalysis(payload);
-      sendGoogleAnalyticsEvent('save_analysis', {
-        visibility,
-        show_record_details: showRecordDetails,
-        plan: me.plan,
-      });
-      // 別の卓を開いたり画面を離れたりした後で、前の保存先へ移動しない。
-      if (currentTarget.isConnected) router.push(`/analyze-logs/${analysisId}`);
-    } catch (err) {
-      console.error(err);
-      captureClientException(err);
-      if (!currentTarget.isConnected) return;
-      toast({
-        title: '保存に失敗しました',
-        description: '保存中にエラーが発生しました。時間をおいて再度お試しください。',
-        variant: 'destructive',
-      });
-      // 成功時は詳細画面へ移るまで保存中のままにし、遷移待ちの間の二重保存を防ぐ。
-      setSaving(false);
-    }
-  };
+        startTransition(() => submit({ button, payload }));
+      }
+    : undefined;
 
   return (
     <ContainerSection label="保存と公開" className="space-y-4">
@@ -167,7 +173,7 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
               <Input
                 id="analysis-title"
                 value={title}
-                onChange={(event) => setTitle(event.target.value)}
+                onChange={(event) => setEditedTitle(event.target.value)}
                 placeholder="シナリオ名など"
               />
             </div>
