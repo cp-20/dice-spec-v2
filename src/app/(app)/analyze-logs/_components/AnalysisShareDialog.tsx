@@ -7,6 +7,7 @@ import { DialogContent } from '@/shared/components/ui/dialog';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
+import { observePromise } from '@/shared/lib/observePromise';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
 import { generateAnalysisOgImage } from './generateAnalysisOgImage';
@@ -23,19 +24,20 @@ type Preview = {
 const usePreview = (result: DiceResultForCharacter, title: string) => {
   const [preview, setPreview] = useState<Preview>();
   useEffect(() => {
-    let active = true;
-    const timeout = window.setTimeout(async () => {
-      try {
-        const image = await generateAnalysisOgImage(result, title);
-        if (active) setPreview({ result, title, image });
-      } catch (error) {
-        captureClientException(error);
-        if (active) setPreview({ result, title, image: null });
-      }
+    let stop: (() => void) | undefined;
+    const timeout = window.setTimeout(() => {
+      stop = observePromise(
+        generateAnalysisOgImage(result, title),
+        (image) => setPreview({ result, title, image }),
+        (error) => {
+          captureClientException(error);
+          setPreview({ result, title, image: null });
+        },
+      );
     }, 300);
     return () => {
-      active = false;
       window.clearTimeout(timeout);
+      stop?.();
     };
   }, [result, title]);
   // 入力直後から再生成完了まで、前の画像で投稿できないようにする。
@@ -64,11 +66,13 @@ const AnalysisShareForm = ({ result, onClose }: Props) => {
   const image = usePreview(result, scenarioName);
   const { isSharingImage, shareImage } = useShareAnalysisResultImage();
   const disabled = isSharingImage || !image;
-  const share = (target: ShareDestination) => {
-    if (!image || isSharingImage) return;
-    setDestination(target);
-    shareImage(target, result.summary, image, onClose);
-  };
+  const share = (target: ShareDestination) =>
+    disabled
+      ? undefined
+      : () => {
+          setDestination(target);
+          shareImage(target, result.summary, image, onClose);
+        };
 
   return (
     <div className="space-y-6">
@@ -98,7 +102,7 @@ const AnalysisShareForm = ({ result, onClose }: Props) => {
         />
       )}
       <div className="flex">
-        <Button className="flex-1 rounded-r-none" onClick={() => share(destination)} disabled={disabled}>
+        <Button className="flex-1 rounded-r-none" onClick={share(destination)} disabled={disabled}>
           {isSharingImage && <IconLoader className="animate-spin size-5" />}
           {destination}でシェア
         </Button>
@@ -117,7 +121,7 @@ const AnalysisShareForm = ({ result, onClose }: Props) => {
               variant="ghost"
               className="w-full justify-start"
               disabled={disabled}
-              onClick={() => share(otherDestination)}
+              onClick={share(otherDestination)}
             >
               {otherDestination}でシェア
             </Button>

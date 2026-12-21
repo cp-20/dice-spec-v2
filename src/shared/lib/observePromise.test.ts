@@ -1,9 +1,9 @@
-import { subscribeAfterLoad } from './subscribeAfterLoad';
+import { observePromise } from './observePromise';
 
 test('読み込みを待つ間に購読をやめたら、イベントを受け取らない', async () => {
   const source = Promise.withResolvers<EventTarget>();
   const events: string[] = [];
-  const unsubscribe = subscribeAfterLoad(
+  const unsubscribe = observePromise(
     source.promise,
     (target) => {
       events.push('購読開始');
@@ -21,7 +21,7 @@ test('読み込み後にだけイベントを受け取り、購読をやめた�
   const target = new EventTarget();
   const events: string[] = [];
   const source = Promise.resolve(target);
-  const stop = subscribeAfterLoad(
+  const stop = observePromise(
     source,
     (channel) => {
       const receive = ({ type }: Event) => events.push(type);
@@ -42,7 +42,7 @@ test.each([false, true])('読み込みの失敗は購読中だけ通知する (�
   const error = new Error('読み込めません');
   const errors: unknown[] = [];
   const source = Promise.reject(error);
-  const stop = subscribeAfterLoad(
+  const stop = observePromise(
     source,
     () => {
       throw new Error('購読できない');

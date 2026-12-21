@@ -3,8 +3,8 @@ import { atom, type Atom } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 
 import { asError } from '@/shared/lib/clientException';
+import { observePromise } from '@/shared/lib/observePromise';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { subscribeAfterLoad } from '@/shared/lib/subscribeAfterLoad';
 
 import type { CcfoliaCharacterDocument } from './schema';
 
@@ -59,7 +59,7 @@ export const createCcfoliaCharactersQueryAtoms = (authUserAtom: AuthUserAtom) =>
       });
     };
 
-    const unsubscribe = subscribeAfterLoad(
+    const unsubscribe = observePromise(
       import('./queries'),
       ({ watchFirstPage }) =>
         watchFirstPage(
@@ -183,7 +183,7 @@ export const createCcfoliaCharacterQueryAtom = (authUserAtom: AuthUserAtom, char
       });
     };
 
-    const unsubscribe = subscribeAfterLoad(
+    const unsubscribe = observePromise(
       import('./queries'),
       ({ watchCharacter }) =>
         watchCharacter(

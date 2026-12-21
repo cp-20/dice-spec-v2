@@ -5,6 +5,7 @@ import { atomFamily } from 'jotai-family';
 import { asError } from '@/shared/lib/clientException';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { observePromise } from '@/shared/lib/observePromise';
 
 import { downloadAnalysisRecordsFromStorage } from './analysisRecordsStorage';
 import { canReadAnalysisRecords } from './privacy';
@@ -41,23 +42,18 @@ export const analysisRecordsAtomFamily = atomFamily((id: string | undefined) => 
       return;
     }
     set(state, initialState);
-    let active = true;
-    downloadAnalysisRecordsFromStorage(getFirebaseStorage(), ownerUid, id).then(
-      (records) => {
-        if (active) set(state, { records, loading: false, error: null });
-      },
-      (reason: unknown) => {
-        if (active)
-          set(state, {
-            records: null,
-            loading: false,
-            error: asError(reason, 'Failed to load analysis records'),
-          });
-      },
+    const stop = observePromise(
+      downloadAnalysisRecordsFromStorage(getFirebaseStorage(), ownerUid, id),
+      (records) => set(state, { records, loading: false, error: null }),
+      (reason) =>
+        set(state, {
+          records: null,
+          loading: false,
+          error: asError(reason, 'Failed to load analysis records'),
+        }),
     );
     return () => {
-      // 認証変更・非公開化・画面離脱の前に開始された読み取りは、完了しても表示しない。
-      active = false;
+      stop();
       set(state, initialState);
     };
   });
