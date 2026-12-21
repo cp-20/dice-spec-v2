@@ -17,7 +17,7 @@ export const SimpleDiceInput: FC = () => {
   const { input, changeCount, rollInput } = useSimpleDiceInput();
 
   return (
-    <div className="grid auto-rows-[3rem] grid-cols-3 gap-3 @max-xs:grid-cols-2 @max-[16rem]:grid-cols-1">
+    <div className="grid auto-rows-[3rem] grid-cols-1 gap-2 @min-[16rem]:grid-cols-2 @min-[17rem]:grid-cols-[1fr_1fr_auto] @xs:grid-cols-3 @xs:gap-3">
       <div className="flex items-center rounded-md border">
         <Button
           variant="ghost"
@@ -42,7 +42,7 @@ export const SimpleDiceInput: FC = () => {
         </Button>
       </div>
       <FacesSelect />
-      <Button className="h-full text-base font-semibold @max-xs:col-span-full" onClick={rollInput}>
+      <Button className="h-full px-3 text-base font-semibold @max-[17rem]:col-span-full" onClick={rollInput}>
         振る
       </Button>
     </div>

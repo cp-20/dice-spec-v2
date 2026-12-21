@@ -35,7 +35,7 @@ export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }
     >
       <TabsList
         className={clsx(
-          'relative mb-8 h-auto min-h-10 before:absolute before:inset-y-1 before:left-1 before:w-[calc(50%-0.25rem)] before:rounded-sm before:bg-white motion-safe:before:transition-transform before:ease-out-quint',
+          'relative mb-4 sm:mb-8 h-auto min-h-10 before:absolute before:inset-y-1 before:left-1 before:w-[calc(50%-0.25rem)] before:rounded-sm before:bg-white motion-safe:before:transition-transform before:ease-out-quint',
           value === 'simple' && 'before:translate-x-0',
           value === 'advanced' && 'before:translate-x-full',
         )}

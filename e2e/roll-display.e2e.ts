@@ -25,6 +25,16 @@ test('初めて開くときもモードを往復するときもパネルが横�
   expect(await page.locator('[data-page-scroll]').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
+test('初期表示で320×568では「振る」、360×640では6種のクイック入力も画面に収まる', async ({ page }) => {
+  await page.goto('/dice');
+  const roll = page.getByRole('button', { name: '振る', exact: true });
+  await expect.soft(roll).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 360, height: 640 });
+  const presets = page.getByRole('button', { name: /^\d+D\d+$/ });
+  await expect(presets).toHaveCount(6);
+  for (const preset of await presets.all()) await expect(preset).toBeInViewport({ ratio: 1 });
+});
+
 for (const width of [320, 1366]) {
   test(`幅${width}pxで出目と履歴と操作欄の中心が揃い、振っても操作位置がずれない`, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
