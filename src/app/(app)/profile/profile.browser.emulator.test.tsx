@@ -45,7 +45,24 @@ const mount = async (overrides: Record<string, unknown> = {}) => {
 };
 afterEach(cleanup);
 
-test('表示名の入力検証と旧形式の解析を含む同期、空欄の代替表示、ログアウト', async () => {
+test('表示名の文字数エラーは空欄・空白のみ・101文字以上のときにだけ入力欄で伝える', async () => {
+  await mount({ name: '探索者' });
+  const error = '1〜100文字で入力してください';
+  expect(screen.queryByText(/1〜100文字/)).toBeNull();
+  for (const value of ['', '　 ', 'あ'.repeat(101)]) {
+    changeName(value);
+    expect(screen.getByRole('alert').textContent).toBe(error);
+    expect(screen.getByRole('textbox', { name: '表示名', description: error })).toBe(nameInput());
+    expect(nameInput().getAttribute('aria-invalid')).toBe('true');
+    expect(save().disabled).toBe(true);
+  }
+  changeName('　旅 ');
+  expect(screen.queryByText(error)).toBeNull();
+  expect(nameInput().hasAttribute('aria-describedby')).toBe(false);
+  expect(save().disabled).toBe(false);
+});
+
+test('既存の空欄は代替名で表示し、保存時に前後の空白を除いて旧形式の解析にも反映する', async () => {
   const uid = firebase.uid();
   await firebase.seed('analyses/legacy', analysisDoc('legacy', uid));
   await mount({ name: '　', avatarUrl: null, analysisCount: 1 });
@@ -60,11 +77,6 @@ test('表示名の入力検証と旧形式の解析を含む同期、空欄の�
   expect(await screen.findByText('ユーザー')).toBeTruthy();
   expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'プロフィール' }).pathname).toBe('/profile');
   fireEvent.keyDown(document, { key: 'Escape' });
-  for (const name of ['', '　 ', 'あ'.repeat(101)]) {
-    changeName(name);
-    expect(nameInput().getAttribute('aria-invalid')).toBe('true');
-    expect(save().disabled).toBe(true);
-  }
   const name = '🎲'.repeat(100);
   changeName('　' + name + ' ');
   expect(save().disabled).toBe(false);
