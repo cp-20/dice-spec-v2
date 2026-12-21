@@ -1,5 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import {
+  activateNavigationSnapshot,
+  commitClientNavigationState,
+  createClientNavigationRenderSnapshot,
+  getClientNavigationRenderContext,
+} from 'vinext/shims/navigation';
 
 import { click } from '@/test/browserActions';
 import { BrowserRouter } from '@/test/BrowserApp';
@@ -79,6 +85,33 @@ test('履歴移動でパスや検索条件がすぐに反映されたら、遅�
   expect(location.search).toBe('');
   expect(screen.getByText('/dice?')).toBeTruthy();
   expect(indicator()).toBeNull();
+});
+
+test('戻る先の描画が遅い間だけ現在の本文と進捗を表示し、描画後は待機表示を消す', async () => {
+  history.pushState(null, '', '/expect');
+  const Snapshot = getClientNavigationRenderContext()!;
+  const displayed = createClientNavigationRenderSnapshot(location.href, {});
+  activateNavigationSnapshot();
+  const page = (snapshot: typeof displayed | null) => (
+    <BrowserRouter>
+      <Snapshot value={snapshot}>
+        <NavigationProgress />
+        <CurrentPage />
+      </Snapshot>
+    </BrowserRouter>
+  );
+  const view = render(page(displayed));
+  try {
+    await traverse(-1);
+    expect(location.pathname).toBe('/dice');
+    expect(screen.getByText('/expect?')).toBeTruthy();
+    expect(indicator()).toBeTruthy();
+  } finally {
+    act(() => commitClientNavigationState(undefined, { releaseSnapshot: true }));
+  }
+  view.rerender(page(null));
+  expect(screen.getByText('/dice?')).toBeTruthy();
+  await waitFor(() => expect(indicator()).toBeNull());
 });
 
 test('同じURLをリンクで開くと本文は先頭に戻り、戻る・進むでは履歴ごとに位置を復元する', async () => {
