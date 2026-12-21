@@ -63,7 +63,12 @@ export async function* migrateAnalysisImages({ target, apply }: Options, pageSiz
       const url = `${objects}/${encodeURIComponent(file.name)}/copyTo/b/${bucket}/o/${encoded}?${conditions}`;
       const response = await request(url, {
         method: 'POST',
-        body: JSON.stringify({ cacheControl: 'private, no-store', metadata: { visibilityLevel } }),
+        // Cloud Storage はコピー先のメタデータを指定すると、元の Content-Type を引き継がない。
+        body: JSON.stringify({
+          contentType: file.contentType,
+          cacheControl: 'private, no-store',
+          metadata: { visibilityLevel },
+        }),
       });
       if (!matches(await response.json())) throw new Error(`コピー後の画像を照合できませんでした (${file.name})`);
     }
