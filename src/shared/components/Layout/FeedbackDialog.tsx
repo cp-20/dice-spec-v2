@@ -20,9 +20,9 @@ export const FeedbackDialog = () => {
       <DialogContent
         className="sm:max-w-2xl"
         title="フィードバック"
-        description="「ここをこういう風に改善して欲しい！」「なんかバグった」「この機能が欲しい！」といったフィードバックをお寄せください (なるべく具体的に書いてもらえると嬉しいです！)"
+        description="不具合の報告には、直前の操作もお書きください。"
       >
-        <FeedbackForm hideHeader onSubmitted={() => setOpen(false)} />
+        <FeedbackForm hideLabel onSubmitted={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );

@@ -11,7 +11,7 @@ import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 import { sendFeedback } from '@/shared/lib/webhook';
 
-export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean; onSubmitted?: () => void }) => {
+export const FeedbackForm = ({ hideLabel, onSubmitted }: { hideLabel?: boolean; onSubmitted?: () => void }) => {
   const id = useId();
   const [feedback, setFeedback] = useState('');
   const [sending, startSending] = useTransition();
@@ -30,8 +30,6 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
         });
         toast({
           title: 'フィードバックを送信しました！',
-          description: 'フィードバックを送信していただきありがとうございます！',
-          variant: 'default',
         });
         sendGoogleAnalyticsEvent('submit_feedback');
         // 送信中に閉じて開き直した別のダイアログを閉じない。
@@ -52,37 +50,26 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
   };
 
   return (
-    <form onSubmit={feedbackSubmitHandler}>
-      {!hideHeader && (
-        <div>
-          <div className="text-lg font-bold">フィードバック</div>
-          <div className="text-sm text-slate-500 mt-1 mb-2">
-            「ここをこういう風に改善して欲しい！」「なんかバグった」「この機能が欲しい！」といったフィードバックをお寄せください
-            (なるべく具体的に書いてもらえると嬉しいです！)
-          </div>
-        </div>
-      )}
-      <div className="grid grid-cols-1 gap-4 pb-4">
-        <div className="space-y-6">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={id + '-name'}>名前 (任意)</Label>
-            <Input id={id + '-name'} name="name" disabled={sending} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor={id + '-feedback'}>フィードバック</Label>
-            <Textarea
-              id={id + '-feedback'}
-              value={feedback}
-              disabled={sending}
-              onChange={(e) => setFeedback(e.currentTarget.value)}
-              required
-              className="field-sizing-content"
-            />
-          </div>
-        </div>
+    <form className="flex flex-col gap-4" onSubmit={feedbackSubmitHandler}>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={id + '-feedback'} className={hideLabel ? 'sr-only' : 'text-lg font-bold'}>
+          フィードバック
+        </Label>
+        <Textarea
+          id={id + '-feedback'}
+          value={feedback}
+          disabled={sending}
+          onChange={(e) => setFeedback(e.currentTarget.value)}
+          required
+          className="field-sizing-content min-h-24"
+        />
       </div>
-      <div className="flex justify-end">
-        <Button type="submit" disabled={disabled}>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-0 grow basis-36 flex-col gap-2">
+          <Label htmlFor={id + '-name'}>名前 (任意)</Label>
+          <Input id={id + '-name'} name="name" disabled={sending} />
+        </div>
+        <Button type="submit" disabled={disabled} className="ml-auto min-h-10 px-5">
           送信
         </Button>
       </div>

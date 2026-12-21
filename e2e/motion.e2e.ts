@@ -125,7 +125,7 @@ test('動きを減らす設定では出目と合計をすぐに表示し、画�
   await checkpoint('ログの絞り込み');
 });
 
-test('横向きの小画面で長い文章を入力してもダイアログをスクロールして送信と閉じる操作に届く', async ({
+test('横向きのフィードバックは本文から入力でき、短文では送信まで表示し、長文でも送信と閉じる操作に届く', async ({
   page,
   checkpoint,
 }) => {
@@ -134,10 +134,26 @@ test('横向きの小画面で長い文章を入力してもダイアログを�
   await feedback.click();
   const dialog = page.getByRole('dialog', { name: 'フィードバック' });
   await expect(dialog).toBeVisible();
-  await checkpoint('ダイアログ');
-  await dialog.getByLabel('フィードバック', { exact: true }).fill('動作確認のための入力です。\n'.repeat(24));
-  await checkpoint('入力後');
+  const body = dialog.getByLabel('フィードバック', { exact: true });
+  const name = dialog.getByLabel('名前 (任意)');
   const send = dialog.getByRole('button', { name: '送信' });
+  await expect(body).toBeFocused();
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await body.fill('出目の表示が見やすいです');
+  await expect(send).toBeEnabled();
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await body.press('Tab');
+  await expect(name).toBeFocused();
+  await name.press('Tab');
+  await expect(send).toBeFocused();
+  const input = (await name.boundingBox())!;
+  const button = (await send.boundingBox())!;
+  expect(input.x + input.width).toBeLessThanOrEqual(button.x);
+  expect(input.y).toBeLessThan(button.y + button.height);
+  expect(button.y).toBeLessThan(input.y + input.height);
+  await checkpoint('短文');
+  await body.fill('動作確認のための入力です。\n'.repeat(24));
+  await checkpoint('長文');
   await send.scrollIntoViewIfNeeded();
   await expect.soft(send).toBeInViewport({ ratio: 1 });
   await expect.soft(dialog.getByRole('heading', { name: 'フィードバック' })).toBeInViewport({ ratio: 1 });
