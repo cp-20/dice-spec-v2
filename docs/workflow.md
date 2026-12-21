@@ -13,13 +13,22 @@
 ## 完了条件
 
 - 依頼された動作・成果物を満たし、仮実装や依頼範囲内の未対応事項が残っていない。
-- コードや設定を変更した場合は、CIと同じ品質チェック（`pnpm lint`、`pnpm stylelint`、`pnpm typecheck`、`pnpm format:check`、`pnpm test`）を通す。
+- コードや設定を変更した場合は、CIと同じ品質チェック (`pnpm lint`、`pnpm stylelint`、`pnpm typecheck`、`pnpm format:check`、`pnpm test`) を通す。
+- [テストガイド](testing.md) に沿って変更した仕様と失敗時の挙動を検証する。保存形式や権限を変える場合は、既存データを読めること、移行のタイミング、再実行の結果も確認する。
 - 変更の影響に応じた検証を実施し、変更に起因する不具合を修正して該当する検証を通している。UIの動作変更では対象の操作から表示結果まで確認する。文章だけの変更では内容・参照先・書式を確認し、アプリのテストやビルドは不要。
 - 最終差分を確認し、無関係な変更や作業前から存在した他者の変更を混ぜていない。設計意図や責務境界が変わる場合は、対応するドキュメントも整合している。
 - PR作成・公開・デプロイまで依頼されている場合は、その到達点と結果を確認している。承認や外部環境が必要で進められない場合は、完了とはせず未完了部分と必要な対応を明示する。
 - 最終報告に変更結果、検証結果、残る制約を記載する。検証できなかった項目は、理由と未確認の範囲を区別して伝える。
 
 ## デプロイ
+
+アプリが必要とする権限を [Firestore Rules](../firebase/firestore.rules) と [Storage Rules](../firebase/storage.rules) で確認し、旧クライアントと互換のあるルールを先に反映する。
+互換性を保てない変更は、旧形式を読み取れる期間と移行手順を決めてから公開する。
+
+StripeのWebhookの送信先は `/api/stripe/webhook` とする。
+対象のイベントは [受信処理](../src/features/stripe/server/webhook.ts) と照合する。
+遅延決済を利用する場合は `checkout.session.completed` に加えて `checkout.session.async_payment_succeeded` と `checkout.session.async_payment_failed` も受け取る。
+再配信の確認には [同時配信と失敗時のテスト](../src/features/stripe/server/webhook.emulator.test.ts) を使う。
 
 `pnpm deploy` は、稼働中の本番シークレットを新バージョンへ継承し、検証後にトラフィックを切り替える。
 

@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid';
 import { useCallback, useTransition } from 'react';
 
 import { toast } from '@/shared/components/ui/use-toast';
-import { getFirebaseStorage } from '@/shared/lib/firebase/client';
+import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { SHARED_IMAGE_SCOPES } from '@/shared/lib/firebase/storage/paths';
 import { uploadSharedImageToStorage } from '@/shared/lib/firebase/storage/sharedImages';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';

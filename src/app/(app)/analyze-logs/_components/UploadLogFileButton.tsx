@@ -6,8 +6,8 @@ import { type FC, useCallback, useRef } from 'react';
 import { Button } from '@/shared/components/ui/button';
 import { toast } from '@/shared/components/ui/use-toast';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
+import { useDropzone } from '@/shared/lib/useDropzone';
 
-import { useDropzone } from './hooks/useDropzone';
 import { useLogFiles } from './hooks/useLogAnalysis';
 
 const uploadErrors = {

@@ -7,7 +7,8 @@ import {
   createDefaultCcfoliaEditorCharacter,
   toCcfoliaCharacterData,
 } from '@/features/ccfolia/model';
-import { getFirebaseAuth, getFirebaseFirestore } from '@/shared/lib/firebase/client';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';

@@ -280,7 +280,7 @@ test.describe('チャンク通信の制御', () => {
   // Service Worker経由の通信はpage.routeで遮断できない。
   test.use({ serviceWorkers: 'block' });
 
-  test('認証チャンクがオフラインで失敗してもダイス操作を維持し、再読み込みで復旧する', async ({ page }) => {
+  test('認証の読み込みに失敗してもダイス操作を維持し、履歴を残して認証だけを再試行できる', async ({ page }) => {
     test.setTimeout(60_000);
     const authChunk = Promise.withResolvers<string>();
     const disconnect = Promise.withResolvers<void>();
@@ -297,7 +297,7 @@ test.describe('チャンク通信の制御', () => {
         await disconnect.promise;
         await route.abort('internetdisconnected');
       } else {
-        await route.fulfill({ response });
+        await route.continue();
       }
     });
     await openAdvanced(page);
@@ -311,8 +311,8 @@ test.describe('チャンク通信の制御', () => {
     offline = true;
     await page.context().setOffline(true);
     disconnect.resolve();
-    const reload = page.getByRole('banner').getByRole('button', { name: '再読み込み', exact: true });
-    await expect(reload).toBeVisible();
+    const retry = page.getByRole('banner').getByRole('button', { name: '認証を読み込めませんでした。再試行' });
+    await expect(retry).toBeVisible();
     await page.unrouteAll({ behavior: 'wait' });
     await page.getByRole('button', { name: '1D6', exact: true }).click();
     await expect(results).toHaveCount(2);
@@ -321,10 +321,10 @@ test.describe('チャンク通信の制御', () => {
     await expect(results).toHaveCount(2);
 
     await page.context().setOffline(false);
-    const [response] = await Promise.all([page.waitForResponse(authChunkUrl), reload.click()]);
+    const [response] = await Promise.all([page.waitForResponse(authChunkUrl), retry.click()]);
     expect(response.ok()).toBe(true);
-    await expect(reload).toHaveCount(0);
-    await page.getByRole('tab', { name: 'アドバンスド', exact: true }).click();
+    await expect(retry).toHaveCount(0);
+    await expect(results).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'DiceBot', exact: true })).toHaveAttribute('aria-busy', 'false');
   });
 

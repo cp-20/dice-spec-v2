@@ -3,8 +3,9 @@ import { atom } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 import { atomFamily } from 'jotai-family';
 
-import { getFirebaseFirestore, getFirebaseStorage } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
+import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import { downloadAnalysisRecordsFromStorage } from './analysisRecordsStorage';

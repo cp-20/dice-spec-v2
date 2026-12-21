@@ -15,8 +15,8 @@ import { atom, useAtom, useSetAtom } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 import { atomFamily } from 'jotai-family';
 
-import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import { ALL_SYSTEM_ID, type AnalysisSort, type AnalysisSystemFilter } from '../query';
 import {

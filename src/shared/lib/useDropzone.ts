@@ -39,6 +39,8 @@ export const useDropzone = <Element = HTMLElement>(dropHandler: DropHandler) => 
   const handleInputChange: ChangeEventHandler<HTMLInputElement> = useCallback(
     (e) => {
       const files = Array.from(e.target.files ?? []);
+      // 同じファイルを修正して選び直したときにも change が発火するようにする。
+      e.target.value = '';
       if (files.length === 0) return;
 
       dropHandler(files);

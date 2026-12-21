@@ -19,8 +19,8 @@ import {
   type CcfoliaCharacterData,
   ccfoliaCharacterDataSchema,
 } from '@/features/ccfolia/model';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/client';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import { CcfoliaCharacterConflictError, CcfoliaCharacterLimitError, CcfoliaCharacterNotFoundError } from './errors';
 import {

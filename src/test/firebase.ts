@@ -5,7 +5,8 @@ import { deleteUser, signInAnonymously } from 'firebase/auth';
 import { terminate } from 'firebase/firestore';
 
 import { clientEnv } from '@/shared/lib/env';
-import { getFirebaseAuth, getFirebaseFirestore } from '@/shared/lib/firebase/client';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import config from '../../firebase/firebase-integration.json';
 import firestoreRules from '../../firebase/firestore.rules?raw';

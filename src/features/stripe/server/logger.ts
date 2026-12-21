@@ -1,6 +1,6 @@
 import { after } from 'next/server';
 
-import { runtimeEnv } from '@/shared/lib/env';
+import { runtimeEnv, testEnv } from '@/shared/lib/env';
 
 type StripeLogLevel = 'info' | 'success' | 'error' | 'warning';
 
@@ -11,7 +11,7 @@ type StripeLog = {
   notify?: boolean;
   userId?: string;
   details?: Record<string, unknown>;
-  error?: Error | unknown;
+  error?: unknown;
 };
 
 const DISCORD_MAX_CONTENT_LENGTH = 2000;
@@ -19,39 +19,12 @@ const DISCORD_MAX_TITLE_LENGTH = 256;
 const DISCORD_MAX_DESCRIPTION_LENGTH = 4096;
 const MAX_ERROR_MESSAGE_LENGTH = 240;
 
-const getLevelColor = (level: StripeLogLevel): number => {
-  switch (level) {
-    case 'success':
-      return 0x28a745; // Green
-    case 'error':
-      return 0xdc3545; // Red
-    case 'warning':
-      return 0xffc107; // Yellow
-    case 'info':
-      return 0x007bff; // Blue
-    default: {
-      const _: never = level;
-      return 0x6c757d; // Gray
-    }
-  }
-};
-
-const getLevelEmoji = (level: StripeLogLevel): string => {
-  switch (level) {
-    case 'success':
-      return '✅';
-    case 'error':
-      return '❌';
-    case 'warning':
-      return '⚠️';
-    case 'info':
-      return 'ℹ️';
-    default: {
-      const _: never = level;
-      return '';
-    }
-  }
-};
+const levels = {
+  success: { color: 0x28a745, emoji: '✅' },
+  error: { color: 0xdc3545, emoji: '❌' },
+  warning: { color: 0xffc107, emoji: '⚠️' },
+  info: { color: 0x007bff, emoji: 'ℹ️' },
+} as const satisfies Record<StripeLogLevel, { color: number; emoji: string }>;
 
 const truncate = (value: string, maxLength: number): string => {
   if (value.length <= maxLength) {
@@ -69,7 +42,7 @@ const stringifyJson = (value: unknown): string => {
   }
 };
 
-const getErrorSummary = (error: Error | unknown): Record<string, unknown> => {
+const getErrorSummary = (error: unknown): Record<string, unknown> => {
   if (error instanceof Error) {
     return {
       name: truncate(error.name, MAX_ERROR_MESSAGE_LENGTH),
@@ -199,6 +172,23 @@ const postDiscordWebhook = async (
   }
 };
 
+export const stripeLogMessages = (log: StripeLog, timestamp: string) => {
+  const audit = { content: buildAuditContent(log, timestamp) };
+  if (!log.notify && log.level !== 'error') return { audit };
+  const { color, emoji } = levels[log.level];
+  const notification = {
+    embeds: [
+      {
+        title: truncate(`${emoji} ${log.message}`, DISCORD_MAX_TITLE_LENGTH),
+        description: buildNotificationDescription(log),
+        color,
+        timestamp,
+      },
+    ],
+  };
+  return { audit, notification };
+};
+
 /**
  * ログ送信の失敗で Stripe の処理を止めない。
  */
@@ -214,31 +204,12 @@ export const sendStripeLog = async (log: StripeLog) => {
 
   console.log(`[Stripe][${log.level}]`, consolePayload);
 
-  const requests = [
-    postDiscordWebhook(
-      () => runtimeEnv.stripe.auditDiscordWebhookUrl,
-      { content: buildAuditContent(log, timestamp) },
-      'audit',
-    ),
-  ];
-
-  if (log.notify || log.level === 'error') {
-    requests.push(
-      postDiscordWebhook(
-        () => runtimeEnv.stripe.discordWebhookUrl,
-        {
-          embeds: [
-            {
-              title: truncate(`${getLevelEmoji(log.level)} ${log.message}`, DISCORD_MAX_TITLE_LENGTH),
-              description: buildNotificationDescription(log),
-              color: getLevelColor(log.level),
-              timestamp,
-            },
-          ],
-        },
-        'notification',
-      ),
-    );
+  // テスト中の通知先はローカルの受信サービスに限定する。
+  if (testEnv?.emulators && !testEnv.servicesPort) return;
+  const { audit, notification } = stripeLogMessages(log, timestamp);
+  const requests = [postDiscordWebhook(() => runtimeEnv.stripe.auditDiscordWebhookUrl, audit, 'audit')];
+  if (notification) {
+    requests.push(postDiscordWebhook(() => runtimeEnv.stripe.discordWebhookUrl, notification, 'notification'));
   }
 
   await Promise.all(requests);

@@ -13,7 +13,8 @@ import {
   toCcfoliaCharacterData,
 } from '@/features/ccfolia/model';
 import { Toaster } from '@/shared/components/ui/toaster';
-import { getFirebaseAuth, getFirebaseFirestore } from '@/shared/lib/firebase/client';
+import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { expectNotice } from '@/test/browserActions';
 import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';

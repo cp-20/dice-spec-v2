@@ -1,26 +1,35 @@
 'use client';
 
+import { useSetAtom } from 'jotai';
+
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
+import { retryAccountAtom, useMeStore } from '@/features/account/firebase/accountStore';
+import { loadOnDemand } from '@/shared/components/elements/loadOnDemand';
+import { Button } from '@/shared/components/ui/button';
 import { Skeleton } from '@/shared/components/ui/skeleton';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
 
-import { PlanManagementSection } from './PlanManagementSection';
 import { PricingCards } from './PricingCards';
-import { ProfileSettingsSection } from './ProfileSettingsSection';
-import { useCheckoutCompletion } from './useCheckoutCompletion';
+
+const loadingProfile = (
+  <ContainerSection>
+    <Skeleton className="h-40 w-full" />
+  </ContainerSection>
+);
+
+const AuthenticatedProfile = loadOnDemand(
+  'プロフィール',
+  () => import('./AuthenticatedProfile').then((mod) => mod.AuthenticatedProfile),
+  { loading: loadingProfile },
+);
 
 export const ProfileContent = () => {
   const { authUser, loading } = useFirebaseAuth();
-  useCheckoutCompletion();
+  const { me, meLoading } = useMeStore();
+  const retry = useSetAtom(retryAccountAtom);
 
   // 認証状態が確定するまでは、ログイン済みのユーザーにログイン案内を見せない。
-  if (loading) {
-    return (
-      <ContainerSection>
-        <Skeleton className="h-40 w-full" />
-      </ContainerSection>
-    );
-  }
+  if (loading || (authUser && meLoading)) return loadingProfile;
 
   if (!authUser) {
     return (
@@ -36,10 +45,16 @@ export const ProfileContent = () => {
     );
   }
 
-  return (
-    <>
-      <ProfileSettingsSection />
-      <PlanManagementSection />
-    </>
-  );
+  if (!me || me.id !== authUser.uid) {
+    return (
+      <ContainerSection className="space-y-4">
+        <p role="alert">アカウント情報を表示できません。</p>
+        <Button variant="outline" onClick={retry}>
+          再試行
+        </Button>
+      </ContainerSection>
+    );
+  }
+
+  return <AuthenticatedProfile key={authUser.uid} me={me} email={authUser.email ?? ''} />;
 };

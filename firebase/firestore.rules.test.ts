@@ -17,6 +17,18 @@ import {
 import { list as storageList, ref as storageRef } from 'firebase/storage';
 
 import {
+  CCFOLIA_CHARACTER_SAVE_LIMIT_FREE,
+  MAX_CCFOLIA_CHARACTER_COMMANDS_LENGTH,
+  MAX_CCFOLIA_CHARACTER_EXTERNAL_URL_LENGTH,
+  MAX_CCFOLIA_CHARACTER_MEMO_LENGTH,
+  MAX_CCFOLIA_CHARACTER_NAME_LENGTH,
+  MAX_CCFOLIA_CHARACTER_PARAMS,
+  MAX_CCFOLIA_CHARACTER_STATUSES,
+} from '@/features/ccfolia/model';
+import { SAVE_ANALYSIS_LIMIT_FREE, systemIds } from '@/features/log-analysis/model';
+import { MAX_DISPLAY_NAME_LENGTH } from '@/features/user/displayName';
+
+import {
   analysisDoc,
   ccfoliaCharacterDoc,
   deleteAnalysisWithCountSync,
@@ -33,14 +45,56 @@ import {
 import { setupRulesTestEnvironment, type TestFirestore } from './test/rules-test-environment';
 
 describe('Firebase セキュリティルール', () => {
-  const testEnv = setupRulesTestEnvironment();
+  const emulator = setupRulesTestEnvironment();
   let ownerDb: TestFirestore;
 
   beforeEach(() => {
-    ownerDb = testEnv.firestore('user_1');
+    ownerDb = emulator.firestore('user_1');
+  });
+
+  test('認証済みでも決済の処理済み記録を作成、閲覧、改変、削除できない', async () => {
+    const path = 'stripeWebhookEvents/evt_example';
+    const receipt = doc(ownerDb, path);
+    await assertFails(setDoc(receipt, { processedAt: serverTimestamp() }));
+    await emulator.seedFirestore(seed(path, { processedAt: Timestamp.now() }));
+    await assertFails(getDoc(receipt));
+    await assertFails(getDocs(collection(ownerDb, 'stripeWebhookEvents')));
+    await assertFails(updateDoc(receipt, { processedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(receipt));
   });
 
   describe('users', () => {
+    test.each([
+      '',
+      ' ',
+      '　',
+      ' 先頭',
+      '末尾　',
+      '\u00a0前',
+      '後\n',
+      'あ'.repeat(MAX_DISPLAY_NAME_LENGTH + 1),
+      '🎲'.repeat(MAX_DISPLAY_NAME_LENGTH + 1),
+    ])('前後に空白がある名前と上限を超えた名前を登録・変更時に拒否する %j', async (name) => {
+      const user = doc(ownerDb, 'users/user_1');
+      await assertFails(setDoc(user, userDoc({ name })));
+      await emulator.seedFirestore(seedUser());
+      await assertFails(updateDoc(user, { name }));
+    });
+
+    test('空白で区切った名前と絵文字だけで上限ちょうどの名前を保存できる', async () => {
+      const user = doc(ownerDb, 'users/user_1');
+      await assertSucceeds(setDoc(user, userDoc({ name: '山田　太郎' })));
+      await assertSucceeds(updateDoc(user, { name: '🎲'.repeat(MAX_DISPLAY_NAME_LENGTH) }));
+    });
+
+    test('名前の変更を伴わない更新は既存の空欄を保持できる', async () => {
+      await emulator.seedFirestore(seed('users/user_1', userDoc({ name: '' })));
+      const user = doc(ownerDb, 'users/user_1');
+      await assertSucceeds(updateDoc(user, { avatarUrl: 'new-avatar' }));
+      expect((await getDoc(user)).data()?.name).toBe('');
+      await assertSucceeds(updateDoc(user, { name: '新しい名前' }));
+    });
+
     test('本人は自分のユーザードキュメントを作成・取得できる', async () => {
       await assertSucceeds(setDoc(doc(ownerDb, 'users/user_1'), userDoc()));
       await assertSucceeds(getDoc(doc(ownerDb, 'users/user_1')));
@@ -57,9 +111,9 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('他人のユーザードキュメントは取得・更新できない', async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
-      const otherDb = testEnv.firestore('user_2');
+      const otherDb = emulator.firestore('user_2');
 
       await assertFails(getDoc(doc(otherDb, 'users/user_1')));
       await assertFails(
@@ -71,7 +125,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('悪意のあるクライアントが任意の stripeCustomerId でユーザードキュメントを作成できない', async () => {
-      const maliciousDb = testEnv.firestore('user_malicious');
+      const maliciousDb = emulator.firestore('user_malicious');
 
       await assertFails(
         setDoc(doc(maliciousDb, 'users/user_malicious'), userDoc({ stripeCustomerId: 'cus_stolen_id_123' })),
@@ -79,7 +133,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('本人でも plan と Stripe の ID は直接変更できない', async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
       await assertFails(
         updateDoc(doc(ownerDb, 'users/user_1'), {
@@ -106,7 +160,7 @@ describe('Firebase セキュリティルール', () => {
 
   describe('ccfoliaCharacters', () => {
     test('本人はキャラクターを作成・一覧取得・更新・削除できる', async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
       const characterRef = doc(ownerDb, 'users/user_1/ccfoliaCharacters/c1');
 
@@ -134,7 +188,7 @@ describe('Firebase セキュリティルール', () => {
         ccfoliaCharacterCountSyncCharacterId: _ccfoliaCharacterCountSyncCharacterId,
         ...legacyUser
       } = userDoc();
-      await testEnv.seedFirestore(seed('users/user_1', legacyUser));
+      await emulator.seedFirestore(seed('users/user_1', legacyUser));
 
       await assertSucceeds(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'c1'));
 
@@ -143,10 +197,10 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('未ログインユーザーと他人は読み書きできない', async () => {
-      await testEnv.seedFirestore(seedUser('user_1', { ccfoliaCharacterCount: 1 }), seedCharacter('c1'));
+      await emulator.seedFirestore(seedUser('user_1', { ccfoliaCharacterCount: 1 }), seedCharacter('c1'));
 
-      const anonymousDb = testEnv.anonymousFirestore();
-      const otherDb = testEnv.firestore('user_2');
+      const anonymousDb = emulator.anonymousFirestore();
+      const otherDb = emulator.firestore('user_2');
 
       await assertFails(getDoc(doc(anonymousDb, 'users/user_1/ccfoliaCharacters/c1')));
       await assertFails(getDocs(query(collection(otherDb, 'users/user_1/ccfoliaCharacters'), limit(50))));
@@ -154,7 +208,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('不正な形式と createdAt の変更は拒否される', async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
       const characterRef = doc(ownerDb, 'users/user_1/ccfoliaCharacters/c1');
 
@@ -176,7 +230,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('非有限数は保存されない', async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
       const invalidOverrides = [
         { initiative: Number.POSITIVE_INFINITY },
@@ -198,7 +252,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('一覧取得には50件以下の limit が必要', async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
       const characters = collection(ownerDb, 'users/user_1/ccfoliaCharacters');
 
@@ -210,7 +264,7 @@ describe('Firebase セキュリティルール', () => {
     test('親ユーザーとカウンタ同期がなければ作成・削除できない', async () => {
       await assertFails(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'c1'));
 
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
 
       const characterRef = doc(ownerDb, 'users/user_1/ccfoliaCharacters/c1');
       await assertFails(
@@ -225,7 +279,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('読み込めない保存データもカウンタ同期で削除できる', async () => {
-      await testEnv.seedFirestore(
+      await emulator.seedFirestore(
         seedUser('user_1', { ccfoliaCharacterCount: 1 }),
         seed('users/user_1/ccfoliaCharacters/broken', {
           schemaVersion: 999,
@@ -236,21 +290,46 @@ describe('Firebase セキュリティルール', () => {
       await assertSucceeds(deleteCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'broken'));
     });
 
-    test('freeプランは3件を超える作成を拒否する', async () => {
-      await testEnv.seedFirestore(seedUser('user_1', { ccfoliaCharacterCount: 3 }));
+    test('無料プランはアプリの保存上限まで駒を作成でき、次の1件は拒否される', async () => {
+      await emulator.seedFirestore(
+        seedUser('user_1', { ccfoliaCharacterCount: CCFOLIA_CHARACTER_SAVE_LIMIT_FREE - 1 }),
+      );
 
-      await assertFails(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'c4'));
+      await assertSucceeds(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'last'));
+      await assertFails(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'over'));
     });
 
-    test('proプランは3件を超えても作成できる', async () => {
-      await testEnv.seedFirestore(seedUser('pro_user', { plan: 'pro', ccfoliaCharacterCount: 100 }));
+    const text = (length: number) => 'a'.repeat(length);
+    test.each([
+      ['name', MAX_CCFOLIA_CHARACTER_NAME_LENGTH, text],
+      ['memo', MAX_CCFOLIA_CHARACTER_MEMO_LENGTH, text],
+      ['externalUrl', MAX_CCFOLIA_CHARACTER_EXTERNAL_URL_LENGTH, text],
+      ['commands', MAX_CCFOLIA_CHARACTER_COMMANDS_LENGTH, text],
+      [
+        'status',
+        MAX_CCFOLIA_CHARACTER_STATUSES,
+        (length: number) => Array.from({ length }, () => ({ label: 'HP', value: 1, max: 2 })),
+      ],
+      [
+        'params',
+        MAX_CCFOLIA_CHARACTER_PARAMS,
+        (length: number) => Array.from({ length }, () => ({ label: 'STR', value: '10' })),
+      ],
+    ] as const)('駒の%sはアプリの上限まで保存でき、1つ超えると拒否される', async (field, max, create) => {
+      await emulator.seedFirestore(seedUser('user_1', { plan: 'pro' }));
+      await assertSucceeds(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'ok', { [field]: create(max) }));
+      await assertFails(saveCcfoliaCharacterWithCountSync(ownerDb, 'user_1', 'over', { [field]: create(max + 1) }));
+    });
 
-      const proDb = testEnv.firestore('pro_user');
+    test('PROプランは無料枠を超えても駒を作成できる', async () => {
+      await emulator.seedFirestore(seedUser('pro_user', { plan: 'pro', ccfoliaCharacterCount: 100 }));
+
+      const proDb = emulator.firestore('pro_user');
       await assertSucceeds(saveCcfoliaCharacterWithCountSync(proDb, 'pro_user', 'c101'));
     });
 
     test('stale revision とクライアント指定時刻は拒否される', async () => {
-      await testEnv.seedFirestore(seedUser('user_1', { ccfoliaCharacterCount: 1 }), seedCharacter('c1'));
+      await emulator.seedFirestore(seedUser('user_1', { ccfoliaCharacterCount: 1 }), seedCharacter('c1'));
 
       const characterRef = doc(ownerDb, 'users/user_1/ccfoliaCharacters/c1');
 
@@ -267,7 +346,7 @@ describe('Firebase セキュリティルール', () => {
 
   describe('analyses', () => {
     beforeEach(async () => {
-      await testEnv.seedFirestore(seedUser());
+      await emulator.seedFirestore(seedUser());
     });
 
     test('所有者は正しい形式の解析ドキュメントを作成できる', async () => {
@@ -277,7 +356,7 @@ describe('Firebase セキュリティルール', () => {
     test('アバターなしでも解析ドキュメントを作成できる', async () => {
       const { avatarUrl: _userAvatarUrl, ...userWithoutAvatar } = userDoc();
       const { avatarUrl: _ownerAvatarUrl, ...ownerWithoutAvatar } = ownerSnapshot();
-      await testEnv.seedFirestore(seed('users/user_1', userWithoutAvatar));
+      await emulator.seedFirestore(seed('users/user_1', userWithoutAvatar));
 
       await assertSucceeds(
         saveAnalysisWithCountSync(ownerDb, 'user_1', 'a1', {
@@ -286,12 +365,8 @@ describe('Firebase セキュリティルール', () => {
       );
     });
 
-    test('SW2.5の解析ドキュメントを作成できる', async () => {
-      await assertSucceeds(
-        saveAnalysisWithCountSync(ownerDb, 'user_1', 'a1', {
-          systemId: 'SwordWorld2.5',
-        }),
-      );
+    test.each(systemIds)('対応するゲーム %s の解析ドキュメントを作成できる', async (systemId) => {
+      await assertSucceeds(saveAnalysisWithCountSync(ownerDb, 'user_1', 'a1', { systemId }));
     });
 
     test('owner スナップショットが users と不一致なら作成できない', async () => {
@@ -302,21 +377,20 @@ describe('Firebase セキュリティルール', () => {
       );
     });
 
-    test('無料プランは3件まで作成でき、4件目は拒否される', async () => {
-      await testEnv.seedFirestore(seedUser('free_user'));
+    test('無料プランはアプリの保存上限まで解析を作成でき、次の1件は拒否される', async () => {
+      await emulator.seedFirestore(seedUser('free_user'));
+      const freeUserDb = emulator.firestore('free_user');
 
-      const freeUserDb = testEnv.firestore('free_user');
-
-      await assertSucceeds(saveAnalysisWithCountSync(freeUserDb, 'free_user', 'a1'));
-      await assertSucceeds(saveAnalysisWithCountSync(freeUserDb, 'free_user', 'a2'));
-      await assertSucceeds(saveAnalysisWithCountSync(freeUserDb, 'free_user', 'a3'));
-      await assertFails(saveAnalysisWithCountSync(freeUserDb, 'free_user', 'a4'));
+      for (let i = 0; i < SAVE_ANALYSIS_LIMIT_FREE; i++) {
+        await assertSucceeds(saveAnalysisWithCountSync(freeUserDb, 'free_user', 'a' + i));
+      }
+      await assertFails(saveAnalysisWithCountSync(freeUserDb, 'free_user', 'over'));
     });
 
-    test('pro プランは3件を超えても作成できる', async () => {
-      await testEnv.seedFirestore(seedUser('pro_user', { plan: 'pro' }));
+    test('PROプランは無料枠を超えても解析を作成できる', async () => {
+      await emulator.seedFirestore(seedUser('pro_user', { plan: 'pro' }));
 
-      const proUserDb = testEnv.firestore('pro_user');
+      const proUserDb = emulator.firestore('pro_user');
       const proOwner = { owner: ownerSnapshot({ id: 'pro_user', plan: 'pro' }) };
 
       await assertSucceeds(saveAnalysisWithCountSync(proUserDb, 'pro_user', 'a1', proOwner));
@@ -330,7 +404,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('解析を削除せず analysisCount だけ減らす更新は拒否される', async () => {
-      await testEnv.seedFirestore(seedUser('user_1', { analysisCount: 1 }), seedAnalysis('a1'));
+      await emulator.seedFirestore(seedUser('user_1', { analysisCount: 1 }), seedAnalysis('a1'));
 
       await assertFails(
         updateDoc(doc(ownerDb, 'users/user_1'), {
@@ -346,21 +420,21 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('削除時にカウンタ同期がなければ拒否される', async () => {
-      await testEnv.seedFirestore(seedUser('user_1', { analysisCount: 1 }), seedAnalysis('a1'));
+      await emulator.seedFirestore(seedUser('user_1', { analysisCount: 1 }), seedAnalysis('a1'));
 
       await assertFails(deleteDoc(doc(ownerDb, 'analyses/a1')));
       await assertSucceeds(deleteAnalysisWithCountSync(ownerDb, 'user_1', 'a1'));
     });
 
     test('可視性設定に応じて読み取り可否が制御される', async () => {
-      await testEnv.seedFirestore(
+      await emulator.seedFirestore(
         seedUser('owner'),
         seedAnalysis('private1', 'owner', { visibilityLevel: 'private' }),
         seedAnalysis('unlisted1', 'owner', { visibilityLevel: 'unlisted' }),
         seedAnalysis('public1', 'owner', { visibilityLevel: 'public' }),
       );
 
-      const anonDb = testEnv.anonymousFirestore();
+      const anonDb = emulator.anonymousFirestore();
 
       await assertFails(getDoc(doc(anonDb, 'analyses/private1')));
       await assertSucceeds(getDoc(doc(anonDb, 'analyses/unlisted1')));
@@ -368,22 +442,22 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('未認証ユーザーは public の一覧を取得できない', async () => {
-      await testEnv.seedFirestore(seedUser('owner'), seedAnalysis('public1', 'owner', { visibilityLevel: 'public' }));
+      await emulator.seedFirestore(seedUser('owner'), seedAnalysis('public1', 'owner', { visibilityLevel: 'public' }));
 
-      const anonDb = testEnv.anonymousFirestore();
+      const anonDb = emulator.anonymousFirestore();
 
       await assertFails(getDocs(query(collection(anonDb, 'analyses'), where('visibilityLevel', '==', 'public'))));
     });
 
     test('認証済みの非所有者は public のみ一覧取得できる', async () => {
-      await testEnv.seedFirestore(
+      await emulator.seedFirestore(
         seedUser('owner'),
         seedAnalysis('private1', 'owner', { visibilityLevel: 'private' }),
         seedAnalysis('unlisted1', 'owner', { visibilityLevel: 'unlisted' }),
         seedAnalysis('public1', 'owner', { visibilityLevel: 'public' }),
       );
 
-      const viewerDb = testEnv.firestore('viewer');
+      const viewerDb = emulator.firestore('viewer');
 
       await assertSucceeds(getDocs(query(collection(viewerDb, 'analyses'), where('visibilityLevel', '==', 'public'))));
       await assertFails(getDocs(query(collection(viewerDb, 'analyses'), where('visibilityLevel', '==', 'unlisted'))));
@@ -392,14 +466,14 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('所有者は公開範囲にかかわらず自分の解析を一覧取得できる', async () => {
-      await testEnv.seedFirestore(
+      await emulator.seedFirestore(
         seedUser('owner'),
         seedAnalysis('private1', 'owner', { visibilityLevel: 'private' }),
         seedAnalysis('unlisted1', 'owner', { visibilityLevel: 'unlisted' }),
         seedAnalysis('public1', 'owner', { visibilityLevel: 'public' }),
       );
 
-      const ownerDb = testEnv.firestore('owner');
+      const ownerDb = emulator.firestore('owner');
       const result = await assertSucceeds(
         getDocs(query(collection(ownerDb, 'analyses'), where('ownerUid', '==', 'owner'))),
       );
@@ -408,7 +482,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('所有者でも許可されたメタ項目のみ更新できる', async () => {
-      await testEnv.seedFirestore(seedAnalysis('a1'));
+      await emulator.seedFirestore(seedAnalysis('a1'));
 
       await assertSucceeds(
         updateDoc(doc(ownerDb, 'analyses/a1'), {
@@ -437,9 +511,9 @@ describe('Firebase セキュリティルール', () => {
 
   describe('analysisRecords', () => {
     test('Firestore コレクションへのアクセスはすべて拒否される', async () => {
-      await testEnv.seedFirestore(seedUser('owner'), seedAnalysis('a1', 'owner'));
+      await emulator.seedFirestore(seedUser('owner'), seedAnalysis('a1', 'owner'));
 
-      const ownerDb = testEnv.firestore('owner');
+      const ownerDb = emulator.firestore('owner');
 
       await assertFails(
         setDoc(doc(ownerDb, 'analysisRecords/a1'), {
@@ -455,11 +529,11 @@ describe('Firebase セキュリティルール', () => {
 
   describe('users と analyses の同期', () => {
     beforeEach(async () => {
-      await testEnv.seedFirestore(seedUser(), seedAnalysis('a1'));
+      await emulator.seedFirestore(seedUser(), seedAnalysis('a1'));
     });
 
     test('name/avatarUrl 更新後に analyses.owner を batch で同期更新できる', async () => {
-      await testEnv.seedFirestore(seedAnalysis('a2', 'user_1', { title: 'Session 2' }));
+      await emulator.seedFirestore(seedAnalysis('a2', 'user_1', { title: 'Session 2' }));
 
       const updatedAt = Timestamp.fromDate(new Date('2026-03-18T04:00:00.000Z'));
 
@@ -515,7 +589,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('updateName 相当(users.name + analyses.owner.name 同時更新)は許可される', async () => {
-      await testEnv.seedFirestore(seedAnalysis('a2', 'user_1', { title: 'Session 2' }));
+      await emulator.seedFirestore(seedAnalysis('a2', 'user_1', { title: 'Session 2' }));
 
       const updatedAt = Timestamp.fromDate(new Date('2026-03-18T04:30:00.000Z'));
 
@@ -548,7 +622,7 @@ describe('Firebase セキュリティルール', () => {
     });
 
     test('updateAvatarUrl 相当(users.avatarUrl + analyses.owner.avatarUrl 同時更新)は許可される', async () => {
-      await testEnv.seedFirestore(seedAnalysis('a2', 'user_1', { title: 'Session 2' }));
+      await emulator.seedFirestore(seedAnalysis('a2', 'user_1', { title: 'Session 2' }));
 
       const updatedAt = Timestamp.fromDate(new Date('2026-03-18T04:40:00.000Z'));
 
@@ -590,7 +664,7 @@ describe('Firebase セキュリティルール', () => {
     describe('プラン変更後', () => {
       // 課金サーバーは users.plan だけを書き換えるため、変更前に保存した解析の owner.plan は古いまま残る。
       beforeEach(async () => {
-        await testEnv.seedFirestore(seedUser('user_1', { plan: 'pro' }));
+        await emulator.seedFirestore(seedUser('user_1', { plan: 'pro' }));
       });
 
       test('変更前に保存した解析のメタ項目を更新できる', async () => {
@@ -632,13 +706,85 @@ describe('Firebase セキュリティルール', () => {
   });
 
   describe('Storage セキュリティルール', () => {
-    let ownerStorage: ReturnType<typeof testEnv.storage>;
+    let ownerStorage: ReturnType<typeof emulator.storage>;
 
     beforeEach(() => {
-      ownerStorage = testEnv.storage('owner');
+      ownerStorage = emulator.storage('owner');
+    });
+
+    describe('avatars', () => {
+      const path = 'avatars/owner/avatar';
+      const limit = 1024 * 1024;
+      test('本人は1MiB以下の画像を保存・変更・削除でき、誰でも個別に参照できるが一覧は取得できない', async () => {
+        const file = ownerStorage.ref(path);
+        await assertSucceeds(file.put(new Uint8Array(limit), { contentType: 'image/png' }).then(() => undefined));
+        for (const type of ['image/jpeg', 'image/jpg', 'image/webp']) {
+          await assertSucceeds(file.put(new Uint8Array(32), { contentType: type }).then(() => undefined));
+        }
+        for (const viewer of [ownerStorage, emulator.anonymousStorage(), emulator.storage('other')]) {
+          await assertSucceeds(viewer.ref(path).getMetadata());
+          await assertFails(viewer.ref('avatars/owner').listAll());
+        }
+        await assertSucceeds(file.delete());
+      });
+
+      test('本人以外は作成・更新・削除できず、本人でも空・容量超過・未対応形式を保存できない', async () => {
+        const file = ownerStorage.ref(path);
+        const png = { contentType: 'image/png' };
+        const data = new Uint8Array(8);
+        for (const viewer of [emulator.anonymousStorage(), emulator.storage('other')]) {
+          await assertFails(
+            viewer
+              .ref(path)
+              .put(data, png)
+              .then(() => undefined),
+          );
+        }
+        await assertFails(file.put(new Uint8Array(0), png).then(() => undefined));
+        await assertFails(file.put(new Uint8Array(limit + 1), png).then(() => undefined));
+        await assertFails(file.put(data, { contentType: 'image/svg+xml' }).then(() => undefined));
+        await assertSucceeds(file.put(data, png).then(() => undefined));
+        await assertFails(file.updateMetadata({ contentType: 'text/html' }));
+        for (const viewer of [emulator.anonymousStorage(), emulator.storage('other')]) {
+          await assertFails(
+            viewer
+              .ref(path)
+              .put(data, png)
+              .then(() => undefined),
+          );
+          await assertFails(viewer.ref(path).delete());
+        }
+        expect(await file.getMetadata()).toMatchObject({ size: data.length, contentType: 'image/png' });
+      });
     });
 
     describe('analysis-records', () => {
+      test('解析本体がない場合も、公開設定の原文はパスからの直接取得だけを許可する', async () => {
+        const path = 'analysis-records/owner/abcdefghijklmnopqrst';
+        await assertSucceeds(
+          ownerStorage
+            .ref(path)
+            .putString('{"characterRecords":[]}', 'raw', {
+              contentType: 'application/json',
+              customMetadata: { visibilityLevel: 'public', showRecordDetails: 'true' },
+            })
+            .then(() => undefined),
+        );
+        for (const viewer of [ownerStorage, emulator.anonymousStorage(), emulator.storage('other')]) {
+          await assertSucceeds(viewer.ref(path).getMetadata());
+          await assertFails(viewer.ref('analysis-records').listAll());
+          await assertFails(viewer.ref('analysis-records/owner').listAll());
+        }
+      });
+
+      test('原文がない場合は所有者だけが不存在を判別できる', async () => {
+        const path = 'analysis-records/owner/missing';
+        await expect(ownerStorage.ref(path).getMetadata()).rejects.toMatchObject({ code: 'storage/object-not-found' });
+        for (const viewer of [emulator.anonymousStorage(), emulator.storage('other')]) {
+          await expect(viewer.ref(path).getMetadata()).rejects.toMatchObject({ code: 'storage/unauthorized' });
+        }
+      });
+
       test('所有者は自分のパスへ JSON を書き込める', async () => {
         await assertSucceeds(
           ownerStorage
@@ -655,7 +801,7 @@ describe('Firebase セキュリティルール', () => {
       });
 
       test('他人のパスへの書き込みは拒否される', async () => {
-        const otherStorage = testEnv.storage('other');
+        const otherStorage = emulator.storage('other');
 
         await assertFails(
           otherStorage
@@ -696,7 +842,7 @@ describe('Firebase セキュリティルール', () => {
             .then(() => undefined),
         );
 
-        const otherStorage = testEnv.storage('other');
+        const otherStorage = emulator.storage('other');
         await assertSucceeds(otherStorage.ref(`analysis-records/owner/${analysisId}`).getMetadata());
       });
 
@@ -716,7 +862,7 @@ describe('Firebase セキュリティルール', () => {
             .then(() => undefined),
         );
 
-        const anonStorage = testEnv.anonymousStorage();
+        const anonStorage = emulator.anonymousStorage();
         await assertFails(anonStorage.ref(`analysis-records/owner/${analysisId}`).getMetadata());
       });
 
@@ -736,7 +882,7 @@ describe('Firebase セキュリティルール', () => {
             .then(() => undefined),
         );
 
-        const otherStorage = testEnv.storage('other');
+        const otherStorage = emulator.storage('other');
         await assertSucceeds(otherStorage.ref(`analysis-records/owner/${analysisId}`).getMetadata());
       });
 
@@ -756,12 +902,27 @@ describe('Firebase セキュリティルール', () => {
             .then(() => undefined),
         );
 
-        const anonStorage = testEnv.anonymousStorage();
+        const anonStorage = emulator.anonymousStorage();
         await assertFails(anonStorage.ref(`analysis-records/owner/${analysisId}`).getMetadata());
       });
     });
 
     describe('analysis-og-images', () => {
+      test('存在しない共有画像と、他人の非公開画像の読み取り失敗は区別できる', async () => {
+        const path = 'analysis-og-images/missing';
+        const reader = emulator.storage('other').ref(path);
+        await expect(reader.getMetadata()).rejects.toMatchObject({ code: 'storage/object-not-found' });
+        await assertFails(reader.updateMetadata({ customMetadata: { ownerUid: 'other', visibilityLevel: 'public' } }));
+        await assertFails(reader.delete());
+        await expect(reader.getMetadata()).rejects.toMatchObject({ code: 'storage/object-not-found' });
+        await ownerStorage.ref(path).putString('data:image/png;base64,AA==', 'data_url', {
+          contentType: 'image/png',
+          customMetadata: { ownerUid: 'owner', visibilityLevel: 'private' },
+        });
+        await expect(reader.getMetadata()).rejects.toMatchObject({ code: 'storage/unauthorized' });
+        await assertFails(reader.delete());
+        await assertSucceeds(ownerStorage.ref(path).getMetadata());
+      });
       test('所有者は ownerUid metadata を持つ画像を書き込める', async () => {
         await assertSucceeds(
           ownerStorage
@@ -778,7 +939,7 @@ describe('Firebase セキュリティルール', () => {
       });
 
       test('ownerUid metadata が認証ユーザーと不一致なら拒否される', async () => {
-        const otherStorage = testEnv.storage('other');
+        const otherStorage = emulator.storage('other');
 
         await assertFails(
           otherStorage
@@ -810,7 +971,7 @@ describe('Firebase セキュリティルール', () => {
             .then(() => undefined),
         );
 
-        const otherStorage = testEnv.storage('other');
+        const otherStorage = emulator.storage('other');
         await assertSucceeds(otherStorage.ref(`analysis-og-images/${analysisId}`).getMetadata());
       });
 
@@ -830,14 +991,69 @@ describe('Firebase セキュリティルール', () => {
             .then(() => undefined),
         );
 
-        const anonStorage = testEnv.anonymousStorage();
+        const anonStorage = emulator.anonymousStorage();
         await assertFails(anonStorage.ref(`analysis-og-images/${analysisId}`).getMetadata());
       });
     });
 
     describe('shared-images', () => {
-      test('認証済みユーザーだけが PNG を書き込める', async () => {
-        const anonStorage = testEnv.anonymousStorage();
+      const imageId = '0123456789abcdefABCDEFghijklm-_0';
+      const sharePath = 'shared-images/analyze-logs/' + imageId;
+      const png = { contentType: 'image/png' };
+
+      test('ログ解析のシェア画像は未ログインで作成・閲覧できる。上書き・削除・一覧取得は全員に禁止する', async () => {
+        const storage = emulator.anonymousStorage();
+        const image = storage.ref(sharePath);
+        await assertSucceeds(image.put(new Uint8Array(1024 * 1024 - 1), png).then(() => undefined));
+        for (const viewer of [storage, ownerStorage]) {
+          const shared = viewer.ref(sharePath);
+          await assertSucceeds(shared.getMetadata());
+          await assertFails(shared.put(new Uint8Array(128), png).then(() => undefined));
+          await assertFails(shared.updateMetadata({ contentType: 'image/png' }));
+          await assertFails(shared.delete());
+          await assertFails(viewer.ref('shared-images/analyze-logs').listAll());
+        }
+      });
+
+      test('未ログインの作成範囲はログ解析の専用パスと32文字のIDに限定する', async () => {
+        const storage = emulator.anonymousStorage();
+        for (const path of [
+          sharePath.slice(0, -1),
+          sharePath + '0',
+          sharePath.slice(0, -1) + '.',
+          sharePath + '/more',
+          'shared-images/another/' + imageId,
+          'analysis-og-images/' + imageId,
+          'avatars/guest/avatar',
+        ])
+          await assertFails(
+            storage
+              .ref(path)
+              .put(new Uint8Array(128), png)
+              .then(() => undefined),
+          );
+        await assertFails(
+          storage
+            .ref('analysis-records/guest/' + imageId)
+            .putString('{}', 'raw', {
+              contentType: 'application/json',
+              customMetadata: { visibilityLevel: 'public', showRecordDetails: 'true' },
+            })
+            .then(() => undefined),
+        );
+      });
+      test('ログ解析のシェア画像は空・1MiB以上・PNG以外・任意のメタデータ付きの作成を拒否する', async () => {
+        const image = emulator.anonymousStorage().ref(sharePath);
+        await assertFails(image.put(new Uint8Array(0), png).then(() => undefined));
+        await assertFails(image.put(new Uint8Array(1024 * 1024), png).then(() => undefined));
+        await assertFails(image.put(new Uint8Array(32), { contentType: 'image/jpeg' }).then(() => undefined));
+        await assertFails(
+          image.put(new Uint8Array(32), { ...png, customMetadata: { title: 'test' } }).then(() => undefined),
+        );
+      });
+
+      test('ほかの区分では認証済みユーザーだけが PNG を書き込める', async () => {
+        const anonStorage = emulator.anonymousStorage();
 
         await assertSucceeds(
           ownerStorage

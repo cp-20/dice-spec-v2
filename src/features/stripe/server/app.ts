@@ -1,11 +1,13 @@
 import { vValidator } from '@hono/valibot-validator';
 import { Hono } from 'hono';
 
-import { checkoutRequestSchema, portalRequestSchema } from '@/features/stripe/contract';
+import { checkoutRequestSchema, checkoutStatusRequestSchema, portalRequestSchema } from '@/features/stripe/contract';
 import { runtimeEnv } from '@/shared/lib/env';
 
 import { getAuthenticatedUser } from './auth';
-import { getPriceId, getStripeClient, getStripeCustomerIdByUserId, getUserById, updateUserById } from './clients';
+import { getStripeCustomerIdByUserId, getUserById, updateUserById } from './billingStore';
+import { checkoutLink, readCheckoutStatus } from './checkoutStatus';
+import { getPriceId, getStripeClient } from './clients';
 import { StripeWebhookHandlerError } from './handlers/types';
 import { scheduleStripeLog } from './logger';
 import { appendEventContext, constructStripeEvent, processStripeEvent } from './webhook';
@@ -68,16 +70,15 @@ export const stripeApp = new Hono()
         mode: 'subscription',
         customer: customerId,
         line_items: [{ price: getPriceId(payload.interval), quantity: 1 }],
-        // 決済完了の計測で金額を復元できるよう、契約期間を戻り先に含める。
-        success_url: `${runtimeEnv.appOrigin}/profile?session_id={CHECKOUT_SESSION_ID}&interval=${payload.interval}`,
+        integration_identifier: 'dicespec_pro_fdqshezy',
+        success_url: `${runtimeEnv.appOrigin}/profile?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${runtimeEnv.appOrigin}/profile`,
         client_reference_id: userId,
         allow_promotion_codes: true,
         metadata,
         subscription_data: { metadata },
       });
-      if (session.url === null) return c.json({ error: 'Failed to create checkout session' }, 500);
-      return c.json({ sessionId: session.id, url: session.url });
+      return c.json(checkoutLink(session));
     } catch (error) {
       console.error('Error creating checkout session:', error);
       scheduleStripeLog({
@@ -89,6 +90,22 @@ export const stripeApp = new Hono()
         error,
       });
       return c.json({ error: 'Failed to create checkout session' }, 500);
+    }
+  })
+  .post('/checkout-status', vValidator('json', checkoutStatusRequestSchema), async (c) => {
+    const user = await getAuthenticatedUser(c.req.header('authorization'), 'checkout-status');
+    if (!user) return c.json({ error: 'Unauthorized' }, 401);
+    try {
+      return c.json(await readCheckoutStatus(user.uid, c.req.valid('json').sessionId));
+    } catch (error) {
+      scheduleStripeLog({
+        level: 'error',
+        eventType: 'checkout-status',
+        message: '決済状況を確認できませんでした',
+        userId: user.uid,
+        error,
+      });
+      return c.json({ error: 'Failed to confirm checkout' }, 502);
     }
   })
   .post('/create-portal-session', vValidator('json', portalRequestSchema), async (c) => {
@@ -137,7 +154,6 @@ export const stripeApp = new Hono()
     const event = await constructStripeEvent(body, signature);
     if (!event) return c.json({ error: 'Invalid signature' }, 400);
 
-    // TODO: event.id の重複排除を追加する場合は、処理成功後だけ記録し、失敗イベントの再配送を妨げないこと。
     try {
       await processStripeEvent(event);
       return c.json({ received: true });
