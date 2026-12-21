@@ -62,18 +62,19 @@ export const getUserById = async (userId: string) => {
   const snapshot = await readDocument(FIREBASE_COLLECTIONS.users, userId);
   if (!snapshot) return null;
   const { plan, stripeSubscriptionId, stripeCustomerId } = convertFromFirestoreDocument(snapshot);
-  return { plan, stripeSubscriptionId, stripeCustomerId, updateTime: snapshot.updateTime };
+  return {
+    plan,
+    stripeSubscriptionId,
+    stripeCustomerId:
+      typeof stripeCustomerId === 'string' && stripeCustomerId.length > 0 ? stripeCustomerId : undefined,
+    updateTime: snapshot.updateTime,
+  };
 };
 
 export const getSubscriptionUser = async (userId: string) => {
   const user = await getUserById(userId);
   if (!user?.updateTime) throw new Error('User not found');
   return { ...user, updateTime: user.updateTime };
-};
-
-export const getStripeCustomerIdByUserId = async (userId: string) => {
-  const value = (await getUserById(userId))?.stripeCustomerId;
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
 };
 
 type BillingUpdate =

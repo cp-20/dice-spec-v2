@@ -105,7 +105,7 @@ test('Stripeで削除済みの顧客に対しては決済と管理画面を発�
   expect(billing.notifications).toHaveLength(2);
 });
 
-test('ユーザー文書がない場合は顧客と不完全な文書を作らず409を返す', async () => {
+test('ユーザー文書がない場合は顧客登録と決済を断り、不完全な文書を作らない', async () => {
   const token = await getFirebaseAuth().currentUser!.getIdToken();
   const response = await fetch(`${location.origin}/api/stripe/create-customer`, {
     method: 'POST',
@@ -113,9 +113,13 @@ test('ユーザー文書がない場合は顧客と不完全な文書を作ら�
   });
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({ error: 'User not found' });
+  await expect(createCheckoutSession({ interval: 'yearly' })).rejects.toMatchObject({
+    cause: { error: 'Stripe customer not found' },
+  });
   await expect(updateUserById(billing.uid(), { stripeCustomerId: 'cus_1' })).rejects.toThrow('User not found');
   expect((await getDocFromServer(userRef())).exists()).toBe(false);
   expect(billing.customers.size).toBe(0);
+  expect(billing.sessions.size).toBe(0);
 });
 
 test('契約状態と顧客IDを同時に更新しても、一方や無関係のプロフィールを失わない', async () => {
@@ -134,11 +138,58 @@ test('契約状態と顧客IDを同時に更新しても、一方や無関係の
   });
 });
 
+test('サインイン後の顧客登録より先に年払いを申し込むと、本人の顧客IDを保存して決済を開始する', async () => {
+  const { user, email } = await registerEmail();
+  const { sessionId } = await createCheckoutSession({ interval: 'yearly' });
+  const [customer] = billing.customers.values();
+  expect(customer).toMatchObject({ email, metadata: { userId: user.uid } });
+  const customerId = customer.id;
+  expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
+  expect((await getDocFromServer(userRef())).data()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
+  expect(await createCustomer()).toEqual({ customerId });
+  expect(billing.customers.size).toBe(1);
+});
+
+test('契約中の利用者は顧客IDが空でも新しい顧客や決済を作らない', async () => {
+  await billing.seedUser({ plan: 'pro', stripeCustomerId: '' });
+  await expect(createCheckoutSession({ interval: 'monthly' })).rejects.toMatchObject({
+    cause: { error: 'User already has an active subscription' },
+  });
+  expect(billing.customers.size).toBe(0);
+  expect(billing.sessions.size).toBe(0);
+});
+
+test('申込時に顧客を登録できなければ決済を開始せず、復旧後に申し込み直せる', async () => {
+  await billing.seedUser({ stripeCustomerId: '' });
+  billing.revokeKey();
+  await expect(createCheckoutSession({ interval: 'monthly' })).rejects.toMatchObject({
+    cause: { error: 'Failed to create checkout session' },
+  });
+  expect((await getDocFromServer(userRef())).data()).toMatchObject({ stripeCustomerId: '', plan: 'free' });
+  expect(billing.sessions.size).toBe(0);
+
+  billing.restoreKey();
+  const { sessionId } = await createCheckoutSession({ interval: 'monthly' });
+  expect(billing.checkouts.get(sessionId)?.customer).toBe((await getDocFromServer(userRef())).data()?.stripeCustomerId);
+  expect(billing.customers.size).toBe(1);
+});
+
+test('顧客登録と申込が重なっても同じ顧客で決済を開始する', async () => {
+  await billing.seedUser({ stripeCustomerId: '' });
+  const [{ customerId }, { sessionId }] = await Promise.all([
+    createCustomer(),
+    createCheckoutSession({ interval: 'monthly' }),
+  ]);
+  expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
+  expect((await getDocFromServer(userRef())).data()?.stripeCustomerId).toBe(customerId);
+  expect(billing.customers.size).toBe(1);
+});
+
 test('同じ利用者の顧客は並行作成と再試行で重複せず、保存したIDで決済と管理画面を開ける', async () => {
   const uid = billing.uid();
   await billing.seed(`users/${uid}`, { plan: 'free', stripeCustomerId: '' });
   await expect(createPortalSession()).rejects.toThrow('Failed to create portal session');
-  await expect(createCheckoutSession({ interval: 'monthly' })).rejects.toThrow('Failed to create checkout session');
+  expect(billing.customers.size).toBe(0);
   const [{ customerId }, second] = await Promise.all([createCustomer(), createCustomer()]);
   expect(second.customerId).toBe(customerId);
   expect((await createCustomer()).customerId).toBe(customerId);
