@@ -26,10 +26,11 @@ const AppLayout: FC<AppLayout> = ({ children }) => {
   const active = isNavPath(normalized) ? normalized : null;
 
   return (
-    <div className="flex h-full flex-col">
-      <Header account={<AuthWidget />} />
+    <div className="flex h-dvh flex-col">
+      <Header className="shrink-0" account={<AuthWidget />} />
       <div className="flex min-h-0 flex-1">
-        <SideNavigation active={active} className="h-full max-md:w-fit max-md:hidden" />
+        <SideNavigation active={active} className="h-full max-w-1/3 shrink-0 overflow-y-auto max-md:hidden" />
+        {/* 読み上げ用の絶対配置要素も本文内に収め、ページ全体がスクロールしないようにする。 */}
         <div data-page-scroll className="relative min-w-0 flex-1 overflow-y-auto">
           <div className="flex h-full flex-col">
             <main className="flex-1 p-8 max-sm:px-4 w-full max-w-6xl mx-auto">{children}</main>
@@ -37,7 +38,7 @@ const AppLayout: FC<AppLayout> = ({ children }) => {
           </div>
         </div>
       </div>
-      <BottomNavigation className="md:hidden" active={active} />
+      <BottomNavigation className="shrink-0 md:hidden" active={active} />
 
       <Toaster />
     </div>

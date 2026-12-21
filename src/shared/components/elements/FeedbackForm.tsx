@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -11,16 +11,22 @@ import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 import { sendFeedback } from '@/shared/lib/webhook';
 
-export const FeedbackForm = ({ header, onSubmitted }: { header?: ReactNode; onSubmitted?: () => void }) => {
+export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean; onSubmitted?: () => void }) => {
+  const id = useId();
   const [name, setName] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [sending, setSending] = useState(false);
+  const disabled = sending || !feedback.trim();
 
   const feedbackSubmitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (disabled) return;
+    const form = e.currentTarget;
+    setSending(true);
     try {
       await sendFeedback({
-        name: e.currentTarget['feedback-form-name'].value,
-        feedback: e.currentTarget['feedback-form-feedback'].value,
+        name: name.trim(),
+        feedback: feedback.trim(),
       });
       toast({
         title: 'フィードバックを送信しました！',
@@ -28,7 +34,12 @@ export const FeedbackForm = ({ header, onSubmitted }: { header?: ReactNode; onSu
         variant: 'default',
       });
       sendGoogleAnalyticsEvent('submit_feedback');
-      onSubmitted?.();
+      // 送信中に閉じて開き直した別のダイアログを閉じない。
+      if (form.isConnected) {
+        setName('');
+        setFeedback('');
+        onSubmitted?.();
+      }
     } catch (err) {
       console.error('Failed to send feedback', err);
       captureClientException(err);
@@ -36,12 +47,14 @@ export const FeedbackForm = ({ header, onSubmitted }: { header?: ReactNode; onSu
         title: 'フィードバックの送信に失敗しました',
         variant: 'destructive',
       });
+    } finally {
+      setSending(false);
     }
   };
 
   return (
     <form onSubmit={feedbackSubmitHandler}>
-      {header ?? (
+      {!hideHeader && (
         <div>
           <div className="text-lg font-bold">フィードバック</div>
           <div className="text-sm text-slate-500 mt-1 mb-2">
@@ -50,17 +63,18 @@ export const FeedbackForm = ({ header, onSubmitted }: { header?: ReactNode; onSu
           </div>
         </div>
       )}
-      <div className="grid gap-4 py-4">
+      <div className="grid grid-cols-1 gap-4 pb-4">
         <div className="space-y-6">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="feedback-form-name">名前 (任意)</Label>
-            <Input id="feedback-form-name" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+            <Label htmlFor={id + '-name'}>名前 (任意)</Label>
+            <Input id={id + '-name'} value={name} disabled={sending} onChange={(e) => setName(e.currentTarget.value)} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="feedback-form-feedback">フィードバック</Label>
+            <Label htmlFor={id + '-feedback'}>フィードバック</Label>
             <Textarea
-              id="feedback-form-feedback"
+              id={id + '-feedback'}
               value={feedback}
+              disabled={sending}
               onChange={(e) => setFeedback(e.currentTarget.value)}
               required
               className="field-sizing-content"
@@ -69,7 +83,9 @@ export const FeedbackForm = ({ header, onSubmitted }: { header?: ReactNode; onSu
         </div>
       </div>
       <div className="flex justify-end">
-        <Button type="submit">送信</Button>
+        <Button type="submit" disabled={disabled}>
+          送信
+        </Button>
       </div>
     </form>
   );

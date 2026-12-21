@@ -132,6 +132,7 @@ test('複数ログをタブとキャラクターで絞り込み、選択を解�
 
 test('ログ解析を保存し、タイトル変更後に削除できる', async ({ firebaseUser: _firebaseUser, page }) => {
   test.slow();
+  await page.setViewportSize({ width: 740, height: 360 });
   await page.goto('/analyze-logs');
   await page.locator('#log-file-uploader').setInputFiles({
     name: 'e2e-persistence-session.html',
@@ -140,14 +141,35 @@ test('ログ解析を保存し、タイトル変更後に削除できる', async
   });
   // タイトルの初期値はログのファイル名から入る。
   await expect(page.getByPlaceholder('シナリオ名など')).toHaveValue('e2e-persistence-session');
-  await page.getByPlaceholder('シナリオ名など').fill('E2E保存テスト');
+  await page.getByLabel('タイトル', { exact: true }).fill('E2E保存テスト');
+  const description =
+    'オフにすると原文だけが非公開になります。公開・限定公開では、各ロールの出目・技能名・目標値・成否をグラフ用に共有します。';
+  const original = page.getByRole('checkbox', { name: 'ダイスログの原文を公開する' });
+  await expect(original).toBeChecked();
+  await expect(original).toHaveAccessibleDescription(description);
+  await original.uncheck();
   await page.getByRole('button', { name: '保存する' }).click();
 
   await expect(page).toHaveURL(/\/analyze-logs\/[^/]+$/, { timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'E2E保存テスト' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'E2E保存テスト' })).toBeInViewport();
+  await expect(page.locator('[data-page-scroll]')).toHaveJSProperty('scrollTop', 0);
 
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 740, height: 360 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const main = page.getByRole('main');
+    await expect.poll(() => main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    for (const name of ['編集', '削除']) {
+      await expect(main.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+  }
   await page.getByRole('button', { name: '編集', exact: true }).click();
   const editDialog = page.getByRole('dialog', { name: '解析結果を編集' });
+  const editOriginal = editDialog.getByRole('checkbox', { name: 'ダイスログの原文を公開する' });
+  await expect(editOriginal).not.toBeChecked();
+  await expect(editOriginal).toHaveAccessibleDescription(description);
   await editDialog.getByLabel('タイトル').fill('E2E更新後テスト');
   await editDialog.getByRole('button', { name: '保存' }).click();
   await expect(page.getByRole('heading', { name: 'E2E更新後テスト' })).toBeVisible();

@@ -1,14 +1,26 @@
-import type { AnalysisVisibilityLevel } from './schema';
+import type { AnalysisDocument } from './schema';
 
-export type AnalysisRecordsPrivacy = {
-  visibilityLevel: AnalysisVisibilityLevel;
-  showRecordDetails: boolean;
-};
+type AnalysisRecordsPrivacy = Pick<AnalysisDocument, 'visibilityLevel' | 'showRecordDetails'>;
+type FileSettings = AnalysisRecordsPrivacy & Pick<AnalysisDocument, 'title'>;
+export type AnalysisFileIssue = 'records' | 'missingRecords' | 'image';
 
-const canReadAnalysisRecords = (privacy: AnalysisRecordsPrivacy) =>
+export const canReadAnalysisRecords = (privacy: AnalysisRecordsPrivacy) =>
   privacy.visibilityLevel !== 'private' && privacy.showRecordDetails;
 
-export const shouldCloseAnalysisRecordsBeforeFirestore = (
-  previous: AnalysisRecordsPrivacy,
-  next: AnalysisRecordsPrivacy,
-) => canReadAnalysisRecords(previous) && !canReadAnalysisRecords(next);
+// 通常の保存でも、未反映のファイルは再試行する。以前の状態が不明なときは両方を最新の状態に揃える。
+export const analysisFilesToSync = (
+  previous: FileSettings | undefined,
+  saved: FileSettings,
+  pending: readonly AnalysisFileIssue[] = [],
+) => {
+  const visibilityChanged = previous?.visibilityLevel !== saved.visibilityLevel;
+  const regenerateImage = previous?.title !== saved.title || pending.includes('image');
+  return {
+    records:
+      visibilityChanged ||
+      previous?.showRecordDetails !== saved.showRecordDetails ||
+      pending.some((issue) => issue !== 'image'),
+    image: regenerateImage || visibilityChanged,
+    regenerateImage,
+  };
+};

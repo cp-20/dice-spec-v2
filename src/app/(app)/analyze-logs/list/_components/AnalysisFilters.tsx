@@ -25,13 +25,12 @@ export const AnalysisFilters: FC = () => {
   const allCharacterNames = useAtomValue(allCharactersAtom);
 
   const isPublicTab = activeTab === 'public';
-  const availableSortOptions = isPublicTab ? sortOptions : sortOptions;
 
   return (
     <div className="@container">
       <div className="flex @max-2xl:flex-col flex-row gap-3">
         <Select value={selectedSystem} onValueChange={(v) => setSelectedSystem(v as SystemFilterOption)}>
-          <SelectTrigger className="flex-1 @max-2xl:w-full">
+          <SelectTrigger aria-label="ゲームシステム" className="flex-1 @max-2xl:w-full">
             <SelectValue placeholder="ゲームシステム" />
           </SelectTrigger>
           <SelectContent>
@@ -45,7 +44,7 @@ export const AnalysisFilters: FC = () => {
 
         {!isPublicTab && (
           <Select value={selectedCharacterId} onValueChange={setSelectedCharacterId}>
-            <SelectTrigger className="w-64 @max-2xl:w-full">
+            <SelectTrigger aria-label="キャラクター" className="w-64 @max-2xl:w-full">
               <div className="flex items-center gap-2">
                 <IconUser className="size-4" />
                 <SelectValue placeholder="キャラクター" />
@@ -62,13 +61,13 @@ export const AnalysisFilters: FC = () => {
         )}
 
         <Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}>
-          <SelectTrigger className="w-48 @max-2xl:w-full">
+          <SelectTrigger aria-label="並び替え" className="w-48 @max-2xl:w-full">
             <div className="flex items-center gap-2">
               <SelectValue placeholder="並び替え" />
             </div>
           </SelectTrigger>
           <SelectContent>
-            {availableSortOptions.map((option) => (
+            {sortOptions.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 <span className="inline-flex items-center gap-2">
                   <option.icon className="size-4" />

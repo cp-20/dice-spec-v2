@@ -1,30 +1,26 @@
 'use client';
 
-import { IconShare, IconLoader } from '@tabler/icons-react';
-import type { FC } from 'react';
+import { IconShare } from '@tabler/icons-react';
+import { useState } from 'react';
 
+import type { DiceResultForCharacter } from '@/features/log-analysis/model';
 import { Button } from '@/shared/components/ui/button';
+import { Dialog, DialogTrigger } from '@/shared/components/ui/dialog';
 
-import { useShareAnalysisResult } from './hooks/useShareAnalysisResult';
+import { AnalysisShareDialog } from './AnalysisShareDialog';
 
-export const LogAnalysisShareButton: FC = () => {
-  const { shareImage, isSharingImage, canShareImage, render } = useShareAnalysisResult();
+export const LogAnalysisShareButton = ({ result }: { result: DiceResultForCharacter }) => {
+  const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <Button variant="secondary" className="w-full" onClick={shareImage} disabled={isSharingImage || !canShareImage}>
-        {isSharingImage ? (
-          <div className="animate-slide-in-top" key="sharing-in-progress">
-            <IconLoader className="animate-spin" />
-          </div>
-        ) : (
-          <div className="flex animate-slide-in-top gap-2" key="share-button">
-            <IconShare />
-            <span>解析結果をシェア</span>
-          </div>
-        )}
-      </Button>
-      {render()}
-    </>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="secondary" className="w-full">
+          <IconShare />
+          <span>解析結果をシェア</span>
+        </Button>
+      </DialogTrigger>
+      <AnalysisShareDialog result={result} onClose={() => setOpen(false)} />
+    </Dialog>
   );
 };

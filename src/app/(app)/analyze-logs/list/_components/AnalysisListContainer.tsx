@@ -14,9 +14,11 @@ import { MyAnalysisList } from './MyAnalysisList';
 import { PublicAnalysisList } from './PublicAnalysisList';
 
 export const AnalysisListContainer: FC = () => {
-  const { authUser } = useFirebaseAuth();
+  const { authUser, loading } = useFirebaseAuth();
 
   const [activeTab, setActiveTab] = useAtom(activeTabAtom);
+
+  if (loading) return <div className="text-slate-500 text-sm py-8 text-center">読み込み中...</div>;
 
   if (!authUser) {
     return (
@@ -33,9 +35,7 @@ export const AnalysisListContainer: FC = () => {
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
       <TabsList className="grid w-full grid-cols-2">
-        <TabsTrigger value="mine" disabled={!authUser}>
-          自分の解析結果
-        </TabsTrigger>
+        <TabsTrigger value="mine">自分の解析結果</TabsTrigger>
         <TabsTrigger value="public">公開されている解析結果</TabsTrigger>
       </TabsList>
 

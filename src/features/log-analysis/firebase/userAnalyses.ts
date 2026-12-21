@@ -7,7 +7,7 @@ import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
-import { type AnalysisDocument, parseAnalysisDocument } from './schema';
+import { type AnalysisDocument, parseAnalysisSnapshot } from './schema';
 
 type AnalysesAtom = {
   analyses: AnalysisDocument[];
@@ -31,7 +31,7 @@ const internalUserAnalysesAtomFamily = atomFamily((uid: string | null | undefine
       (snapshot) => {
         let hasInvalidDocument = false;
         const data = snapshot.docs.flatMap((docSnap) => {
-          const parsed = parseAnalysisDocument(docSnap.data({ serverTimestamps: 'estimate' }));
+          const parsed = parseAnalysisSnapshot(docSnap);
           if (parsed) return [parsed];
           hasInvalidDocument = true;
           return [];
@@ -53,18 +53,5 @@ const internalUserAnalysesAtomFamily = atomFamily((uid: string | null | undefine
   }),
 );
 
-const internalMyAnalysesAtom = atom((get) => {
-  const authUser = get(authUserAtom);
-  const { analyses } = get(internalUserAnalysesAtomFamily(authUser?.uid));
-  return analyses;
-});
-
-export const myAnalysesAtom = atom((get) => get(internalMyAnalysesAtom));
-
-const internalMyAnalysesLoadingAtom = atom((get) => {
-  const authUser = get(authUserAtom);
-  const { loading } = get(internalUserAnalysesAtomFamily(authUser?.uid));
-  return loading;
-});
-
-export const myAnalysesLoadingAtom = atom((get) => get(internalMyAnalysesLoadingAtom));
+export const myAnalysesStateAtom = atom((get) => get(internalUserAnalysesAtomFamily(get(authUserAtom)?.uid)));
+export const myAnalysesAtom = atom((get) => get(myAnalysesStateAtom).analyses);

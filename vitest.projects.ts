@@ -14,6 +14,7 @@ export const suites = {
   browser: { name: 'browser', include: browser },
   browserIntegration: { name: 'browser-integration', include: browserIntegration },
   integration: { name: 'integration', include: emulator, exclude: browserIntegration },
+  maintenance: { name: 'maintenance-integration', include: ['scripts/*.emulator.test.ts'] },
   rules: { name: 'firebase-rules', include: ['firebase/*.rules.test.ts'] },
 };
 

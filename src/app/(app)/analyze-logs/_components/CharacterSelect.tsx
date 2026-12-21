@@ -3,8 +3,7 @@
 import type { FC } from 'react';
 
 import { CharacterSelectView } from './CharacterSelectView';
-import { useCharacterSelect } from './hooks/useCharacterSelect';
-import { useLogAnalysis } from './hooks/useLogAnalysis';
+import { useCharacterSelect, useLogAnalysis } from './hooks/useLogAnalysis';
 
 export const CharacterSelect: FC = () => {
   const { character, selectCharacter } = useCharacterSelect();

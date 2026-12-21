@@ -2,15 +2,14 @@ import { FirebaseError } from 'firebase/app';
 import {
   collection,
   doc,
-  getDoc,
+  getDocFromServer,
+  runTransaction,
   increment,
   serverTimestamp,
-  type Timestamp,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { useCallback, useState } from 'react';
-import * as v from 'valibot';
 
 import { ALL_CHARACTER_ID, type DiceResultForCharacter } from '@/features/log-analysis/model';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
@@ -28,9 +27,14 @@ import {
   updateAnalysisRecordsMetadataInStorage,
   uploadAnalysisRecordsToStorage,
 } from './analysisRecordsStorage';
-import { shouldCloseAnalysisRecordsBeforeFirestore } from './privacy';
+import { type AnalysisFileIssue, analysisFilesToSync, canReadAnalysisRecords } from './privacy';
 import { useInvalidatePublicAnalysesCache } from './publicAnalyses';
-import { analysisDocumentSchema, type AnalysisVisibilityLevel, type NewAnalysisDocument } from './schema';
+import {
+  parseAnalysisSnapshot,
+  type AnalysisDocument,
+  type AnalysisVisibilityLevel,
+  type NewAnalysisDocument,
+} from './schema';
 
 export type SaveAnalysisPayload = Omit<
   NewAnalysisDocument,
@@ -52,8 +56,12 @@ export type GenerateAnalysisOgImage = (
   title: string,
 ) => Promise<string>;
 
-const isStorageObjectNotFound = (error: unknown) =>
+const isMissingAnalysisFile = (error: unknown) =>
   error instanceof FirebaseError && error.code === 'storage/object-not-found';
+
+const ignoreMissingFile = (error: unknown) => {
+  if (!isMissingAnalysisFile(error)) throw error;
+};
 
 const useSyncAnalysisOgImage = (generateOgImage: GenerateAnalysisOgImage) => {
   const storage = getFirebaseStorage();
@@ -69,14 +77,10 @@ const useSyncAnalysisOgImage = (generateOgImage: GenerateAnalysisOgImage) => {
         return;
       }
 
-      try {
-        await updateAnalysisOgImageMetadataInStorage(storage, params.id, {
-          ownerUid: params.ownerUid,
-          visibilityLevel: params.visibilityLevel,
-        });
-      } catch (error) {
-        if (!isStorageObjectNotFound(error)) throw error;
-      }
+      await updateAnalysisOgImageMetadataInStorage(storage, params.id, {
+        ownerUid: params.ownerUid,
+        visibilityLevel: params.visibilityLevel,
+      }).catch(ignoreMissingFile);
     },
     [generateOgImage, storage],
   );
@@ -98,8 +102,8 @@ export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
 
         const { characterResults, ...restPayload } = payload;
 
-        const allCharacterResult = characterResults.find((result) => result.id === ALL_CHARACTER_ID);
-        if (allCharacterResult === undefined) {
+        const allCharacterResult = characterResults[0];
+        if (allCharacterResult?.id !== ALL_CHARACTER_ID) {
           throw new Error('All character result is required to save analysis');
         }
         const primaryDeviationScore = allCharacterResult.summary.deviationScore;
@@ -160,14 +164,14 @@ export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
           throw error;
         }
 
-        // OG 画像は解析本体から再生成できる派生データなので、失敗しても保存自体は取り消さない。
-        void syncAnalysisOgImage({
+        // 後続の非公開化・削除を上書きしないよう画像処理の完了を待つ。再生成できる画像の失敗では保存を取り消さない。
+        await syncAnalysisOgImage({
           id: newDoc.id,
           title: payload.title,
           ownerUid: payload.ownerUid,
           visibilityLevel: payload.visibilityLevel,
           allCharacterResult,
-        }).catch((error) => console.error('Failed to sync analysis OG image in background', error));
+        }).catch((error) => console.error('Failed to sync analysis OG image', error));
 
         invalidatePublicAnalysesCache();
 
@@ -182,12 +186,9 @@ export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
   return { saveAnalysis, saving };
 };
 
-export type UpdateAnalysisPayload = Partial<{
-  title: string;
-  visibilityLevel: AnalysisVisibilityLevel;
-  showRecordDetails: boolean;
-  sessionDate: Timestamp;
-}>;
+export type UpdateAnalysisPayload = Partial<
+  Pick<AnalysisDocument, 'title' | 'visibilityLevel' | 'showRecordDetails' | 'sessionDate'>
+>;
 
 export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
   const firestore = getFirebaseFirestore();
@@ -197,83 +198,54 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
   const invalidatePublicAnalysesCache = useInvalidatePublicAnalysesCache();
 
   const updateAnalysis = useCallback(
-    async (id: string, updates: UpdateAnalysisPayload) => {
+    async (
+      id: string,
+      changes: UpdateAnalysisPayload | 'retryFiles',
+      pending?: readonly AnalysisFileIssue[],
+    ): Promise<AnalysisFileIssue[]> => {
       setUpdating(true);
       try {
         const analysisRef = doc(firestore, FIREBASE_COLLECTIONS.analyses, id);
-        const shouldSyncAnalysisRecordsMetadata =
-          updates.visibilityLevel !== undefined || updates.showRecordDetails !== undefined;
-        const shouldSyncAnalysisOgImage = updates.title !== undefined || updates.visibilityLevel !== undefined;
+        // Firestoreを正とする。再試行では編集中の値を書き戻さず、別の端末での変更も含む最新の設定を読む。
+        const { previous, saved } =
+          changes === 'retryFiles'
+            ? { previous: undefined, saved: parseAnalysisSnapshot(await getDocFromServer(analysisRef)) }
+            : await runTransaction(firestore, async (transaction) => {
+                const before = parseAnalysisSnapshot(await transaction.get(analysisRef));
+                if (!before) throw new Error('Invalid or missing analysis');
+                transaction.update(analysisRef, { ...changes, updatedAt: serverTimestamp() });
+                return { previous: before, saved: { ...before, ...changes } };
+              });
+        if (!saved) throw new Error('Invalid or missing analysis');
+        if (previous) invalidatePublicAnalysesCache();
 
-        if (!shouldSyncAnalysisRecordsMetadata && !shouldSyncAnalysisOgImage) {
-          await updateDoc(analysisRef, {
-            ...updates,
-            updatedAt: serverTimestamp(),
-          });
-          invalidatePublicAnalysesCache();
-          return;
-        }
-
-        const beforeSnap = await getDoc(analysisRef);
-        if (!beforeSnap.exists()) {
-          throw new Error('Analysis not found');
-        }
-        const beforeAnalysis = v.parse(analysisDocumentSchema, beforeSnap.data({ serverTimestamps: 'estimate' }));
-        const previousMetadata = {
-          visibilityLevel: beforeAnalysis.visibilityLevel,
-          showRecordDetails: beforeAnalysis.showRecordDetails,
-        };
-        const nextMetadata = {
-          visibilityLevel: updates.visibilityLevel ?? previousMetadata.visibilityLevel,
-          showRecordDetails: updates.showRecordDetails ?? previousMetadata.showRecordDetails,
-        };
-        const closeRecordsBeforeFirestore =
-          shouldSyncAnalysisRecordsMetadata &&
-          shouldCloseAnalysisRecordsBeforeFirestore(previousMetadata, nextMetadata);
-        const closeOgImageBeforeFirestore =
-          updates.visibilityLevel === 'private' && beforeAnalysis.visibilityLevel !== 'private';
-
-        if (closeRecordsBeforeFirestore) {
-          await updateAnalysisRecordsMetadataInStorage(storage, beforeAnalysis.ownerUid, id, nextMetadata);
-        }
-
-        if (closeOgImageBeforeFirestore) {
-          await syncAnalysisOgImage({
-            id,
-            title: updates.title ?? beforeAnalysis.title,
-            ownerUid: beforeAnalysis.ownerUid,
-            visibilityLevel: nextMetadata.visibilityLevel,
-          });
-        }
-
-        // Firestore と Storage は同一トランザクションにできないため、公開範囲が広がらない順序を優先する。
-        await updateDoc(analysisRef, {
-          ...updates,
-          updatedAt: serverTimestamp(),
-        });
-
-        if (shouldSyncAnalysisRecordsMetadata && !closeRecordsBeforeFirestore) {
-          await updateAnalysisRecordsMetadataInStorage(storage, beforeAnalysis.ownerUid, id, nextMetadata);
-        }
-
-        invalidatePublicAnalysesCache();
-
-        if (shouldSyncAnalysisOgImage) {
-          const allCharacterResult = beforeAnalysis.characterResults.find((result) => result.id === ALL_CHARACTER_ID);
-          if (allCharacterResult === undefined) throw new Error('All character result not found');
-          const shouldRegenerateOgImage = updates.title !== undefined && updates.title.trim() !== beforeAnalysis.title;
-
-          if (!closeOgImageBeforeFirestore || shouldRegenerateOgImage) {
-            // タイトル変更時の再生成は派生データの更新なので、編集結果を巻き戻さない。
-            void syncAnalysisOgImage({
+        const files = analysisFilesToSync(previous, saved, pending);
+        // 片方の失敗でももう一方を更新し、保存済みの設定を巻き戻さない。
+        const [records, image] = await Promise.allSettled([
+          files.records && updateAnalysisRecordsMetadataInStorage(storage, saved.ownerUid, id, saved),
+          files.image &&
+            syncAnalysisOgImage({
               id,
-              title: updates.title ?? beforeAnalysis.title,
-              ownerUid: beforeAnalysis.ownerUid,
-              visibilityLevel: nextMetadata.visibilityLevel,
-              allCharacterResult: shouldRegenerateOgImage ? allCharacterResult : undefined,
-            }).catch((error) => console.error('Failed to sync analysis OG image in background', error));
+              title: saved.title,
+              ownerUid: saved.ownerUid,
+              visibilityLevel: saved.visibilityLevel,
+              allCharacterResult: files.regenerateImage ? saved.characterResults[0] : undefined,
+            }),
+        ]);
+        const issues: AnalysisFileIssue[] = [];
+        if (records.status === 'rejected') {
+          if (isMissingAnalysisFile(records.reason)) {
+            if (canReadAnalysisRecords(saved)) issues.push('missingRecords');
+          } else {
+            console.error('Failed to sync analysis records', records.reason);
+            issues.push('records');
           }
         }
+        if (image.status === 'rejected') {
+          console.error('Failed to sync analysis OG image', image.reason);
+          issues.push('image');
+        }
+        return issues;
       } finally {
         setUpdating(false);
       }
@@ -293,25 +265,30 @@ export const useDeleteAnalysis = () => {
 
   const deleteAnalysis = useCallback(
     async (id: string) => {
-      if (!authUser) return;
+      if (!authUser) throw new Error('Sign in to delete an analysis');
 
       setDeleting(true);
       try {
-        // Firestore と Storage は同一トランザクションにできないため、公開データを残さないよう Storage を先に削除する。
-        const cleanupResults = await Promise.allSettled([
-          deleteAnalysisRecordsFromStorage(storage, authUser.uid, id),
-          deleteAnalysisOgImageFromStorage(storage, id),
-        ]);
-        const cleanupErrors = cleanupResults.flatMap((result) => {
-          if (result.status === 'fulfilled' || isStorageObjectNotFound(result.reason)) return [];
-          return [result.reason];
-        });
-        if (cleanupErrors.length > 0) {
-          throw new AggregateError(cleanupErrors, 'Failed to delete analysis assets');
-        }
-
-        const batch = writeBatch(firestore);
+        // 先に公開を止める。本体の削除に失敗した場合も原文と画像を残して再試行できるようにする。
         const analysisRef = doc(firestore, FIREBASE_COLLECTIONS.analyses, id);
+        await updateDoc(analysisRef, {
+          visibilityLevel: 'private',
+          showRecordDetails: false,
+          updatedAt: serverTimestamp(),
+        });
+        invalidatePublicAnalysesCache();
+
+        const closed = await Promise.allSettled([
+          updateAnalysisRecordsMetadataInStorage(storage, authUser.uid, id, {
+            visibilityLevel: 'private',
+            showRecordDetails: false,
+          }).catch(ignoreMissingFile),
+          updateAnalysisOgImageMetadataInStorage(storage, id, {
+            visibilityLevel: 'private',
+            ownerUid: authUser.uid,
+          }).catch(ignoreMissingFile),
+        ]);
+        const batch = writeBatch(firestore);
         batch.delete(analysisRef);
 
         const userRef = doc(firestore, FIREBASE_COLLECTIONS.users, authUser.uid);
@@ -327,7 +304,15 @@ export const useDeleteAnalysis = () => {
 
         await batch.commit();
 
-        invalidatePublicAnalysesCache();
+        // 件数と本体は確定済み。残ったファイルは後から回収できる。
+        const cleanup = await Promise.allSettled([
+          deleteAnalysisRecordsFromStorage(storage, authUser.uid, id).catch(ignoreMissingFile),
+          deleteAnalysisOgImageFromStorage(storage, id).catch(ignoreMissingFile),
+        ]);
+        const mayRemainPublic = cleanup.some(
+          (result, index) => result.status === 'rejected' && closed[index].status === 'rejected',
+        );
+        return { mayRemainPublic };
       } finally {
         setDeleting(false);
       }

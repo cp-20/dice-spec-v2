@@ -21,7 +21,7 @@ export const generateMetadata: MetadataGenerator = async () => {
 
 export const viewport = viewportGenerator();
 
-const AnalysisListPage: NextPage = async () => {
+const AnalysisListPage: NextPage = () => {
   return (
     <div className="space-y-12">
       <div>

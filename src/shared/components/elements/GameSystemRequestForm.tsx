@@ -1,6 +1,6 @@
 'use client';
 
-import { type FC, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -9,14 +9,37 @@ import { toast } from '@/shared/components/ui/use-toast';
 import { captureClientException } from '@/shared/lib/sentryClient';
 import { sendGameSystemRequest } from '@/shared/lib/webhook';
 
-export const GameSystemRequestForm: FC = () => {
+export const GameSystemRequestForm = ({
+  hideHeader,
+  onSubmitted,
+}: {
+  hideHeader?: boolean;
+  onSubmitted?: () => void;
+}) => {
+  const id = useId();
+  const [sending, setSending] = useState(false);
   const [system, setSystem] = useState('');
-  const [logFile, setLogFile] = useState<File | null>(null);
+  const supported = /(CoC|クトゥルフ|エモクロア|シノビガミ|ネクロニカ|ソード[・･]?ワールド|SW2\.5)/i.test(system);
+  const disabled = sending || !system.trim();
 
   const submitHandler = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (disabled) return;
+    const form = e.currentTarget;
+    // ダイアログを開き直すとファイル欄は空になる。送信時点で選択中のファイルだけを使う。
+    const logFile = new FormData(form).get('logFile');
+    setSending(true);
     try {
-      await sendGameSystemRequest({ system, logFile });
+      await sendGameSystemRequest({
+        system: system.trim(),
+        logFile: logFile instanceof File && logFile.name ? logFile : null,
+      });
+      // 送信中に開き直したダイアログの入力や添付は残す。
+      if (form.isConnected) {
+        form.reset();
+        setSystem('');
+        onSubmitted?.();
+      }
       toast({
         title: 'リクエストを送信しました！',
         description: 'リクエストありがとうございます！',
@@ -29,39 +52,47 @@ export const GameSystemRequestForm: FC = () => {
         title: 'リクエストの送信に失敗しました',
         variant: 'destructive',
       });
+    } finally {
+      setSending(false);
     }
   };
 
   return (
     <form onSubmit={submitHandler}>
-      <div className="text-lg font-bold">他ゲームシステム対応をリクエスト</div>
-      <div className="grid gap-4 py-4">
+      {!hideHeader && <div className="text-lg font-bold">他ゲームシステム対応をリクエスト</div>}
+      <div className="grid grid-cols-1 gap-4 pb-4">
         <div className="space-y-4">
           <div className="space-y-1">
-            <Label htmlFor="request-form-system">ゲームシステム名</Label>
+            <Label htmlFor={id + '-system'}>ゲームシステム名</Label>
             <Input
-              id="request-form-system"
+              id={id + '-system'}
               value={system}
-              onChange={(e) => {
-                setSystem(e.currentTarget.value);
-              }}
+              onChange={(e) => setSystem(e.currentTarget.value)}
               required
+              disabled={sending}
             />
+            {supported && <p className="text-sm text-slate-600">このゲームシステムは今すぐ使えます</p>}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="request-form-logs">ログファイル (任意)</Label>
+            <Label htmlFor={id + '-file'}>ログファイル (任意)</Label>
             <Input
-              id="request-form-logs"
+              id={id + '-file'}
               type="file"
               accept="text/html"
-              onChange={(e) => setLogFile(e.currentTarget.files?.[0] ?? null)}
+              name="logFile"
+              disabled={sending}
+              aria-describedby={id + '-description'}
             />
-            <p className="text-xs text-slate-500">ログファイルがあると対応がしやすくなります！</p>
+            <p id={id + '-description'} className="text-xs text-slate-500">
+              添付したログは原文のまま運営に送信されます。個人情報などを除いてから添付してください。
+            </p>
           </div>
         </div>
       </div>
       <div className="flex justify-end">
-        <Button type="submit">送信</Button>
+        <Button type="submit" disabled={disabled}>
+          送信
+        </Button>
       </div>
     </form>
   );

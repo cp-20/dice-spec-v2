@@ -11,8 +11,6 @@ import {
 
 import { analysisRecordsContentSchema, type AnalysisRecordsDocument, type AnalysisVisibilityLevel } from './schema';
 
-const analysisRecordsCache = new Map<string, Promise<AnalysisRecordsDocument> | AnalysisRecordsDocument>();
-
 interface AnalysisRecordsMetadata {
   visibilityLevel: AnalysisVisibilityLevel;
   showRecordDetails: boolean;
@@ -28,6 +26,7 @@ export const uploadAnalysisRecordsToStorage = async (
   const storagePath = storagePaths.getAnalysisRecordsPath(ownerUid, analysisId);
   await uploadTextToStorage(storage, storagePath, JSON.stringify(content), {
     contentType: 'application/json; charset=utf-8',
+    cacheControl: 'private, no-store',
     customMetadata: {
       visibilityLevel: metadata.visibilityLevel,
       showRecordDetails: String(metadata.showRecordDetails),
@@ -41,26 +40,9 @@ export const downloadAnalysisRecordsFromStorage = async (
   analysisId: string,
 ) => {
   const storagePath = storagePaths.getAnalysisRecordsPath(ownerUid, analysisId);
-  const cachedContent = analysisRecordsCache.get(storagePath);
-  if (cachedContent) {
-    return await cachedContent;
-  }
-
-  const contentPromise = (async () => {
-    try {
-      const json = await downloadTextFromStorage(storage, storagePath);
-      const content = JSON.parse(json) as unknown;
-      const parsed = v.parse(analysisRecordsContentSchema, content);
-      analysisRecordsCache.set(storagePath, parsed);
-      return parsed;
-    } catch (error) {
-      analysisRecordsCache.delete(storagePath);
-      throw error;
-    }
-  })();
-
-  analysisRecordsCache.set(storagePath, contentPromise);
-  return await contentPromise;
+  // ログイン状態や公開範囲の変更をまたいで原文を共有しない。購読中の保持は状態管理側で行う。
+  const json = await downloadTextFromStorage(storage, storagePath);
+  return v.parse(analysisRecordsContentSchema, JSON.parse(json) as unknown);
 };
 
 export const deleteAnalysisRecordsFromStorage = async (
@@ -70,7 +52,6 @@ export const deleteAnalysisRecordsFromStorage = async (
 ) => {
   const storagePath = storagePaths.getAnalysisRecordsPath(ownerUid, analysisId);
   await deleteFromStorage(storage, storagePath);
-  analysisRecordsCache.delete(storagePath);
 };
 
 export const updateAnalysisRecordsMetadataInStorage = async (
@@ -81,6 +62,7 @@ export const updateAnalysisRecordsMetadataInStorage = async (
 ) => {
   const storagePath = storagePaths.getAnalysisRecordsPath(ownerUid, analysisId);
   await updateStorageMetadata(storage, storagePath, {
+    cacheControl: 'private, no-store',
     customMetadata: {
       visibilityLevel: metadata.visibilityLevel,
       showRecordDetails: String(metadata.showRecordDetails),

@@ -6,10 +6,7 @@ import type { FC } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
 import { Button } from '@/shared/components/ui/button';
-import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import { AnalysisHeader } from './AnalysisHeader';
 import { AnalysisRecordsView } from './AnalysisLogView';
@@ -18,9 +15,10 @@ import { CharacterSelector } from './CharacterSelector';
 import { CharacterStats } from './CharacterStats';
 
 const AnalyzeLogDetailPageClient: FC = () => {
-  useAnalysisIdSync();
+  const ready = useAnalysisIdSync();
   const { analysis, loading, error } = useAtomValue(currentAnalysisAtom);
-  const { authUser } = useFirebaseAuth();
+
+  if (!ready) return null;
 
   if (loading) {
     return (
@@ -41,7 +39,7 @@ const AnalyzeLogDetailPageClient: FC = () => {
     );
   }
 
-  // ログが見つからない or アクセス権限がない場合
+  // 非公開の解析の存在は、アクセス権限のない閲覧者に知らせない。
   if (analysis === null) {
     return (
       <div className="space-y-8">
@@ -55,26 +53,6 @@ const AnalyzeLogDetailPageClient: FC = () => {
             <Button asChild variant="outline">
               <CustomLink href="/analyze-logs/list">解析一覧に戻る</CustomLink>
             </Button>
-          </div>
-        </ContainerSection>
-      </div>
-    );
-  }
-
-  const isOwner = authUser?.uid === analysis.ownerUid;
-  const canViewSummary = analysis.visibilityLevel !== 'private' || isOwner;
-
-  if (!canViewSummary) {
-    return (
-      <div className="space-y-8">
-        <AnalysisHeader />
-        <ContainerSection>
-          <div className="space-y-3">
-            <div className="text-sm text-slate-600">この解析は非公開です</div>
-            <div className="flex flex-col gap-2 items-center">
-              <GoogleSignInButton size="md" />
-              <GoogleSignInAgreement />
-            </div>
           </div>
         </ContainerSection>
       </div>

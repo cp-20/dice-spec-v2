@@ -38,13 +38,13 @@ const PricingPage: NextPage = () => (
     </div>
 
     <ContainerSection label="フリープランとPROプランの違い">
-      <table className="w-full text-left text-sm">
+      <table className="w-full max-sm:table-fixed text-left text-sm wrap-anywhere">
         <thead>
           <tr className="border-b">
-            <th scope="col" className="py-3 pr-4">
+            <th scope="col" className="py-3 pr-1 sm:pr-4">
               機能
             </th>
-            <th scope="col" className="py-3 pr-4">
+            <th scope="col" className="py-3 pr-1 sm:pr-4">
               フリー
             </th>
             <th scope="col" className="py-3">
@@ -55,11 +55,11 @@ const PricingPage: NextPage = () => (
         <tbody>
           {comparison.map(({ feature, free, pro }) => (
             <tr key={feature} className="border-b last:border-b-0">
-              <th scope="row" className="py-2 pr-4 font-normal">
+              <th scope="row" className="py-2 pr-1 sm:pr-4 font-normal">
                 {feature}
               </th>
-              <td className="whitespace-nowrap py-2 pr-4">{free}</td>
-              <td className="whitespace-nowrap py-2 font-semibold">{pro}</td>
+              <td className="sm:whitespace-nowrap py-2 pr-1 sm:pr-4">{free}</td>
+              <td className="sm:whitespace-nowrap py-2 font-semibold">{pro}</td>
             </tr>
           ))}
         </tbody>

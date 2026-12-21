@@ -1,6 +1,6 @@
 import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/model';
 
-import { normalizeParentheses } from './normalize';
+import { normalizeParentheses, parseDiceList } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
 // match[1]: 目標値
@@ -8,7 +8,7 @@ import { extractSkillNameFromMessage } from './skillName';
 // match[3]: 生のダイス結果
 // match[4]: ボーナス・ペナルティダイス適用後のダイス結果
 // match[5]: ダイス結果の評価
-const CoC7thDiceRollRegex = /\(1D100<=(\d+)\) ボーナス・ペナルティダイス\[(-2|-1|0|1|2)\] ＞ (.+) ＞ (\d+) ＞ (.+)/;
+const CoC7thDiceRollRegex = /\(1D100<=(\d+)\) ボーナス・ペナルティダイス\[(-?\d+)\] ＞ ([0-9, ]+) ＞ (\d+) ＞ (.+)$/;
 
 export const CoC7thParser: SystemMessageParser = (message) => {
   const normalizedMessage = normalizeParentheses(message);
@@ -17,7 +17,12 @@ export const CoC7thParser: SystemMessageParser = (message) => {
 
   const target = Number.parseInt(match[1], 10);
   // ボーナス・ペナルティダイスがある場合でも最初の結果を取る
-  const result = Number.parseInt(match[3], 10);
+  const bonus = Number(match[2]);
+  const candidates = parseDiceList(match[3], Math.abs(bonus) + 1, 100);
+  if (!candidates || candidates.some((value) => value % 10 !== candidates[0] % 10)) return null;
+  const selected = candidates.reduce((best, value) => (bonus < 0 ? Math.max(best, value) : Math.min(best, value)));
+  if (selected !== Number(match[4])) return null;
+  const result = candidates[0];
   const evaluation = match[5];
   const skillName = extractSkillNameFromMessage(normalizedMessage);
 

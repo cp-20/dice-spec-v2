@@ -3,7 +3,7 @@ import { parseJsonLog } from './jsonParser';
 import { mergeStructuredLogs, type StructuredLog } from './structuredLog';
 
 export type ImportedLogFile = { name: string; logs: StructuredLog[]; duplicateCount: number };
-export type LogImportErrorCode = 'unsupported' | 'invalid' | 'empty' | 'too-large' | 'read';
+export type LogImportErrorCode = 'unsupported' | 'invalid' | 'empty' | 'too-large' | 'read' | 'zip-unavailable';
 export class LogImportError extends Error {
   constructor(public readonly code: LogImportErrorCode) {
     super(code);
@@ -37,7 +37,9 @@ export const importLogFile = async (file: File, { maxBytes = MAX_LOG_FILE_BYTES 
   const bytes = new Uint8Array(await readFile(file));
   let sources: StructuredLog[][];
   if (zip) {
-    const { unzip } = await import('fflate');
+    const { unzip } = await import('fflate').catch(() => {
+      throw new LogImportError('zip-unavailable');
+    });
     const entries = await new Promise<Record<string, Uint8Array>>((resolve, reject) => {
       let total = 0;
       unzip(
