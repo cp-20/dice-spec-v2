@@ -1,1 +1,3 @@
-export const appVersion = '2.6.0';
+import pkg from '../../../package.json' with { type: 'json' };
+
+export const appVersion = pkg.version;
