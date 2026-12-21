@@ -13,7 +13,7 @@
 ## 完了条件
 
 - 依頼された動作・成果物を満たし、仮実装や依頼範囲内の未対応事項が残っていない。
-- コードや設定を変更した場合は、CIと同じ品質チェック (`pnpm lint`、`pnpm stylelint`、`pnpm typecheck`、`pnpm format:check`、`pnpm test`) を通す。
+- コードや設定を変更した場合は、CIと同じ品質チェック (`pnpm lint`、`pnpm stylelint`、`pnpm typecheck`、`pnpm format:check`、`pnpm test:ci`) を通す。
 - [テストガイド](testing.md) に沿って変更した仕様と失敗時の挙動を検証する。保存形式や権限を変える場合は、既存データを読めること、移行のタイミング、再実行の結果も確認する。
 - 変更の影響に応じた検証を実施し、変更に起因する不具合を修正して該当する検証を通している。UIの動作変更では対象の操作から表示結果まで確認する。文章だけの変更では内容・参照先・書式を確認し、アプリのテストやビルドは不要。
 - 最終差分を確認し、無関係な変更や作業前から存在した他者の変更を混ぜていない。設計意図や責務境界が変わる場合は、対応するドキュメントも整合している。
@@ -26,13 +26,12 @@
 互換性を保てない変更は、旧形式を読み取れる期間と移行手順を決めてから公開する。
 
 StripeのWebhookの送信先は `/api/stripe/webhook` とする。
-対象のイベントは [受信処理](../src/features/stripe/server/webhook.ts) と照合する。
-遅延決済を利用する場合は `checkout.session.completed` に加えて `checkout.session.async_payment_succeeded` と `checkout.session.async_payment_failed` も受け取る。
+購読するイベントは [受信処理](../src/features/stripe/server/webhook.ts) と照合する。遅延決済を利用する場合は、決済の成否が後から確定するイベントも含める。
 再配信の確認には [同時配信と失敗時のテスト](../src/features/stripe/server/webhook.emulator.test.ts) を使う。
 
 `pnpm deploy` は、稼働中の本番シークレットを新バージョンへ継承し、検証後にトラフィックを切り替える。
 
-開いたままの画面から遅延読み込みできるよう、`/_next/static/` の旧ファイルは現役の一覧から外れてから30日間保持する。保持期限とファイルの一覧はWorkerのテキストモジュールに保存し、次のデプロイで引き継ぐ。HTMLやService Workerなど、同じURLで内容が変わる公開ファイルには最新版を使う。
+開いたままの画面から遅延読み込みできるよう、旧ファイルの一覧と保持期限をWorkerのテキストモジュールに保存し、次のデプロイで引き継ぐ。[保持するファイルと期限のテスト](../scripts/retain-client-assets.test.mjs) で対象を確認できる。HTMLやService Workerなど、同じURLで内容が変わる公開ファイルには最新版を使う。
 
 初回の引き継ぎと、Cloudflareが再アップロードを要求した旧ファイルの取得には、稼働中の固定バージョンURLを使う。必要な一覧やファイルを取得できない場合は、旧ファイルを欠いたまま公開せず、デプロイを失敗させる。
 
@@ -40,8 +39,7 @@ StripeのWebhookの送信先は `/api/stripe/webhook` とする。
 
 Google Cloudのアプリケーションデフォルト認証情報を使い、`pnpm maintenance:analysis-files dev` または `pnpm maintenance:analysis-files prod` で削除候補を一覧する。
 この操作ではデータを変更しない。
-候補は、最終更新から24時間以上経過し、対応するFirestoreの文書が存在しない原文と画像に限る。
-独立して共有した画像とアバターは対象外とする。
+対応するFirestoreの文書がない原文と画像について、[削除条件のテスト](../scripts/cleanup-analysis-files.emulator.test.ts) で対象のパスと最終更新からの待機期間を確認する。独立して共有した画像とアバターの整理には使わない。
 
 対象環境と候補を確認し、削除の依頼があるときだけ同じコマンドに `--apply` を付ける。
 実行時に候補を再検索し、各ファイルを削除する直前にもFirestoreの文書が存在しないことを確認する。
