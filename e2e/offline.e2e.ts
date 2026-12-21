@@ -197,18 +197,22 @@ test('オフラインでログを読み込むと集計は利用でき、絞り�
   const count = page.getByText('ダイスを振った回数', { exact: true }).first().locator('..');
   await expect(count).toContainText('2回');
   const block = (name: string) => page.getByRole('alert').filter({ hasText: name + 'を読み込めませんでした' });
-  const features = ['グラフ', '技能サマリー', 'シェア機能', '保存欄'];
-  for (const name of features) await expect(block(name)).toBeVisible();
+  const share = page.getByRole('button', { name: '解析結果をシェア' });
+  const features = [
+    ['グラフ', page.getByRole('img', { name: '出目の分布', exact: true })],
+    ['技能サマリー', page.getByText('技能サマリー', { exact: true })],
+    ['シェア機能', share],
+    ['保存欄', page.getByText('ログインすると解析結果を保存できます', { exact: true })],
+  ] as const;
+  for (const [name] of features) await expect(block(name)).toBeVisible();
   await page.getByRole('checkbox', { name: '[情報]' }).click();
   await expect(count).toContainText('1回');
   await setOffline(false);
-  for (const name of features) {
+  for (const [name, view] of features) {
     await block(name).getByRole('button', { name: '再試行' }).click();
+    await expect(view).toBeVisible();
   }
-  await expect(page.getByRole('img', { name: '出目の分布', exact: true })).toBeVisible();
-  await expect(page.getByText('技能サマリー', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '解析結果をシェア' })).toBeEnabled();
-  await expect(page.getByText('ログインすると解析結果を保存できます', { exact: true })).toBeVisible();
+  await expect(share).toBeEnabled();
   await expect(count).toContainText('1回');
   await expect(page.getByRole('checkbox', { name: '[情報]' })).not.toBeChecked();
 });

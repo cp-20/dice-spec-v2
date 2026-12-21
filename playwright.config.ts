@@ -19,6 +19,8 @@ export const appServer = (command: 'dev --force' | 'preview') => ({
   gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 15_000 },
   env: {
     ...e2eFirebaseEnv,
+    // 開発サーバーと並行して動かすときにCloudflareのトレース用SQLiteを共有しない。
+    X_LOCAL_OBSERVABILITY: 'false',
     NEXT_PUBLIC_DISCORD_WEBHOOK_URL: 'e2e-disabled',
     NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: 'e2e-disabled',
   },
