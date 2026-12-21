@@ -3,7 +3,7 @@ import { createServer, type ServerResponse } from 'node:http';
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeAuthStateChanged, deleteUser, signInAnonymously, updateProfile } from 'firebase/auth';
-import { doc, getDocFromServer, Timestamp } from 'firebase/firestore';
+import { disableNetwork, doc, enableNetwork, getDocFromServer, Timestamp } from 'firebase/firestore';
 import { Provider } from 'jotai';
 
 import { useToast } from '@/shared/components/ui/use-toast';
@@ -14,6 +14,7 @@ import { setupBillingIntegration } from '@/test/billing';
 import { withRestrictedFirestore } from '@/test/firebase';
 
 import { useMeStore } from './accountStore';
+import { subscribeToAccount } from './accountSubscription';
 
 const billing = setupBillingIntegration();
 const readMe = async () => (await getDocFromServer(doc(getFirebaseFirestore(), 'users', billing.uid()))).data();
@@ -27,10 +28,12 @@ beforeEach(() => {
 // 初回のスナップショットを受け取った後、認証や別画面の登録が確定するまで画像の応答だけを保留する。
 const mountWithPendingAvatar = async () => {
   const pending = Promise.withResolvers<ServerResponse>();
+  let requests = 0;
   const server = createServer((request, response) => {
     response.setHeader('access-control-allow-origin', '*');
     if (request.method === 'OPTIONS') response.writeHead(204).end();
-    else pending.resolve(response);
+    else if (++requests === 1) pending.resolve(response);
+    else response.writeHead(404).end();
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -56,6 +59,7 @@ const mountWithPendingAvatar = async () => {
       await (window as unknown as import('happy-dom').Window).happyDOM.waitUntilComplete();
     });
     expect(result.current.notice).toBe(notice);
+    expect(requests).toBe(1);
   };
   return { result, finishAvatar };
 };
@@ -90,6 +94,45 @@ test('初回の画像取得中に別画面で登録が確定したら、その�
   expect(await readMe()).toEqual(registered);
   expect(billing.customers.size).toBe(0);
   expect(registrationEvents()).toEqual([]);
+});
+
+test('画像取得中の再接続で登録を重複させず、購読の停止中に別画面で登録されたプロフィールを保つ', async () => {
+  const { result, finishAvatar } = await mountWithPendingAvatar();
+  const db = getFirebaseFirestore();
+  await disableNetwork(db);
+  await enableNetwork(db);
+  expect(await readMe()).toBeUndefined();
+  // 購読で新しい文書が届く前に、初期化のトランザクションがサーバーの登録を読み取る。
+  await disableNetwork(db);
+  try {
+    await billing.seedUser({ name: '別画面の登録', plan: 'pro' });
+    await finishAvatar();
+    expect(result.current.me).toBeNull();
+  } finally {
+    await enableNetwork(db);
+  }
+  await waitFor(() => expect(result.current.me).toMatchObject({ name: '別画面の登録', plan: 'pro' }));
+  expect(await readMe()).toEqual(result.current.me);
+  expect(registrationEvents()).toEqual([]);
+  expect(billing.customers.size).toBe(0);
+});
+
+test('認証解除後に前のアカウントの読み取りが拒否されても、新しい画面に失敗を通知しない', async () => {
+  const auth = getFirebaseAuth();
+  const user = auth.currentUser!;
+  await billing.seedUser();
+  await signOutWithGuard(auth);
+  const notifications: unknown[] = [];
+  const notify = (value: unknown) => notifications.push(value);
+  const unsubscribe = subscribeToAccount(user, notify, notify);
+  try {
+    const ref = doc(getFirebaseFirestore(), 'users', user.uid);
+    await expect(getDocFromServer(ref)).rejects.toMatchObject({ code: 'permission-denied' });
+    expect(notifications).toEqual([]);
+  } finally {
+    unsubscribe();
+    await auth.updateCurrentUser(user);
+  }
 });
 
 test('画像を取得できなくてもアカウントを初期化し、サーバーに確定した文書にだけ顧客を紐付ける', async () => {
@@ -180,11 +223,14 @@ test.each(['成功', '中止', '失敗'])(
   },
 );
 
-test('外部アイコンが対応していない形式なら画像なしで登録し、認証と初期化した名前を保つ', async () => {
-  await updateProfile(getFirebaseAuth().currentUser!, {
-    displayName: '  登録者 ',
-    photoURL: 'data:text/plain,not-image',
-  });
+test.each([
+  ['形式が未対応', 'data:text/plain,not-image'],
+  [
+    '描画環境が未対応',
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  ],
+])('外部アイコンを使えなくても画像なしで登録し、認証と初期化した名前を保つ (%s)', async (_, photoURL) => {
+  await updateProfile(getFirebaseAuth().currentUser!, { displayName: '  登録者 ', photoURL });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
   await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/), { timeout: 3000 });
   const me = await readMe();

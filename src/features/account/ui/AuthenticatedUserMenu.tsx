@@ -1,7 +1,7 @@
 'use client';
 
 import { IconLogout, IconUser, IconUserCircle } from '@tabler/icons-react';
-import { type FC, useRef, useState } from 'react';
+import { type FC, useRef, useTransition } from 'react';
 
 import { useMeStore } from '@/features/account/firebase/accountStore';
 import { formatDisplayName } from '@/features/user/displayName';
@@ -18,27 +18,25 @@ type AuthenticatedUserMenuProps = {
 
 export const AuthenticatedUserMenu: FC<AuthenticatedUserMenuProps> = ({ email, signOut }) => {
   const { me, meLoading } = useMeStore();
-  const [signingOut, setSigningOut] = useState(false);
+  const [signingOut, startSignOut] = useTransition();
   const profileLink = useRef<HTMLAnchorElement>(null);
 
   if (meLoading) {
     return <Skeleton className="size-8 rounded-full" />;
   }
 
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-    } catch {
-      toast({
-        title: 'ログアウトできませんでした',
-        description: '時間をおいてもう一度お試しください。',
-        variant: 'destructive',
-      });
-    } finally {
-      setSigningOut(false);
-    }
-  };
+  const handleSignOut = () =>
+    startSignOut(async () => {
+      try {
+        await signOut();
+      } catch {
+        toast({
+          title: 'ログアウトできませんでした',
+          description: '時間をおいてもう一度お試しください。',
+          variant: 'destructive',
+        });
+      }
+    });
 
   return (
     <Popover>
@@ -49,7 +47,7 @@ export const AuthenticatedUserMenu: FC<AuthenticatedUserMenuProps> = ({ email, s
           aria-label="ユーザーメニュー"
         >
           {me?.avatarUrl ? (
-            // oxlint-disable-next-line nextjs/no-img-element 外部URLの画像を表示するため、imgタグを使用 (そしてアップロード時に圧縮されているはず)
+            // oxlint-disable-next-line nextjs/no-img-element -- 保存済みのアバターをStorageのURLから直接表示する。
             <img src={me.avatarUrl} alt="" className="size-full object-cover" width={32} height={32} />
           ) : (
             <div className="flex size-full items-center justify-center bg-slate-200">
@@ -70,7 +68,7 @@ export const AuthenticatedUserMenu: FC<AuthenticatedUserMenuProps> = ({ email, s
           <div className="flex items-center gap-3 border-b pb-3 px-2">
             <div className="relative size-10 overflow-hidden rounded-full">
               {me?.avatarUrl ? (
-                // oxlint-disable-next-line nextjs/no-img-element 外部URLの画像を表示するため、imgタグを使用 (そしてアップロード時に圧縮されているはず)
+                // oxlint-disable-next-line nextjs/no-img-element -- 保存済みのアバターをStorageのURLから直接表示する。
                 <img src={me.avatarUrl} alt="" className="size-full object-cover" width={40} height={40} />
               ) : (
                 <div className="flex size-full items-center justify-center bg-slate-200">

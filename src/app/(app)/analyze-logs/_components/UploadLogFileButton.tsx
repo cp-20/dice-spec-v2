@@ -50,7 +50,6 @@ export const UploadLogFileButton: FC = () => {
     <>
       <input
         id="log-file-uploader"
-        type="file"
         accept=".html,.htm,.json,.zip"
         multiple
         hidden

@@ -1,7 +1,7 @@
 'use client';
 
 import { IconLoader2, IconPhotoUp } from '@tabler/icons-react';
-import { useRef, useState } from 'react';
+import { useRef, useState, useTransition } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { updateProfile } from '@/features/profile/updateProfile';
@@ -30,10 +30,7 @@ const avatarErrors = {
   FILE_TOO_LARGE_AFTER_COMPRESSION: '画像の最適化後も1MiBを超えています。別の画像を選択してください。',
 };
 
-type NameSave =
-  | { status: 'saving' }
-  | { status: 'saved'; name: string; source: UserDocument }
-  | { status: 'failed'; name: string };
+type NameSave = { status: 'saved'; name: string; source: UserDocument } | { status: 'failed'; name: string };
 
 export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email: string }) => {
   const storage = getFirebaseStorage();
@@ -42,26 +39,28 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
   const isCurrentUser = () => getFirebaseAuth().currentUser?.uid === me.id;
   const [draft, setDraft] = useState<string | null>(null);
   const [save, setSave] = useState<NameSave | null>(null);
-  const saving = save?.status === 'saving';
+  const [saving, startSave] = useTransition();
+  const [uploading, startUpload] = useTransition();
+  const busy = saving || uploading;
   // 保存応答より購読の更新が遅い場合も、反映されるまでは確定した名前を表示する。
   const savedName = save?.status === 'saved' && save.source === me ? save.name : formatDisplayName(me.name);
   if (draft === savedName && !saving) setDraft(null);
   const displayName = draft ?? savedName;
   const normalized = normalizeDisplayName(displayName);
   const invalid = draft !== null && normalized === null;
-  const [uploading, setUploading] = useState(false);
+  const finishUpdate = (field: 'avatar' | 'name', onVisible?: () => void) => {
+    if (!isCurrentUser()) return;
+    sendGoogleAnalyticsEvent('update_profile', { field });
+    if (form.current) onVisible?.();
+  };
 
-  const busy = saving || uploading;
-  const { containerProps, inputProps } = useDropzone<HTMLDivElement>(async ([file]) => {
-    if (!file || busy) return;
-    setUploading(true);
-
+  const uploadAvatar = async (file: File) => {
     try {
       const avatarUrl = await uploadAvatarFromFileToStorage(storage, me.id, file);
       const previousAvatarUrl = await updateProfile(getFirebaseFirestore(), me.id, { avatarUrl });
       // 解析の作成者情報まで更新できた後だけ旧画像を片付ける。削除の失敗は保存結果に影響させない。
       await deletePreviousAvatar(storage, me.id, previousAvatarUrl).catch(captureClientException);
-      if (isCurrentUser()) sendGoogleAnalyticsEvent('update_profile', { field: 'avatar' });
+      finishUpdate('avatar');
     } catch (err) {
       if (!form.current || !isCurrentUser()) return;
       const inputError = err instanceof AvatarPreparationError;
@@ -72,34 +71,32 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
         description: inputError ? avatarErrors[err.code] : '時間をおいて再度お試しください。',
         variant: 'destructive',
       });
-    } finally {
-      setUploading(false);
     }
+  };
+  const { containerProps, inputProps } = useDropzone<HTMLDivElement>(([file]) => {
+    if (!file || busy) return;
+    startUpload(() => uploadAvatar(file));
   });
 
   const canSave =
     normalized !== null &&
     !busy &&
     (normalized !== savedName || (save?.status === 'failed' && normalized === save.name));
-  const handleSave = async () => {
-    if (!canSave) return;
-
-    setSave({ status: 'saving' });
+  const saveName = async (name: string) => {
     try {
-      await updateProfile(getFirebaseFirestore(), me.id, { name: normalized });
-      if (!isCurrentUser()) return;
-      sendGoogleAnalyticsEvent('update_profile', { field: 'name' });
-      if (!form.current) return;
-      setSave({ status: 'saved', name: normalized, source: me });
-      setDraft((current) => (current === displayName ? null : current));
-      toast({
-        title: '保存しました',
-        description: '表示名が更新されました',
+      await updateProfile(getFirebaseFirestore(), me.id, { name });
+      finishUpdate('name', () => {
+        setSave({ status: 'saved', name, source: me });
+        setDraft((current) => (current === displayName ? null : current));
+        toast({
+          title: '保存しました',
+          description: '表示名が更新されました',
+        });
       });
     } catch (err) {
       if (!form.current || !isCurrentUser()) return;
       // 複数バッチで一部だけ成功した場合は、保存済みと同じ名前でも再試行できる。
-      setSave({ status: 'failed', name: normalized });
+      setSave({ status: 'failed', name });
       console.error('Failed to save profile', err);
       captureClientException(err);
       toast({
@@ -116,7 +113,6 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
         <div className="flex items-center justify-center sm:px-6">
           <input
             id="avatar-upload"
-            type="file"
             accept="image/jpeg,image/png,image/webp"
             aria-label="アバター画像"
             disabled={busy}
@@ -147,9 +143,8 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
         <form
           ref={form}
           className="space-y-8"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSave();
+          action={() => {
+            if (canSave) startSave(() => saveName(normalized));
           }}
         >
           <div className="space-y-4">

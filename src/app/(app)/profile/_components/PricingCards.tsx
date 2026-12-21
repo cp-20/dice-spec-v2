@@ -38,7 +38,7 @@ export const PricingCards = () => {
 
   const handleUpgrade = (event: MouseEvent<HTMLButtonElement>) => {
     const value = PRO_PRICE_JPY[interval];
-    void open(event.currentTarget, {
+    open(event.currentTarget, {
       createSession: () => createCheckoutSession({ interval }),
       event: 'begin_checkout',
       parameters: {

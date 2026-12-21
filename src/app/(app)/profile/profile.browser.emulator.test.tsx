@@ -15,8 +15,9 @@ import { BrowserApp } from '@/test/BrowserApp';
 import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
 import { withStorageDisconnected } from '@/test/storageNetwork';
 
-import { analysisDoc } from '../../../../firebase/test/firestore-fixtures';
+import { analysisDoc, userDoc } from '../../../../firebase/test/firestore-fixtures';
 import { PricingCards } from './_components/PricingCards';
+import { ProfileSettingsSection } from './_components/ProfileSettingsSection';
 import ProfilePage, { generateMetadata } from './page';
 
 const firebase = setupFirebaseIntegration();
@@ -357,6 +358,28 @@ test('旧画像の削除だけ通信が途切れても、アバターの変更�
       { field: 'avatar' },
     ]);
   });
+});
+
+test('画像保存後の旧画像の削除中にログアウトしたら、保存結果を残して利用者の更新を計測しない', async () => {
+  const auth = getFirebaseAuth();
+  const user = auth.currentUser!;
+  const avatarUrl = await uploadAvatarFromFileToStorage(getFirebaseStorage(), user.uid, await avatarFile('image/png'));
+  const me = { ...userDoc({ id: user.uid, avatarUrl }), plan: 'free' as const };
+  await firebase.seedUser(me);
+  render(<ProfileSettingsSection me={me} email="" />);
+  window.dataLayer = [];
+  await withStorageDisconnected('DELETE', undefined, async () => {
+    upload(await avatarFile('image/jpeg'));
+    const input = screen.getByLabelText<HTMLInputElement>('アバター画像');
+    await waitFor(async () => expect((await read('users/' + user.uid))?.avatarUrl).not.toBe(avatarUrl));
+    expect(input.disabled).toBe(true);
+    await signOutWithGuard(auth);
+    await waitFor(() => expect(input.disabled).toBe(false), { timeout: 5000 });
+  });
+  expect(window.dataLayer).toEqual([]);
+  await auth.updateCurrentUser(user);
+  expect((await read('users/' + user.uid))?.avatarUrl).toContain('avatars%2F' + user.uid + '%2Favatar-');
+  expect(await firebase.storagePaths('avatars/' + user.uid)).toHaveLength(2);
 });
 
 test('認証に必要なSDKを取得できないときはエラーを表示し、再試行できる', async () => {

@@ -1,15 +1,19 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { Provider } from 'jotai';
 
 import { createCheckoutSession, createCustomer } from '@/features/stripe/api';
 import { updateUserById } from '@/features/stripe/server/billingStore';
 import { Toaster } from '@/shared/components/ui/toaster';
+import { useToast } from '@/shared/components/ui/use-toast';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
+import { onGoogleAnalyticsLoad } from '@/shared/lib/googleAnalytics';
 import { setupBillingIntegration } from '@/test/billing';
 
+import { userDoc } from '../../../../../firebase/test/firestore-fixtures';
+import { PlanManagementSection } from './PlanManagementSection';
 import { ProfileContent } from './ProfileContent';
 
 const billing = setupBillingIntegration();
@@ -23,6 +27,8 @@ const mount = () =>
     </Provider>,
   );
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
+const waitForResponses = () =>
+  act(() => (window as unknown as import('happy-dom').Window).happyDOM.waitUntilComplete());
 const showReturn = (sessionId: string) => {
   history.replaceState({ app: true }, '', '/profile?session_id=' + sessionId + '&interval=monthly&tab=account#plans');
 };
@@ -253,6 +259,21 @@ test('確認に失敗した場合は再確認でき、画面を閉じた後に�
   expect(purchases()).toHaveLength(1);
 });
 
+test('決済確認を再試行した直後に別の決済へ移ったら、前の失敗を表示せず新しい決済IDを残す', async () => {
+  const session = await startCheckout();
+  session.payment_status = 'unpaid';
+  mount();
+  await screen.findByText(/契約への反映を待っています/);
+  billing.revokeKey();
+  fireEvent.click(button(/再確認/));
+  showReturn('cs_next');
+  await waitFor(() => expect(billing.audit).toContainEqual(expect.objectContaining({ eventType: 'checkout-status' })));
+  await waitForResponses();
+  expect(screen.queryByText('決済状況を取得できませんでした')).toBeNull();
+  expect(location.search).toContain('session_id=cs_next');
+  expect(purchases()).toEqual([]);
+});
+
 test.each(['monthly', 'yearly'] as const)(
   '決済を経由しない表示では計測せず、選んだ契約期間のCheckoutへ進む (%s)',
   async (interval) => {
@@ -276,6 +297,30 @@ test('PROユーザーは管理画面へ遷移できる', async () => {
   expect(billing.sessions.get(location.hash.slice(1))?.get('return_url')).toBe(location.origin + '/profile');
 });
 
+test('アカウント切り替え直後に前の利用者の管理ボタンを押しても、切り替え先のセッションを作らない', async () => {
+  render(<PlanManagementSection me={{ ...userDoc(), plan: 'pro', stripeCustomerId: 'cus_previous' }} />);
+  fireEvent.click(button(/Stripeで/));
+  expect(button(/Stripeで/).disabled).toBe(false);
+  await waitForResponses();
+  expect(billing.sessions.size).toBe(0);
+  expect(location.hash).toBe('');
+});
+
+test('決済開始後に画面を離れたら、移動先には失敗を通知しない', async () => {
+  billing.revokeKey();
+  const { unmount } = mount();
+  fireEvent.click(await screen.findByRole('button', { name: /PROプランをはじめる/ }));
+  unmount();
+  const { result } = renderHook(useToast);
+  const previous = result.current;
+  await waitFor(() =>
+    expect(billing.audit).toContainEqual(expect.objectContaining({ eventType: 'create-checkout-session' })),
+  );
+  await waitForResponses();
+  expect(result.current).toBe(previous);
+  expect(location.hash).toBe('');
+});
+
 test.each([
   ['free', /PROプランをはじめる/, 'begin_checkout', 'ログアウト'],
   ['pro', /Stripeで/, 'open_billing_portal', 'ログアウト'],
@@ -284,13 +329,14 @@ test.each([
   '計測の完了待ちに離れた場合は以前のアカウントの決済画面を開かない (%s %s %s %s)',
   async (plan, name, event, action) => {
     if (plan === 'pro') await activate();
-    window.googleAnalyticsLoaded = true;
+    onGoogleAnalyticsLoad();
     try {
       const { unmount } = mount();
       fireEvent.click(await screen.findByRole('button', { name }));
       await waitFor(() => expect(window.dataLayer).toHaveLength(1));
       const [, type, params] = Array.from(window.dataLayer[0] as IArguments);
       expect(type).toBe(event);
+      expect(button(/処理中|読み込み中/).disabled).toBe(true);
       if (action === 'ログアウト')
         await act(async () => {
           await signOutWithGuard(getFirebaseAuth());
@@ -326,6 +372,10 @@ test.each([
   mount();
   fireEvent.click(await screen.findByRole('button', { name }));
   await screen.findByText(message);
-  expect(button(name).disabled).toBe(false);
+  await waitFor(() => expect(button(name).disabled).toBe(false));
   expect(location.hash).toBe('');
+  const [stripeCustomerId] = billing.customers.keys();
+  await act(() => billing.seedUser({ plan, stripeCustomerId }));
+  fireEvent.click(button(name));
+  await waitFor(() => expect(location.hash).toMatch(plan === 'pro' ? /^#bps_/ : /^#cs_/));
 });

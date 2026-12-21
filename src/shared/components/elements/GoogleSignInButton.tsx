@@ -1,6 +1,6 @@
 'use client';
 
-import { type FC, useState } from 'react';
+import { type FC, useTransition } from 'react';
 
 import { GoogleLogo } from '@/shared/components/elements/GoogleIcon';
 import { toast } from '@/shared/components/ui/use-toast';
@@ -15,21 +15,19 @@ type GoogleSignInButtonProps = {
 export const GoogleSignInButton: FC<GoogleSignInButtonProps> = ({ size = 'md', fullWidth = false }) => {
   const { loading, signInWithGoogle } = useFirebaseAuth();
 
-  const [pending, setPending] = useState(false);
-  const login = async () => {
-    setPending(true);
-    try {
-      await signInWithGoogle();
-    } catch {
-      toast({
-        title: 'ログインに失敗しました',
-        description: '時間をおいて再度お試しください。',
-        variant: 'destructive',
-      });
-    } finally {
-      setPending(false);
-    }
-  };
+  const [pending, startLogin] = useTransition();
+  const login = () =>
+    startLogin(async () => {
+      try {
+        await signInWithGoogle();
+      } catch {
+        toast({
+          title: 'ログインに失敗しました',
+          description: '時間をおいて再度お試しください。',
+          variant: 'destructive',
+        });
+      }
+    });
 
   const sizeClasses = {
     sm: 'px-3 py-1.5 text-xs gap-2',
