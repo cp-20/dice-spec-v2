@@ -12,7 +12,7 @@ import { quickInputItemsAtom, toggleFavoriteAtom } from './hooks/quickInput';
 import type { DiceRollControls } from './hooks/useDiceRoll';
 import { gameSystemAtom } from './hooks/useGameSystem';
 
-export const QuickInput: FC<Pick<DiceRollControls, 'diceRoll'>> = ({ diceRoll }) => {
+export const QuickInput: FC<DiceRollControls> = ({ diceRoll }) => {
   const items = useAtomValue(quickInputItemsAtom);
   const toggleFavorite = useSetAtom(toggleFavoriteAtom);
   const { engine } = useAtomValue(gameSystemAtom);
@@ -21,7 +21,9 @@ export const QuickInput: FC<Pick<DiceRollControls, 'diceRoll'>> = ({ diceRoll })
   const [fixed, setFixed] = useState<{ lastRoll?: string; positions: Map<string, number> }>();
   const position = (command: string) => fixed?.positions.get(command) ?? Number.MAX_SAFE_INTEGER;
   const displayed =
-    fixed && fixed.lastRoll === lastRoll ? items.toSorted((a, b) => position(a.command) - position(b.command)) : items;
+    fixed && fixed.lastRoll === lastRoll
+      ? items.slice().sort((a, b) => position(a.command) - position(b.command))
+      : items;
 
   const keepOrder = (key = lastRoll) =>
     setFixed({ lastRoll: key, positions: new Map(displayed.map(({ command }, i) => [command, i])) });
