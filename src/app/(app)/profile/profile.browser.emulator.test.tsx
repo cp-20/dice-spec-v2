@@ -96,7 +96,7 @@ test('既存の空欄は代替名で表示し、保存時に前後の空白を�
   await click(button('ユーザーメニュー'));
   expect(await screen.findByText(name)).toBeTruthy();
   await click(button('ログアウト'));
-  await screen.findByText('ログインするとPROプランに登録できます');
+  await screen.findByRole('button', { name: 'Google でログイン' });
   expect(getFirebaseAuth().currentUser).toBeNull();
   expect(screen.queryByLabelText('表示名')).toBeNull();
   expect(screen.queryByRole('button', { name: /PROプランをはじめる/ })).toBeNull();

@@ -1,6 +1,24 @@
 import { expect, test } from './fixtures/firebase';
 import { renderedLines } from './fixtures/layout';
 
+test('未ログインのアカウント情報は320×568でも先頭にログインと規約を表示し、料金はリンク先で確認できる', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/profile');
+  const main = page.getByRole('main');
+  const login = main.getByRole('button', { name: 'Google でログイン' });
+  await expect(login).toBeEnabled();
+  await expect(login).toBeInViewport({ ratio: 1 });
+  for (const name of ['利用規約', 'プライバシーポリシー', 'PROプランを見る']) {
+    await expect(main.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(main.getByRole('button', { name: '月ごと' })).toHaveCount(0);
+  await main.getByRole('link', { name: 'PROプランを見る' }).click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(main.getByRole('button', { name: '月ごと' })).toBeVisible();
+});
+
 test('320px幅では「アップグレードで」の後で折り返し、375px幅では料金とログインを一緒に見られる', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/pricing');

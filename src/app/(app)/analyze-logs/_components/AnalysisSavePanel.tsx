@@ -21,8 +21,7 @@ import type { AnalysisVisibilityLevel } from '@/features/log-analysis/firebase/s
 import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
 import { toPublicUser } from '@/features/user/firebase/schema';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
+import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
@@ -159,8 +158,7 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
             </ul>
           </div>
           <div className="flex flex-col gap-2 items-center">
-            <GoogleSignInButton size="md" />
-            <GoogleSignInAgreement />
+            <GoogleSignIn />
           </div>
         </div>
       ) : (

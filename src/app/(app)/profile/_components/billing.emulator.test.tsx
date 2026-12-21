@@ -219,7 +219,7 @@ test('決済から戻っても、未ログインの間はプロフィールと�
   const owner = auth.currentUser!;
   await signOutWithGuard(auth);
   mount();
-  await screen.findByText('ログインするとPROプランに登録できます');
+  await screen.findByRole('button', { name: 'Google でログイン' });
   expect(screen.queryByLabelText('表示名')).toBeNull();
   expect(screen.queryByText(/登録が完了|決済状況を確認/)).toBeNull();
   expect(location.search).toContain('session_id=');

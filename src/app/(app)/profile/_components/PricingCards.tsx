@@ -9,8 +9,7 @@ import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
 import { createCheckoutSession } from '@/features/stripe/api';
 import { type BillingInterval, PRO_PRICE_JPY } from '@/features/stripe/contract';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { GoogleSignInAgreement } from '@/shared/components/elements/GoogleSignInAgreement';
-import { GoogleSignInButton } from '@/shared/components/elements/GoogleSignInButton';
+import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
 import { Button } from '@/shared/components/ui/button';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
 
@@ -183,8 +182,7 @@ export const PricingCards = () => {
                   <wbr />
                   PROプランに登録できます
                 </p>
-                <GoogleSignInButton size="lg" fullWidth />
-                <GoogleSignInAgreement />
+                <GoogleSignIn fullWidth />
               </div>
             )}
 

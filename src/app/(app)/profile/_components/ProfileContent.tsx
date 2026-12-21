@@ -4,12 +4,12 @@ import { useSetAtom } from 'jotai';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { retryAccountAtom, useMeStore } from '@/features/account/firebase/accountStore';
+import { CustomLink } from '@/shared/components/elements/CustomLink';
+import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
 import { loadOnDemand } from '@/shared/components/elements/loadOnDemand';
 import { Button } from '@/shared/components/ui/button';
 import { Skeleton } from '@/shared/components/ui/skeleton';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
-
-import { PricingCards } from './PricingCards';
 
 const loadingProfile = (
   <ContainerSection>
@@ -33,15 +33,15 @@ export const ProfileContent = () => {
 
   if (!authUser) {
     return (
-      <ContainerSection>
-        {/* 有料機能の案内から来た未ログインのユーザーにも、プランの内容とログイン導線を同時に示す */}
-        <div className="flex flex-col items-center py-8 gap-8">
-          <div className="text-center text-slate-600">
-            ログインするとアカウント情報の確認やPROプランの登録ができます
-          </div>
-          <PricingCards />
-        </div>
-      </ContainerSection>
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-3 py-4">
+        <GoogleSignIn fullWidth />
+        <CustomLink
+          href="/pricing"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-900"
+        >
+          PROプランを見る
+        </CustomLink>
+      </div>
     );
   }
 
