@@ -11,14 +11,19 @@ type GoogleSignInAgreementProps = {
 
 export const GoogleSignInAgreement: FC<GoogleSignInAgreementProps> = ({ className }) => {
   return (
-    <p className={cn('mx-auto px-2 text-center text-xs leading-relaxed text-slate-500', className)}>
+    <p className={cn('mx-auto px-2 text-center text-xs leading-relaxed text-balance text-slate-500', className)}>
       アカウントを作成すると、
-      <CustomLink href="/terms" className="underline underline-offset-2 hover:text-slate-700">
+      <CustomLink href="/terms" className="inline-block max-w-full underline underline-offset-2 hover:text-slate-700">
         利用規約
       </CustomLink>
       および
-      <CustomLink href="/privacy-policy" className="underline underline-offset-2 hover:text-slate-700">
-        プライバシーポリシー
+      <CustomLink
+        href="/privacy-policy"
+        className="inline-block max-w-full underline underline-offset-2 hover:text-slate-700"
+      >
+        プライバシー
+        <wbr />
+        ポリシー
       </CustomLink>
       に同意したものとみなされます。
     </p>

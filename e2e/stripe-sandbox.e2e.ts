@@ -47,7 +47,7 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
       stripeSubscriptionId: { stringValue: subscription.id },
     });
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Stripeでサブスクリプションを管理する' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'サブスクリプション管理' })).toBeVisible();
 
     // 署名のないリクエストで解約できず、既存の契約状態も維持される。
     const forged = await request.post('/api/stripe/webhook', {
@@ -69,7 +69,7 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
       plan: { stringValue: 'free' },
       stripeSubscriptionId: { stringValue: subscription.id },
     });
-    await expect(page.getByRole('button', { name: 'Stripeでサブスクリプションを管理する' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'サブスクリプション管理' })).toHaveCount(0);
     await page.reload();
     await expect(currentPlan.getByText('フリー', { exact: true })).toBeVisible();
   } finally {
