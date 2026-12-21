@@ -20,6 +20,9 @@ import { PricingCards } from './_components/PricingCards';
 import { ProfileSettingsSection } from './_components/ProfileSettingsSection';
 import ProfilePage, { generateMetadata } from './page';
 
+// ログインボタンの表示時点でSDKの準備が始まるため、前のテストが取得したSDKを使わないようにする。
+beforeAll(() => commands.restrictAuthNetwork(false));
+
 const firebase = setupFirebaseIntegration();
 const read = async (path: string) => (await getDocFromServer(doc(getFirebaseFirestore(), path))).data();
 const nameInput = () => screen.getByRole<HTMLInputElement>('textbox', { name: '表示名' });
@@ -384,7 +387,6 @@ test('画像保存後の旧画像の削除中にログアウトしたら、保�
 
 test('認証に必要なSDKを取得できないときはエラーを表示し、再試行できる', async () => {
   await getFirebaseAuth().signOut();
-  await commands.restrictAuthNetwork(false);
   render(
     <BrowserApp>
       <ProfilePage />

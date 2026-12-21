@@ -1,6 +1,7 @@
 'use client';
 
 import { type FC, useTransition } from 'react';
+import { preinit } from 'react-dom';
 
 import { GoogleLogo } from '@/shared/components/elements/GoogleIcon';
 import { toast } from '@/shared/components/ui/use-toast';
@@ -13,7 +14,9 @@ type GoogleSignInButtonProps = {
 };
 
 export const GoogleSignInButton: FC<GoogleSignInButtonProps> = ({ size = 'md', fullWidth = false }) => {
-  const { loading, signInWithGoogle } = useFirebaseAuth();
+  const { authUser, loading, signInWithGoogle } = useFirebaseAuth();
+  // Firebaseがポップアップに使うGoogle APIのローダーを、ログインできる画面で一度だけ準備する。
+  if (!authUser && !loading) preinit('https://apis.google.com/js/api.js', { as: 'script' });
 
   const [pending, startLogin] = useTransition();
   const login = () =>
