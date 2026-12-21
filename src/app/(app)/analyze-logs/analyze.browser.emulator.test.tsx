@@ -67,7 +67,10 @@ test('ドラッグ中・取消・空ドロップ・ファイルの混在を区�
   expect(select('キャラを選択').disabled).toBe(true);
   expect(screen.queryByRole('button', { name: '解析結果をシェア' })).toBeNull();
   fireEvent.dragEnter(zone);
-  expect(screen.getByText('離してアップロード')).toBeTruthy();
+  const instruction = screen.getByText('離してアップロード');
+  // ドロップ先の中で、背景から文字の上に移っても案内を消さない。
+  fireEvent.dragLeave(zone, { relatedTarget: instruction });
+  expect(screen.getByText('離してアップロード')).toBe(instruction);
   expect(fireEvent.dragOver(zone)).toBe(false);
   fireEvent.dragLeave(zone);
   expect(screen.queryByText('離してアップロード')).toBeNull();

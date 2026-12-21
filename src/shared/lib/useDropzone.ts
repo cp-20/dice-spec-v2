@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react';
 
 type DropHandler = (files: File[]) => void;
 
-export const useDropzone = <Element = HTMLElement>(dropHandler: DropHandler) => {
+export const useDropzone = <Target extends HTMLElement = HTMLElement>(dropHandler: DropHandler) => {
   const [isDraggedOver, setIsDraggedOver] = useState(false);
 
-  const handleDrop: DragEventHandler<Element> = useCallback(
+  const handleDrop: DragEventHandler<Target> = useCallback(
     (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -19,19 +19,20 @@ export const useDropzone = <Element = HTMLElement>(dropHandler: DropHandler) => 
     [dropHandler],
   );
 
-  const handleDragEnter: DragEventHandler<Element> = useCallback((e) => {
+  const handleDragEnter: DragEventHandler<Target> = useCallback((e) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDraggedOver(true);
   }, []);
 
-  const handleDragLeave: DragEventHandler<Element> = useCallback((e) => {
+  const handleDragLeave: DragEventHandler<Target> = useCallback((e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
     setIsDraggedOver(false);
   }, []);
 
-  const handleDragOver: DragEventHandler<Element> = useCallback((e) => {
+  const handleDragOver: DragEventHandler<Target> = useCallback((e) => {
     e.preventDefault();
     e.stopPropagation();
   }, []);

@@ -19,8 +19,7 @@ const padding = 20;
 const domainMin = 20;
 const domainMax = 80;
 const samples = 480;
-const transition =
-  'motion-safe:transition-[x,width,transform] motion-safe:duration-800 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]';
+const transition = 'motion-safe:transition-[x,width,transform] motion-safe:duration-250 motion-safe:ease-out-quint';
 
 const horizontalMargin = 48;
 

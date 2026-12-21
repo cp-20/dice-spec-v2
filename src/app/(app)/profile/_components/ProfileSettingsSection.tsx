@@ -73,7 +73,7 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
       });
     }
   };
-  const { containerProps, inputProps } = useDropzone<HTMLDivElement>(([file]) => {
+  const { containerProps, inputProps, isDraggedOver } = useDropzone<HTMLDivElement>(([file]) => {
     if (!file || busy) return;
     startUpload(() => uploadAvatar(file));
   });
@@ -131,7 +131,8 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
             ) : (
               <label
                 htmlFor="avatar-upload"
-                className="absolute text-xs text-center inset-0 rounded-full bg-black/50 grid place-content-center text-white cursor-pointer opacity-0 transition-opacity hover:opacity-100"
+                data-dragging={isDraggedOver}
+                className="absolute text-xs text-center inset-0 rounded-full bg-slate-950/50 grid place-content-center text-white cursor-pointer opacity-0 transition-opacity hover:opacity-100 data-[dragging=true]:opacity-100"
                 aria-label="アバター画像を変更"
               >
                 <IconPhotoUp className="size-6" />
