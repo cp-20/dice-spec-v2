@@ -1,27 +1,28 @@
-import type { Token } from './type';
-
-const tokenRegexp = /^\d+(d|bd|pd)\d*|[()*+\-/]|\d+/i;
+import type { Operator, Parenthesis, Token } from './type';
 
 export class TokenizerError extends Error {}
 
 export const tokenize = (command: string): Token[] => {
   const tokens: Token[] = [];
-  let match: RegExpMatchArray | null;
-  let processingCommand = command;
-  // biome-ignore lint/suspicious/noAssignInExpressions: hack
-  while ((match = processingCommand.match(tokenRegexp))) {
-    if (match.index !== 0) {
-      throw new TokenizerError(`Unexpected token: ${processingCommand}`);
+  // 空白はトークンの境界。数やダイスの途中の空白を消すと別の式に変わってしまう。
+  const tokenRegexp = /(\d+)(?:([bp]?d)(\d*))?|([()*+\-/])|(\S)/gi;
+  for (const match of command.matchAll(tokenRegexp)) {
+    const [, digits, kind, faces, symbol, invalid] = match;
+    if (invalid) throw new TokenizerError(`Unexpected token: ${command.slice(match.index)}`);
+    if (symbol) {
+      tokens.push(symbol as Operator | Parenthesis);
+    } else if (kind) {
+      const mode = kind.toLowerCase();
+      tokens.push({
+        type: 'dice',
+        kind: mode === 'bd' ? 'bonus' : mode === 'pd' ? 'penalty' : 'normal',
+        num: Number(digits),
+        faces: faces === '' ? 6 : Number(faces),
+      });
+    } else {
+      if (!Number.isFinite(Number(digits))) throw new TokenizerError('Invalid number');
+      tokens.push({ type: 'number', value: BigInt(digits) });
     }
-
-    const token = match[0] as Token;
-    tokens.push(token);
-
-    processingCommand = processingCommand.slice(token.length);
   }
-  if (processingCommand !== '') {
-    throw new TokenizerError(`Unexpected token: ${processingCommand}`);
-  }
-
   return tokens;
 };

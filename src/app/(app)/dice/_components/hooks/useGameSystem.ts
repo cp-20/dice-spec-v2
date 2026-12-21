@@ -4,8 +4,8 @@ import { withAtomEffect } from 'jotai-effect';
 import { useCallback } from 'react';
 
 import { gameSystemsById, loadGameSystem } from '@/shared/lib/bcdice/loader';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { rememberSystemAtom } from '../gameSystemHistory';
 
@@ -45,13 +45,12 @@ export const selectGameSystemAtom = atom(null, (get, set, system: string) => {
 export const useGameSystem = () => {
   const selection = useAtomValue(gameSystemAtom);
   const selectSystem = useSetAtom(selectGameSystemAtom);
-  const { sendEvent } = useGoogleAnalytics();
   const setSystem = useCallback(
     (system: string) => {
-      sendEvent('setSystem', system);
+      sendGoogleAnalyticsEvent('setSystem', system);
       selectSystem(system);
     },
-    [selectSystem, sendEvent],
+    [selectSystem],
   );
   return { selection, setSystem };
 };

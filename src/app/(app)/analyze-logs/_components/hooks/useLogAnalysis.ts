@@ -12,9 +12,9 @@ import {
 } from '@/features/log-analysis/ccfolia/importLogFile';
 import { mergeStructuredLogs } from '@/features/log-analysis/ccfolia/structuredLog';
 import type { DiceResultForCharacter, System } from '@/features/log-analysis/model';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { round } from '@/shared/lib/round';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
 import { ALL_CHARACTER_ID } from '../constants';
 

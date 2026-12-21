@@ -44,22 +44,7 @@ const CommandEmpty: React.FC<React.ComponentPropsWithRef<typeof CommandPrimitive
 
 CommandEmpty.displayName = CommandPrimitive.Empty.displayName;
 
-const CommandGroup: React.FC<React.ComponentPropsWithRef<typeof CommandPrimitive.Group>> = ({
-  ref,
-  className,
-  ...props
-}) => (
-  <CommandPrimitive.Group
-    ref={ref}
-    className={cn(
-      'overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground',
-      className,
-    )}
-    {...props}
-  />
-);
-
-CommandGroup.displayName = CommandPrimitive.Group.displayName;
+const CommandList = CommandPrimitive.List;
 
 const CommandItem: React.FC<React.ComponentPropsWithRef<typeof CommandPrimitive.Item>> = ({
   ref,
@@ -78,4 +63,4 @@ const CommandItem: React.FC<React.ComponentPropsWithRef<typeof CommandPrimitive.
 
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
-export { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem };
+export { Command, CommandInput, CommandEmpty, CommandList, CommandItem };

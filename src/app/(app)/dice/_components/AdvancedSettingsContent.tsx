@@ -1,85 +1,51 @@
 'use client';
 
-import { valibotResolver } from '@hookform/resolvers/valibot';
-import { type FC, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { type FC, useId } from 'react';
 
-import { Form, FormControl, FormField, FormItem, FormLabel } from '@/shared/components/ui/form';
+import { Label } from '@/shared/components/ui/label';
 import { Slider } from '@/shared/components/ui/slider';
 import { Switch } from '@/shared/components/ui/switch';
 
-import { AdvancedSettingsFormSchema, type AdvancedSettings } from './advancedSettingsSchema';
 import { useAdvancedSettings } from './hooks/useAdvancedSettings';
 
 export const AdvancedSettingsContent: FC = () => {
   const { advancedSettings, setAdvancedSettings } = useAdvancedSettings();
-  const form = useForm<AdvancedSettings>({
-    resolver: valibotResolver(AdvancedSettingsFormSchema),
-    values: advancedSettings,
-  });
-
-  const watch = form.watch(['showHelp', 'playSound', 'volume']);
-  useEffect(() => {
-    const [showHelp, playSound, volume] = watch;
-    if (
-      showHelp !== advancedSettings.showHelp ||
-      playSound !== advancedSettings.playSound ||
-      volume !== advancedSettings.volume
-    ) {
-      setAdvancedSettings({ showHelp, playSound, volume });
-    }
-  }, [advancedSettings.playSound, advancedSettings.showHelp, advancedSettings.volume, setAdvancedSettings, watch]);
-
+  const helpId = useId();
+  const soundId = useId();
+  const volumeId = useId();
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(() => void 0)} className="space-y-8 p-4">
-        <div className="grid grid-cols-2">
-          <FormField
-            control={form.control}
-            name="showHelp"
-            render={({ field }) => (
-              <FormItem className="flex items-center gap-2 space-y-0">
-                <FormControl>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
-                </FormControl>
-                <FormLabel>ヘルプを表示する</FormLabel>
-              </FormItem>
-            )}
+    <div className="@container space-y-8 p-4">
+      <div className="grid grid-cols-2 gap-2 @max-xs:grid-cols-1">
+        <div className="flex items-center gap-2">
+          <Switch
+            id={helpId}
+            checked={advancedSettings.showHelp}
+            onCheckedChange={(showHelp) => setAdvancedSettings((prev) => ({ ...prev, showHelp }))}
           />
-          <FormField
-            control={form.control}
-            name="playSound"
-            render={({ field }) => (
-              <FormItem className="flex items-center gap-2 space-y-0">
-                <FormControl>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
-                </FormControl>
-                <FormLabel>サウンドを再生する</FormLabel>
-              </FormItem>
-            )}
-          />
+          <Label htmlFor={helpId}>ヘルプを表示する</Label>
         </div>
-        <FormField
-          control={form.control}
-          name="volume"
-          render={({ field }) => {
-            return (
-              <FormItem>
-                <FormLabel>音量</FormLabel>
-                <FormControl>
-                  <Slider
-                    defaultValue={[field.value]}
-                    min={0}
-                    max={100}
-                    step={1}
-                    onValueCommit={([value]) => field.onChange(value)}
-                  />
-                </FormControl>
-              </FormItem>
-            );
-          }}
+        <div className="flex items-center gap-2">
+          <Switch
+            id={soundId}
+            checked={advancedSettings.playSound}
+            onCheckedChange={(playSound) => setAdvancedSettings((prev) => ({ ...prev, playSound }))}
+          />
+          <Label htmlFor={soundId}>サウンドを再生する</Label>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p id={volumeId} className="text-sm font-medium">
+          音量
+        </p>
+        <Slider
+          aria-labelledby={volumeId}
+          min={0}
+          max={100}
+          step={1}
+          value={[advancedSettings.volume]}
+          onValueChange={([volume]) => setAdvancedSettings((prev) => ({ ...prev, volume }))}
         />
-      </form>
-    </Form>
+      </div>
+    </div>
   );
 };

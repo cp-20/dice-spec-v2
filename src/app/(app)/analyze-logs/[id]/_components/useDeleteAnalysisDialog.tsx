@@ -15,9 +15,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/components/ui/dialog';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { analysisIdAtom } from './atoms';
 
@@ -26,14 +26,12 @@ export const useDeleteAnalysisDialog = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { deleteAnalysis, deleting } = useDeleteAnalysis();
   const router = useRouter();
-  const { toast } = useToast();
-  const { sendEvent } = useGoogleAnalytics();
 
   const handleDelete = async () => {
     if (!analysisId) return;
     try {
       await deleteAnalysis(analysisId);
-      sendEvent('delete_analysis');
+      sendGoogleAnalyticsEvent('delete_analysis');
       router.push('/analyze-logs/list');
     } catch (error) {
       console.error(error);

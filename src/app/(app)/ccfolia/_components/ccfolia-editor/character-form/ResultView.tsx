@@ -6,10 +6,10 @@ import { type FC, useCallback, useId } from 'react';
 import { ActionButtonFeedback } from '@/shared/components/ui/action-button-feedback';
 import { Button } from '@/shared/components/ui/button';
 import { Textarea } from '@/shared/components/ui/textarea';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
 import { isExpectedClipboardFailure } from '@/shared/lib/clientException';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { useTimedFeedback } from '../useTimedFeedback';
 
@@ -18,8 +18,6 @@ type ResultViewProps = { formResult: string };
 export const ResultView: FC<ResultViewProps> = ({ formResult }) => {
   const { visible: done, show: showDone } = useTimedFeedback(1_000);
   const headingId = useId();
-  const { toast } = useToast();
-  const { sendEvent } = useGoogleAnalytics();
 
   const handleCopyToClipboard = useCallback(async () => {
     try {
@@ -31,9 +29,9 @@ export const ResultView: FC<ResultViewProps> = ({ formResult }) => {
       return;
     }
 
-    sendEvent('copy_ccfolia_character');
+    sendGoogleAnalyticsEvent('copy_ccfolia_character');
     showDone();
-  }, [formResult, sendEvent, showDone, toast]);
+  }, [formResult, showDone]);
 
   return (
     <div className="space-y-2">

@@ -11,8 +11,8 @@ import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { AvatarPreparationError, uploadAvatarFromUrlToStorage } from '@/shared/lib/firebase/storage/avatars';
 import { authUserAtom, authUserLoadingAtom } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
 const internalMeLoadingAtom = atom(true);
 

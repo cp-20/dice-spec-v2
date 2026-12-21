@@ -27,10 +27,10 @@ import { Button } from '@/shared/components/ui/button';
 import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Input } from '@/shared/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { useAnalysisOgImage } from './hooks/useAnalysisOgImage';
 import { useLogAnalysis, useLogFiles } from './hooks/useLogAnalysis';
@@ -64,13 +64,11 @@ export const AnalysisSavePanel: FC = () => {
 
   const [saving, setSaving] = useState(false);
   const router = useRouter();
-  const { toast } = useToast();
   const { authUser } = useFirebaseAuth();
   const { system, result } = useLogAnalysis();
   const { generateOgImage } = useAnalysisOgImage();
   const { saveAnalysis } = useSaveAnalysis(generateOgImage);
   const { me } = useMeStore();
-  const { sendEvent } = useGoogleAnalytics();
 
   const [visibility, setVisibility] = useState<AnalysisVisibilityLevel>('private');
   const { logFiles } = useLogFiles();
@@ -114,7 +112,7 @@ export const AnalysisSavePanel: FC = () => {
       };
 
       const analysisId = await saveAnalysis(payload);
-      sendEvent('save_analysis', {
+      sendGoogleAnalyticsEvent('save_analysis', {
         visibility,
         show_record_details: showRecordDetails,
         plan: me.plan,
@@ -234,7 +232,10 @@ export const AnalysisSavePanel: FC = () => {
               <CustomLink
                 href="/pricing"
                 onClick={() =>
-                  sendEvent('select_promotion', { promotion_id: 'pro', creative_slot: 'analysis_save_limit' })
+                  sendGoogleAnalyticsEvent('select_promotion', {
+                    promotion_id: 'pro',
+                    creative_slot: 'analysis_save_limit',
+                  })
                 }
               >
                 <Button

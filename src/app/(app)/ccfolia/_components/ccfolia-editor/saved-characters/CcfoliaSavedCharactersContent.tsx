@@ -8,7 +8,7 @@ import { meAtom } from '@/features/account/firebase/accountStore';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button } from '@/shared/components/ui/button';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
 import { CcfoliaSavedCharacterGrid } from './CcfoliaSavedCharacterGrid';
 import { CcfoliaSavedCharactersAlert } from './CcfoliaSavedCharactersAlert';

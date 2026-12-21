@@ -2,7 +2,7 @@
 
 import { IconChevronsRight } from '@tabler/icons-react';
 import clsx from 'clsx';
-import type { FC } from 'react';
+import { type FC, useState } from 'react';
 
 import {
   DiceD3,
@@ -19,60 +19,54 @@ import {
 
 import { useSimpleDiceOutput } from './hooks/useSimpleDiceOutput';
 
-import scrollbarStyles from '@/shared/styles/pretty-scrollbar.module.css';
+import styles from './roll.module.css';
 
 export const SimpleDiceOutput: FC = () => {
   const { latestOutput, history } = useSimpleDiceOutput();
+  // タブを開き直したときに残っていた結果は新しいロールとして再生しない。
+  const [initialKey] = useState(latestOutput?.key);
 
   if (latestOutput === null) {
     return <div className="grid h-36 place-content-center text-slate-500">ここに結果が表示されます</div>;
   }
 
-  const diceComponentCount = latestOutput.result.reduce((acc, { result }) => {
-    return acc + result.length;
-  }, 0);
+  const animate = initialKey !== latestOutput.key;
+  const diceComponentCount = latestOutput.result.reduce((acc, { result }) => acc + result.length, 0);
   const animationDelayStep = diceComponentCount > 10 ? 0.3 / diceComponentCount : 0.03;
+  const diceElements = [];
+  for (const { dice, result } of latestOutput.result) {
+    const DiceComponent = diceComponents[dice] ?? DiceGeneric;
+    for (const count of result) {
+      const index = diceElements.length;
+      diceElements.push(
+        <DiceComponent
+          key={`${latestOutput.key}-${index}`}
+          count={count}
+          className={animate ? styles.die : undefined}
+          style={animate ? { transitionDelay: `${index * animationDelayStep}s` } : undefined}
+        />,
+      );
+    }
+  }
 
   return (
     <div>
-      <div className="flex flex-wrap items-center min-h-12">
-        {latestOutput.result.map(({ dice, result }, i) => {
-          const DiceComponent = diceComponents[dice] ?? DiceGeneric;
-
-          const index = latestOutput.result.slice(0, i).reduce((acc, { result }) => {
-            return acc + result.length;
-          }, 0);
-
-          return result.map((count, i) => (
-            <DiceComponent
-              key={`${latestOutput.key}-${dice}-${i}`}
-              count={count}
-              className="animate-popup opacity-0"
-              style={{ animationDelay: `${(index + i) * animationDelayStep}s` }}
-            />
-          ));
-        })}
+      <figure aria-label="出目と合計" className="flex flex-wrap items-center min-h-12">
+        {diceElements}
         <div
-          className="flex animate-slide-in-left items-center opacity-0"
-          style={{
-            animationDelay: `${diceComponentCount * animationDelayStep + 0.2}s`,
-          }}
+          className={clsx('flex items-center', animate && styles['from-left'])}
+          style={animate ? { transitionDelay: `${diceComponentCount * animationDelayStep + 0.2}s` } : undefined}
           key={latestOutput.key}
         >
           <IconChevronsRight />
           <div className="text-xl font-bold">{latestOutput.sum}</div>
         </div>
-      </div>
-      <div className="text-slate-500">{latestOutput.resultStr}</div>
-      <div className={clsx('h-16 overflow-auto mt-2', scrollbarStyles['pretty-scrollbar'])}>
-        {history
-          .toReversed()
-          .slice(1)
-          .map((output) => (
-            <div className="text-slate-300" key={output.key}>
-              {output.resultStr}
-            </div>
-          ))}
+      </figure>
+      <div className="text-slate-700">{latestOutput.resultStr}</div>
+      <div className="h-16 overflow-auto mt-2 text-slate-500 pretty-scrollbar">
+        {history.map((output) => (
+          <div key={output.key}>{output.resultStr}</div>
+        ))}
       </div>
     </div>
   );

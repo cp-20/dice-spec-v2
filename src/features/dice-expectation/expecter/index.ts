@@ -1,10 +1,10 @@
 import { analyzeDiceExpression } from './analyzer';
-import { DistributionError } from './analyzer/calculateDistribution';
-import { ResolverError } from './analyzer/resolveExpression';
+import { CalculationLimitError } from './analyzer/limits';
 import { formatInput } from './analyzer/utils';
-import { ParserError, parseDiceCommand } from './parser';
-import { TokenizerError } from './tokenizer';
+import { parseDiceCommand } from './parser';
 import type { ExpectResult } from './type';
+
+export { MAX_OUTCOMES, MAX_PAIRS } from './analyzer/limits';
 
 export type SuccessExpectResult = {
   success: true;
@@ -12,7 +12,8 @@ export type SuccessExpectResult = {
 
 type FailedExpectResult = {
   success: false;
-  message?: string;
+  message: string;
+  limit?: CalculationLimitError['limit'];
 };
 
 export type DiceExpecterResult = SuccessExpectResult | FailedExpectResult;
@@ -25,21 +26,7 @@ export const diceExpecter = (input: string): DiceExpecterResult => {
     const result = analyzeDiceExpression(ast);
     return { success: true, ...result };
   } catch (err) {
-    if (
-      err instanceof ParserError ||
-      err instanceof ResolverError ||
-      err instanceof TokenizerError ||
-      err instanceof DistributionError
-    ) {
-      return {
-        success: false,
-        message: err.message,
-      };
-    }
-
-    return {
-      success: false,
-      message: 'unknown error',
-    };
+    if (err instanceof CalculationLimitError) return { success: false, message: err.message, limit: err.limit };
+    return { success: false, message: String(err) };
   }
 };

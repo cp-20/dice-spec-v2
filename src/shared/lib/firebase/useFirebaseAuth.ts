@@ -4,8 +4,8 @@ import { atom, useAtomValue } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 import { useCallback } from 'react';
 
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { getFirebaseAuth } from './client';
 import { signOutWithGuard } from './signOut';
@@ -36,31 +36,30 @@ export const useFirebaseAuth = () => {
   const auth = getFirebaseAuth();
   const authUser = useAtomValue(internalAuthUserAtom);
   const loading = useAtomValue(internalAuthUserLoadingAtom);
-  const { sendEvent } = useGoogleAnalytics();
 
   const signInWithGoogle = useCallback(async () => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-      sendEvent('login', { method: 'Google' });
+      sendGoogleAnalyticsEvent('login', { method: 'Google' });
     } catch (err) {
       if (isExpectedSignInCancellation(err)) {
-        sendEvent('login_error', { method: 'Google', reason: 'cancelled' });
+        sendGoogleAnalyticsEvent('login_error', { method: 'Google', reason: 'cancelled' });
         return;
       }
       captureClientException(err);
       throw err;
     }
-  }, [auth, sendEvent]);
+  }, [auth]);
 
   const signOutUser = useCallback(async () => {
     try {
-      if (await signOutWithGuard(auth)) sendEvent('logout');
+      if (await signOutWithGuard(auth)) sendGoogleAnalyticsEvent('logout');
     } catch (err) {
       captureClientException(err);
       throw err;
     }
-  }, [auth, sendEvent]);
+  }, [auth]);
 
   return {
     authUser,

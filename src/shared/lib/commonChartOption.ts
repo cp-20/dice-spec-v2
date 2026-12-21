@@ -1,6 +1,7 @@
 import { motion } from '@tanstack/charts/motion';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
+import { portal } from '@tanstack/charts/tooltip/portal';
 import type { ChartAxisOptions, ChartDefinitionOptions, ChartTheme } from '@tanstack/charts/types';
 
 export const commonChartOption = {
@@ -18,7 +19,7 @@ export const commonChartOption = {
       easing: (progress: number) => 1 - (1 - progress) ** 3,
     },
   }),
-  tooltip: { use: tooltip, motion: false },
+  tooltip: { use: tooltip, portal: { use: portal }, motion: false },
 } satisfies ChartDefinitionOptions & { theme: ChartTheme };
 
 export const commonChartAxis = {

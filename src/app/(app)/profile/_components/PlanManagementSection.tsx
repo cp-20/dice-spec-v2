@@ -8,19 +8,17 @@ import { useMeStore } from '@/features/account/firebase/accountStore';
 import { createPortalSession } from '@/features/stripe/api';
 import { Button } from '@/shared/components/ui/button';
 import { Skeleton } from '@/shared/components/ui/skeleton';
-import { useToast } from '@/shared/components/ui/use-toast';
+import { toast } from '@/shared/components/ui/use-toast';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
+import { sendEventBeforeNavigation } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
-import { useGoogleAnalytics } from '@/shared/lib/useGoogleAnalytics';
 
 import { PricingCards } from './PricingCards';
 
 export const PlanManagementSection = () => {
   const { authUser } = useFirebaseAuth();
   const { me } = useMeStore();
-  const { toast } = useToast();
   const [managingSubscription, setManagingSubscription] = useState(false);
-  const { sendEventBeforeNavigation } = useGoogleAnalytics();
 
   const handleOpenPortal = async () => {
     if (me === null) return;

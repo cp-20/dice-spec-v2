@@ -1,13 +1,11 @@
 import { useEffect } from 'react';
 
 import { isBillingInterval, PRO_PRICE_JPY } from '@/features/stripe/contract';
-import { useToast } from '@/shared/components/ui/use-toast';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
+import { toast } from '@/shared/components/ui/use-toast';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
 // Stripe Checkout の完了後の戻り先 (`/profile?session_id=...&interval=...`) で、購入を計測して完了を伝える。
 export const useCheckoutCompletion = () => {
-  const { toast } = useToast();
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sessionId = params.get('session_id');
@@ -27,5 +25,5 @@ export const useCheckoutCompletion = () => {
       title: 'PROプランへの登録が完了しました',
       description: '反映まで数秒かかることがあります',
     });
-  }, [toast]);
+  }, []);
 };

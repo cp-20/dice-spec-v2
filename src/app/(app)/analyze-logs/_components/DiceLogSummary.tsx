@@ -8,8 +8,8 @@ import { useMeStore } from '@/features/account/firebase/accountStore';
 import { SKILL_SUMMARY_PREVIEW_COUNT_FREE } from '@/features/log-analysis/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button } from '@/shared/components/ui/button';
+import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { round } from '@/shared/lib/round';
-import { sendGoogleAnalyticsEvent } from '@/shared/lib/useGoogleAnalytics';
 
 import { useCharacterLogAnalysis } from './hooks/useCharacterLogAnalysis';
 import { useCharacterSelect } from './hooks/useCharacterSelect';
