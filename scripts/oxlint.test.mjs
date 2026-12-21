@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 
 import { expect, test } from 'vitest';
 
-test('実際のLint設定で状態の二重管理、サーバー境界の逸脱、根拠のない除外を検出する', () => {
+test('実際のLint設定で状態の二重管理、サーバー境界の逸脱、根拠のない除外、意図しない動きを検出する', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'dice-lint-'));
   try {
     mkdirSync(join(cwd, 'scripts'));
@@ -54,6 +54,9 @@ test('実際のLint設定で状態の二重管理、サーバー境界の逸脱�
     file('server.ts', "'use client'; import { read } from '@/features/account/server/read'; export { read };");
     file('account.ts', "import { signOut as exit } from 'firebase/auth'; export { exit };");
     file('excluded.ts', '/* v8 ignore file */\nexport const value = 1;');
+    file('broad.tsx', 'export const card = <div className="p-4 hover:transition-all" />;');
+    file('motion.ts', "export const tab = 'motion-safe:before:transition-transform before:duration-200';");
+    file('color.ts', "export const item = 'transition-colors duration-100 motion-safe:before:transition-transform';");
     file(
       'ok.tsx',
       `
@@ -83,11 +86,13 @@ test('実際のLint設定で状態の二重管理、サーバー境界の逸脱�
     ]);
     expect(errors.sort()).toEqual([
       ['account.ts', 'dice(guard-sign-out)'],
+      ['broad.tsx', 'dice(explicit-transition)'],
       ['excluded.ts', 'dice(explain-ignore)'],
       ['form.tsx', 'dice(no-effect)'],
       ['form.tsx', 'dice(no-state-copy)'],
       ['lazy.tsx', 'dice(no-state-copy)'],
       ['legacy.ts', 'dice(app-router)'],
+      ['motion.ts', 'dice(explicit-transition)'],
       ['page.tsx', 'dice(app-router)'],
       ['panel.tsx', 'dice(app-router)'],
       ['panel.tsx', 'dice(explain-ignore)'],

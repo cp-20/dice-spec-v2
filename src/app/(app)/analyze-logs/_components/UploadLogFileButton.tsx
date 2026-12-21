@@ -11,9 +11,6 @@ import { useDropzone } from '@/shared/lib/useDropzone';
 
 import { useLogFiles } from './hooks/useLogAnalysis';
 
-const enter =
-  'motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:opacity-0 motion-safe:starting:-translate-y-1';
-
 const uploadErrors: Record<LogImportErrorCode, string> = {
   unsupported: 'HTML・JSON・ZIPのログファイルを選択してください。',
   invalid: 'ログの形式を読み取れませんでした。ココフォリアから出力し直してください。',
@@ -62,29 +59,29 @@ export const UploadLogFileButton: FC = () => {
           type="button"
           variant="outline"
           onClick={openFilePicker}
-          className="h-fit min-h-20 w-full place-content-center whitespace-normal wrap-anywhere p-4"
+          data-dragging={isDraggedOver}
+          className="grid h-fit min-h-20 w-full place-items-center whitespace-normal wrap-anywhere p-4 data-[dragging=true]:border-slate-500 data-[dragging=true]:bg-slate-100"
           {...containerProps}
           disabled={isImporting}
           aria-busy={isImporting}
         >
-          {isDraggedOver ? (
-            <span className={enter} key="drag-over">
-              離してアップロード
-            </span>
-          ) : (
-            <span className={`flex min-w-0 flex-wrap justify-center items-center gap-2 ${enter}`} key="content">
-              <IconUpload className="shrink-0" />
-              <span>クリックしてアップロード、あるいはドラッグアンドドロップしてアップロード</span>
-            </span>
-          )}
+          <span
+            aria-hidden={isDraggedOver}
+            className="col-start-1 row-start-1 flex min-w-0 flex-wrap items-center justify-center gap-2 aria-hidden:invisible"
+          >
+            <IconUpload className="shrink-0" />
+            <span>クリックしてアップロード、あるいはドラッグアンドドロップしてアップロード</span>
+          </span>
+          {isDraggedOver && <span className="col-start-1 row-start-1">離してアップロード</span>}
         </Button>
       ) : (
         <div
-          className="flex min-h-20 w-full flex-wrap items-center justify-between gap-3 rounded-md border border-input bg-background p-4 text-sm shadow-xs"
+          data-dragging={isDraggedOver}
+          className="flex min-h-20 w-full flex-wrap items-center justify-between gap-3 rounded-md border border-input bg-background p-4 text-sm shadow-xs transition-colors duration-100 data-[dragging=true]:border-slate-500 data-[dragging=true]:bg-slate-100"
           {...containerProps}
           aria-busy={isImporting}
         >
-          <div className={`inline-flex flex-wrap items-center gap-2 ${enter}`}>
+          <div className="inline-flex flex-wrap items-center gap-2">
             <span>現在選択されているファイル: </span>
             <div className="inline-flex flex-wrap gap-2">
               {logFiles.map((file, index) => (

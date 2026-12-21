@@ -1,7 +1,6 @@
 'use client';
 
 import { IconChevronsRight } from '@tabler/icons-react';
-import clsx from 'clsx';
 import { type FC, useState } from 'react';
 
 import {
@@ -31,8 +30,6 @@ export const SimpleDiceOutput: FC = () => {
   }
 
   const animate = initialKey !== latestOutput.key;
-  const diceComponentCount = latestOutput.result.reduce((acc, { result }) => acc + result.length, 0);
-  const animationDelayStep = diceComponentCount > 10 ? 0.3 / diceComponentCount : 0.03;
   const diceElements = [];
   for (const { dice, result } of latestOutput.result) {
     const DiceComponent = diceComponents[dice] ?? DiceGeneric;
@@ -43,27 +40,22 @@ export const SimpleDiceOutput: FC = () => {
           key={`${latestOutput.key}-${index}`}
           count={count}
           className={animate ? styles.die : undefined}
-          style={animate ? { transitionDelay: `${index * animationDelayStep}s` } : undefined}
         />,
       );
     }
   }
 
   return (
-    <div>
-      <figure aria-label="出目と合計" className="flex flex-wrap items-center min-h-12">
+    <div className="text-center tabular-nums">
+      <figure aria-label="出目と合計" className="flex min-h-12 flex-wrap items-center justify-center">
         {diceElements}
-        <div
-          className={clsx('flex items-center', animate && styles['from-left'])}
-          style={animate ? { transitionDelay: `${diceComponentCount * animationDelayStep + 0.2}s` } : undefined}
-          key={latestOutput.key}
-        >
-          <IconChevronsRight />
-          <div className="text-xl font-bold">{latestOutput.sum}</div>
+        <div className="flex items-center gap-1">
+          <IconChevronsRight className="size-5 text-slate-500" />
+          <div className="text-2xl font-bold">{latestOutput.sum}</div>
         </div>
       </figure>
-      <div className="text-slate-700">{latestOutput.resultStr}</div>
-      <div className="h-16 overflow-auto mt-2 text-slate-500 pretty-scrollbar">
+      <div className="mt-1 wrap-anywhere">{latestOutput.resultStr}</div>
+      <div className="mt-2 h-15 overflow-y-auto text-sm text-slate-500 wrap-anywhere [scrollbar-gutter:stable_both-edges] pretty-scrollbar">
         {history.map((output) => (
           <div key={output.key}>{output.resultStr}</div>
         ))}

@@ -19,10 +19,7 @@ const DialogOverlay: React.FC<React.ComponentPropsWithRef<typeof DialogPrimitive
 }) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      'fixed inset-0 z-50 bg-black/80 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
-      className,
-    )}
+    className={cn('fixed inset-0 z-50 bg-slate-950/50 overlay-fade', className)}
     {...props}
   />
 );
@@ -39,7 +36,7 @@ const DialogContent: React.FC<DialogContentProps> = ({ title, description, ref, 
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-[50%] top-[50%] z-50 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] max-h-[calc(100dvh-2rem)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] border bg-background shadow-lg duration-200 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg',
+        'fixed left-1/2 top-1/2 z-50 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] max-h-[calc(100dvh-2rem)] w-[calc(100%-min(1.5rem,6vw))] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-background shadow-xl overlay-fade',
         className,
       )}
       {...props}
@@ -47,7 +44,7 @@ const DialogContent: React.FC<DialogContentProps> = ({ title, description, ref, 
       <DialogPrimitive.Title className="max-h-[45dvh] overflow-y-auto pl-[min(1.5rem,5vw)] pr-[60px] pt-[min(1.25rem,5vw)] pb-3 text-lg leading-tight font-semibold tracking-tight wrap-anywhere">
         {title}
       </DialogPrimitive.Title>
-      <div className="grid min-w-0 grid-cols-1 auto-rows-max gap-4 overflow-y-auto overscroll-contain px-[min(1.5rem,5vw)] pt-1 pb-6">
+      <div className="grid min-w-0 grid-cols-1 auto-rows-max gap-4 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] px-[min(1.5rem,5vw)] pt-1 pb-6">
         <DialogPrimitive.Description className="text-sm text-muted-foreground">
           {description}
         </DialogPrimitive.Description>

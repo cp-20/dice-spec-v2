@@ -1,23 +1,31 @@
 import clsx from 'clsx';
-import type { ComponentProps, FC, ReactNode } from 'react';
+import { type ComponentProps, type FC, type ReactNode, useId } from 'react';
 
 type ContainerSectionProps = {
   label?: ReactNode;
   scrollable?: boolean;
 };
 
-export const ContainerSection: FC<ComponentProps<'div'> & ContainerSectionProps> = ({
+export const ContainerSection: FC<ComponentProps<'section'> & ContainerSectionProps> = ({
   scrollable = false,
   label,
   className,
   children,
   ...props
-}) => (
-  <div
-    className={clsx('rounded-md border p-4', scrollable && 'max-h-40 overflow-y-auto pretty-scrollbar', className)}
-    {...props}
-  >
-    {label && <div className="mb-3 font-bold">{label}</div>}
-    <div>{children}</div>
-  </div>
-);
+}) => {
+  const labelId = useId();
+  return (
+    <section
+      aria-labelledby={label ? labelId : undefined}
+      className={clsx('rounded-md border p-4', scrollable && 'max-h-40 overflow-y-auto pretty-scrollbar', className)}
+      {...props}
+    >
+      {label && (
+        <div id={labelId} className="mb-3 font-bold">
+          {label}
+        </div>
+      )}
+      <div>{children}</div>
+    </section>
+  );
+};

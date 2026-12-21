@@ -2,6 +2,68 @@ import { expect, test } from './explore/fixtures';
 
 test.use({ reducedMotion: 'reduce', viewport: { width: 740, height: 360 } });
 
+test('選択肢は開いた位置で操作でき、リクエスト画面の背景と入力欄は同時に現れる', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/analyze-logs');
+  // 最初に押せる位置と表示が落ち着いた位置を比べる。動きの途中でクリック先がずれてはいけない。
+  const opened = await page.evaluateHandle(() => {
+    const positions = new Map<Element, DOMRect>();
+    document.addEventListener('focusin', ({ target }) => {
+      if (!(target instanceof HTMLElement)) return;
+      const panel = target.closest('[role="listbox"], [role="dialog"]');
+      if (panel && !positions.has(panel)) {
+        requestAnimationFrame(() => positions.set(panel, panel.getBoundingClientRect()));
+      }
+    });
+    return positions;
+  });
+  const trigger = page.getByRole('combobox', { name: 'ゲームシステムを選択' });
+  await trigger.click();
+  const options = page.getByRole('listbox');
+  await expect(options).toBeVisible();
+  await expect.poll(() => opened.evaluate((positions) => positions.size)).toBe(1);
+  const movement = await options.evaluate(async (panel, positions) => {
+    const start = positions.get(panel)!;
+    await Promise.all(panel.getAnimations().map((a) => a.finished));
+    const end = panel.getBoundingClientRect();
+    return Math.hypot(start.left - end.left, start.top - end.top);
+  }, opened);
+  expect.soft(movement).toBeLessThan(1);
+
+  const fades = await page.evaluateHandle(() => {
+    const seen = new Set<Element>();
+    document.addEventListener('transitionrun', ({ target, propertyName }) => {
+      if (propertyName === 'opacity' && target instanceof Element) seen.add(target);
+    });
+    return seen;
+  });
+  await page.getByRole('option', { name: '他ゲームシステム対応をリクエスト' }).click();
+  const dialog = page.getByRole('dialog', { name: '他ゲームシステム対応をリクエスト' });
+  await expect(dialog.getByRole('textbox', { name: 'ゲームシステム名' })).toBeFocused();
+  await expect
+    .poll(() =>
+      dialog.evaluate(
+        (panel, seen) => ({
+          dialog: seen.has(panel),
+          backdrop: seen.has(panel.previousElementSibling!),
+        }),
+        fades,
+      ),
+    )
+    .toEqual({ dialog: true, backdrop: true });
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
+test('本文と記事はスクロールバーの有無が変わっても横にずれない', async ({ page }) => {
+  for (const route of ['/dice', '/blogs']) {
+    await page.goto(route);
+    const target = page.locator(route === '/dice' ? '[data-page-scroll]' : 'html');
+    await expect.soft(target).toHaveCSS('scrollbar-gutter', /stable/);
+  }
+});
+
 test('端末の動きを有効にしても表示中のアップロードやコピーのボタンは動き直さない', async ({ page }) => {
   for (const [path, label] of [
     ['/analyze-logs', /クリックしてアップロード/],

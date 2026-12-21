@@ -43,7 +43,7 @@ export const AuthenticatedUserMenu: FC<AuthenticatedUserMenuProps> = ({ email, s
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative size-8 overflow-hidden rounded-full border-2 border-slate-300 transition-all hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
+          className="relative size-8 overflow-hidden rounded-full border-2 border-slate-300 transition-colors hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
           aria-label="ユーザーメニュー"
         >
           {me?.avatarUrl ? (

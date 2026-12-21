@@ -16,7 +16,7 @@ export const BlogCard: FC<BlogCardProps> = ({ category, article }) => {
     <div className="@container w-full">
       <CustomLink
         href={`/blogs/${category}/${slug}`}
-        className="w-full flex @max-lg:flex-col border rounded-md overflow-hidden group hover:opacity-70 transition"
+        className="w-full flex @max-lg:flex-col border rounded-md overflow-hidden group hover:opacity-80 transition-opacity duration-100"
       >
         <div className="@max-lg:w-full @lg:h-32 aspect-1200/630 relative">
           <Image

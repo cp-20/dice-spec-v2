@@ -8,8 +8,6 @@ import { loadOnDemand } from '@/shared/components/elements/loadOnDemand';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
-import styles from './roll.module.css';
-
 type DiceRollModeTabsProps = {
   simpleTabContent: ReactNode;
 };
@@ -37,7 +35,7 @@ export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }
     >
       <TabsList
         className={clsx(
-          'relative mb-8 h-auto min-h-10 before:absolute before:inset-y-1 before:left-1 before:w-[calc(50%-0.25rem)] before:rounded-sm before:bg-white motion-safe:before:transition-transform before:ease-out',
+          'relative mb-8 h-auto min-h-10 before:absolute before:inset-y-1 before:left-1 before:w-[calc(50%-0.25rem)] before:rounded-sm before:bg-white motion-safe:before:transition-transform before:ease-out-quint',
           value === 'simple' && 'before:translate-x-0',
           value === 'advanced' && 'before:translate-x-full',
         )}
@@ -55,10 +53,8 @@ export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }
           アドバンスド
         </TabsTrigger>
       </TabsList>
-      <TabsContent className={styles['from-right']} value="simple">
-        {simpleTabContent}
-      </TabsContent>
-      <TabsContent className={styles['from-left']} value="advanced">
+      <TabsContent value="simple">{simpleTabContent}</TabsContent>
+      <TabsContent value="advanced">
         {value === 'advanced' && (
           <CommandDraftContext value={draft}>
             <AdvancedDiceRollPanel />

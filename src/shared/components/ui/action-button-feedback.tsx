@@ -25,9 +25,10 @@ export const ActionButtonFeedback = ({ state, idle, pending, success }: ActionBu
           key={key}
           aria-hidden={key !== state}
           className={cn(
-            'col-start-1 row-start-1 inline-flex min-w-0 max-w-full items-center justify-center gap-2 whitespace-normal wrap-anywhere motion-safe:transition-[opacity,translate,scale] motion-safe:duration-200',
-            key !== state && 'pointer-events-none opacity-0 [&_.animate-spin]:animate-none',
-            key !== state && (key === 'idle' ? 'translate-y-1' : 'scale-80'),
+            'col-start-1 row-start-1 inline-flex min-w-0 max-w-full items-center justify-center gap-2 whitespace-normal wrap-anywhere',
+            key === state
+              ? 'motion-safe:transition-opacity motion-safe:duration-100'
+              : 'pointer-events-none opacity-0 [&_.animate-spin]:animate-none',
           )}
         >
           {content}

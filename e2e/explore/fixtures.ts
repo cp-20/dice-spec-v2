@@ -13,23 +13,28 @@ function watchMotion() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const check = (event: Event) => {
     if (!reduced.matches || !(event.target instanceof Element)) return;
+    const name = `${event.target.tagName}.${event.target.classList[0] ?? ''}`;
     // transition の transform はブラウザによっては行列に展開され、キーフレームから移動を判別できない。
-    if (event instanceof TransitionEvent && ['transform', 'translate', 'scale'].includes(event.propertyName)) {
-      motion.add(`${event.target.tagName} ${event.propertyName}`);
+    if (
+      event instanceof TransitionEvent &&
+      ['transform', 'translate', 'scale', 'rotate'].includes(event.propertyName)
+    ) {
+      motion.add(`${name}${event.pseudoElement} ${event.propertyName}`);
       return;
     }
     for (const animation of event.target.getAnimations()) {
       if (!(animation.effect instanceof KeyframeEffect)) continue;
-      // 回転する読み込み表示や色の変化は許容する。
       const frames = animation.effect.getKeyframes();
       if (
+        animation.effect.getTiming().iterations === Infinity ||
         frames.some(
-          ({ transform, translate, scale }) => translate || scale || /translate|scale/.test(String(transform)),
+          ({ transform, translate, scale, rotate }) =>
+            translate || scale || rotate || /translate|scale|rotate/.test(String(transform)),
         )
       ) {
-        const name =
+        const property =
           animation instanceof CSSAnimation ? animation.animationName : (event as TransitionEvent).propertyName;
-        motion.add(`${event.target.tagName}.${event.target.classList[0] ?? ''} ${name}`);
+        motion.add(`${name} ${property}`);
       }
     }
   };

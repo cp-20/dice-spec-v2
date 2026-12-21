@@ -36,7 +36,7 @@ export const GameSystemSelect: FC = () => {
             {gameSystemsById.get(system)?.name ?? 'ゲームシステムを選択'}
             {status === 'loading' ? (
               <output className="ml-2 shrink-0">
-                <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
                 <span className="sr-only">読み込み中…</span>
               </output>
             ) : (

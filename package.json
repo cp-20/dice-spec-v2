@@ -78,7 +78,6 @@
     "react-server-dom-webpack": "19.3.1",
     "stripe": "23.4.0",
     "tailwind-merge": "3.7.3",
-    "tailwindcss-animate": "1.0.7",
     "valibot": "1.6.0",
     "vinext": "1.4.9"
   },
