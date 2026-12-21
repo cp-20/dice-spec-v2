@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { type ComponentProps, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ComponentProps, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useState } from 'react';
 
 import { isInternalPageClick } from '@/shared/lib/navigation';
+import { createScrollRestoration } from '@/shared/lib/scrollRestoration';
 
 const START_EVENT = 'dice-spec:navigation-progress-start';
-const COMPLETE_EVENT = 'dice-spec:navigation-progress-complete';
 
 const startNavigationProgress = () => window.dispatchEvent(new Event(START_EVENT));
 
@@ -42,81 +42,46 @@ const NavigationProgressInner = () => {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const [status, setStatus] = useState<ProgressStatus>('idle');
-  const displayedUrl = useRef('');
-  const statusRef = useRef<ProgressStatus>('idle');
-  const positions = useRef(new Map<string, number>());
+  const restore = useMemo(() => createScrollRestoration(), []);
 
-  useLayoutEffect(() => {
-    const panel = document.querySelector<HTMLElement>('[data-page-scroll]');
-    const scroller = panel ?? document.documentElement;
-    // 同じURLでもリンクから開き直すと別の履歴になる。初回とアンカー移動はブラウザに任せる。
-    const entry = window.navigation?.currentEntry;
-    let key = entry ? pathname + entry.key : '';
-    if (displayedUrl.current && !location.hash) {
-      scroller.scrollTop = positions.current.get(key) ?? 0;
-    }
-    if (!key) return;
-    const target = panel ?? document;
-    const save = () => positions.current.set(key, scroller.scrollTop);
-    // 同じパスの別の履歴へ一度に戻ると、pathname は変化しない。
-    const restoreSamePath = () => {
-      const current = window.navigation?.currentEntry;
-      if (!current || location.pathname !== pathname || location.hash) return;
-      key = pathname + current.key;
-      scroller.scrollTop = positions.current.get(key) ?? 0;
-    };
-    target.addEventListener('scroll', save);
-    window.addEventListener('popstate', restoreSamePath);
-    return () => {
-      target.removeEventListener('scroll', save);
-      window.removeEventListener('popstate', restoreSamePath);
-    };
-  }, [pathname]);
+  useLayoutEffect(() => restore(pathname), [pathname, restore]);
+
+  const isNavigating = useEffectEvent(() => status !== 'idle');
 
   useEffect(() => {
+    const displayedUrl = location.pathname + location.search;
     let frame: number | undefined;
     let timeout: number | undefined;
     let hideTimeout: number | undefined;
 
-    const update = (next: ProgressStatus) => {
-      statusRef.current = next;
-      setStatus(next);
-    };
     const clearScheduled = () => {
       if (frame !== undefined) cancelAnimationFrame(frame);
       window.clearTimeout(timeout);
       window.clearTimeout(hideTimeout);
     };
     const complete = () => {
-      if (statusRef.current === 'idle') return;
       clearScheduled();
-      update('complete');
-      hideTimeout = window.setTimeout(() => update('idle'), 200);
+      setStatus('complete');
+      hideTimeout = window.setTimeout(() => setStatus('idle'), 200);
     };
     const start = () => {
       clearScheduled();
-      update('starting');
-      frame = requestAnimationFrame(() => update('running'));
+      setStatus('starting');
+      frame = requestAnimationFrame(() => setStatus('running'));
       timeout = window.setTimeout(complete, 10_000);
     };
 
     const startHistory = () => {
-      if (displayedUrl.current !== window.location.pathname + window.location.search) start();
+      if (displayedUrl !== location.pathname + location.search) start();
     };
+    if (isNavigating()) complete();
     window.addEventListener(START_EVENT, start);
-    window.addEventListener(COMPLETE_EVENT, complete);
     window.addEventListener('popstate', startHistory);
     return () => {
       clearScheduled();
       window.removeEventListener(START_EVENT, start);
-      window.removeEventListener(COMPLETE_EVENT, complete);
       window.removeEventListener('popstate', startHistory);
     };
-  }, []);
-
-  useEffect(() => {
-    displayedUrl.current = window.location.pathname + window.location.search;
-    window.dispatchEvent(new Event(COMPLETE_EVENT));
   }, [pathname, search]);
 
   const scale = status === 'complete' ? 1 : status === 'running' ? 0.85 : 0.08;

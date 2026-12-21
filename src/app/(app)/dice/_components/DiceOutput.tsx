@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { useAtomValue } from 'jotai';
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 
@@ -21,12 +21,8 @@ const DiceLogRow = memo(function DiceLogRow({ log }: { log: DiceLog }) {
 
 export const DiceOutput = memo(function DiceOutput() {
   const logs = useAtomValue(diceLogsAtom);
-  const output = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    output.current?.scrollTo({ top: 0 });
-  }, [logs]);
   return (
-    <ContainerSection ref={output} label="出力" scrollable className="h-40">
+    <ContainerSection ref={(output) => output?.scrollTo({ top: 0 })} label="出力" scrollable className="h-40">
       {logs.map((log) => (
         <DiceLogRow key={log.key} log={log} />
       ))}

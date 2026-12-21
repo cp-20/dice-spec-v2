@@ -9,14 +9,15 @@ import { AdvancedSettingsFormSchema } from '../advancedSettingsSchema';
 import { diceLogVariant, diceLogsAtom } from './diceLogs';
 import { quickInputItemsAtom } from './quickInput';
 import { useDiceRoll } from './useDiceRoll';
-import { gameSystemAtom } from './useGameSystem';
+import { gameSystemAtom, systemIdAtom } from './useGameSystem';
 
 const diceBot = await bcdice.loadGameSystem('DiceBot');
-const setup = () => {
+const setup = async (system = 'DiceBot') => {
   const store = createStore();
-  store.set(gameSystemAtom, { system: 'DiceBot', status: 'ready', engine: diceBot });
+  store.set(systemIdAtom, system);
   const hook = renderHook(
     () => ({
+      selection: useAtomValue(gameSystemAtom),
       first: useDiceRoll(),
       second: useDiceRoll(),
       logs: useAtomValue(diceLogsAtom),
@@ -24,26 +25,43 @@ const setup = () => {
     }),
     { wrapper: ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider> },
   );
+  await waitFor(() => expect(hook.result.current.selection.status).toBe('ready'));
   return { ...hook, store };
 };
 
 afterEach(() => localStorage.clear());
 
 describe('ローカルのダイス操作', () => {
-  test('実エンジンで同期ロールし、呼び出しごとにログを一件だけ追加する', () => {
-    const { result } = setup();
+  test('実エンジンで同期ロールし、呼び出しごとにログを一件だけ追加する', async () => {
+    const { result } = await setup();
     act(() => {
       expect(result.current.first.diceRoll('1D1').result?.text).toBe('(1D1) ＞ 1');
       expect(result.current.second.diceRoll('1D1').result?.text).toBe('(1D1) ＞ 1');
     });
     expect(result.current.logs).toHaveLength(2);
     expect(result.current.logs.every((log) => log.system === 'DiceBot' && log.log === '(1D1) ＞ 1')).toBe(true);
-    expect(result.current.first.disabled).toBe(false);
     expect(result.current.quick.filter((item) => item.command === '1D1')).toHaveLength(1);
   });
 
-  test('書式には合うが評価できないコマンドは、ログにもクイック入力にも残さない', () => {
-    const { result } = setup();
+  test('ロール結果が反映されるときには同じ式をクイック入力で振り直せる', async () => {
+    const { result, store } = await setup();
+    const latest: (string | undefined)[] = [];
+    const unsubscribe = store.sub(diceLogsAtom, () => {
+      latest.push(store.get(quickInputItemsAtom).find((item) => !item.isFavorite)?.command);
+    });
+    try {
+      act(() => {
+        result.current.first.diceRoll('2D1');
+        result.current.second.diceRoll('3D1');
+      });
+      expect(latest).toEqual(['2D1', '3D1']);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  test('書式には合うが評価できないコマンドは、ログにもクイック入力にも残さない', async () => {
+    const { result } = await setup();
     const before = result.current.quick.length;
     act(() => {
       expect(result.current.first.diceRoll('2D6+')).toEqual({
@@ -67,8 +85,8 @@ describe('ローカルのダイス操作', () => {
     '2R6>=1',
     '2U6',
     'choice[' + Array(101).fill('a').join(',') + ']',
-  ])('エンジンが説明だけを返すコマンドエラー %s では履歴を変更しない', (command) => {
-    const { result } = setup();
+  ])('エンジンが説明だけを返すコマンドエラー %s では履歴を変更しない', async (command) => {
+    const { result } = await setup();
     expect(diceBot.eval(command)?.rands).toEqual([]);
     const before = result.current.quick;
     act(() => expect(result.current.first.diceRoll(command).result).toBeNull());
@@ -89,8 +107,7 @@ describe('ローカルのダイス操作', () => {
   ])('ゲーム固有の入力範囲エラーも履歴に残さない (%s %s)', async (system, command) => {
     expect(bcdice.gameSystemsById.has(system)).toBe(true);
     const engine = await bcdice.loadGameSystem(system);
-    const { result, store } = setup();
-    act(() => store.set(gameSystemAtom, { system, status: 'ready', engine }));
+    const { result } = await setup(system);
     expect(engine.eval(command)?.rands).toEqual([]);
     act(() => expect(result.current.first.diceRoll(command).result).toBeNull());
     expect(result.current.logs).toEqual([]);
@@ -98,9 +115,7 @@ describe('ローカルのダイス操作', () => {
   });
 
   test('出目のない繰り返し計算や自動失敗、エラー文を選ぶCHOICEも判定結果に残す', async () => {
-    const engine = await bcdice.loadGameSystem('DoubleCross');
-    const { result, store } = setup();
-    act(() => store.set(gameSystemAtom, { system: 'DoubleCross', status: 'ready', engine }));
+    const { result } = await setup('DoubleCross');
     const message = 'ゼロ除算が発生したため計算できませんでした';
     const choice = 'choice[' + message + ',' + message + ']';
     act(() => {
@@ -120,9 +135,7 @@ describe('ローカルのダイス操作', () => {
 
   test('韓国語版の出目を伴わない自動失敗も通常の失敗として履歴に残す', async () => {
     const system = 'DoubleCross:Korean';
-    const engine = await bcdice.loadGameSystem(system);
-    const { result, store } = setup();
-    act(() => store.set(gameSystemAtom, { system, status: 'ready', engine }));
+    const { result } = await setup(system);
     act(() => expect(result.current.first.diceRoll('0DX@7').result).toMatchObject({ rands: [], failure: true }));
     expect(result.current.logs).toMatchObject([{ system, variant: 'failed', log: '(0DX7) ＞ 자동실패' }]);
     expect(result.current.quick).toContainEqual({ command: '0DX@7', isFavorite: false });
@@ -132,8 +145,8 @@ describe('ローカルのダイス操作', () => {
     ['1D1', 'default'],
     ['1D1>=1', 'success'],
     ['1D1>=2', 'failed'],
-  ] as const)('実エンジンの判定 %s をログの表示 %s に反映する', (command, variant) => {
-    const { result } = setup();
+  ] as const)('実エンジンの判定 %s をログの表示 %s に反映する', async (command, variant) => {
+    const { result } = await setup();
     act(() => {
       result.current.first.diceRoll(command);
     });
@@ -154,9 +167,7 @@ describe('ローカルのダイス操作', () => {
   });
 
   test('クトゥルフの実エンジンが返す判定と出目を履歴へ反映する', async () => {
-    const engine = await bcdice.loadGameSystem('Cthulhu');
-    const { result, store } = setup();
-    act(() => store.set(gameSystemAtom, { system: 'Cthulhu', status: 'ready', engine }));
+    const { result } = await setup('Cthulhu');
     act(() => {
       result.current.first.diceRoll('CCB<=50');
     });
@@ -168,20 +179,20 @@ describe('ローカルのダイス操作', () => {
   });
 
   test('選択直後から旧エンジンでのロールを抑止し、失敗中もログを増やさない', async () => {
-    const { result, store } = setup();
+    const { result, store } = await setup();
     act(() => {
-      store.set(gameSystemAtom, { system: 'MissingSystem', status: 'loading', engine: null });
+      store.set(systemIdAtom, 'MissingSystem');
       expect(result.current.first.diceRoll('1D6').result).toBeNull();
     });
-    expect(result.current.first.disabled).toBe(true);
+    expect(result.current.selection.status).toBe('loading');
     await waitFor(() => expect(store.get(gameSystemAtom).status).toBe('error'));
     expect(result.current.first.diceRoll('1D6').result).toBeNull();
     expect(result.current.logs).toEqual([]);
     expect(result.current.quick).toHaveLength(2);
   });
 
-  test('無効コマンド・評価不能の後も正常なロールを実行できる', () => {
-    const { result } = setup();
+  test('無効コマンド・評価不能の後も正常なロールを実行できる', async () => {
+    const { result } = await setup();
     act(() => {
       expect(result.current.first.diceRoll('invalid').result).toBeNull();
       expect(result.current.first.diceRoll('1D6+').result).toBeNull();
@@ -193,8 +204,8 @@ describe('ローカルのダイス操作', () => {
     expect(result.current.logs).toHaveLength(1);
   });
 
-  test('一度に振るダイスが多すぎるときは具体的な理由を返し、次の操作を受け付ける', () => {
-    const { result } = setup();
+  test('一度に振るダイスが多すぎるときは具体的な理由を返し、次の操作を受け付ける', async () => {
+    const { result } = await setup();
     act(() => {
       expect(result.current.first.diceRoll('10001D6')).toEqual({
         result: null,

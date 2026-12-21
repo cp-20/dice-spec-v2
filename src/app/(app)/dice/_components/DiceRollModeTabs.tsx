@@ -1,20 +1,20 @@
 'use client';
 
 import clsx from 'clsx';
-import { useSetAtom } from 'jotai';
-import { type FC, type ReactNode, useEffect, useState } from 'react';
+import { atom, type PrimitiveAtom } from 'jotai';
+import { createContext, type FC, type ReactNode, useState } from 'react';
 
 import { loadOnDemand } from '@/shared/components/elements/loadOnDemand';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
-
-import { commandDraftAtom } from './hooks/diceLogs';
 
 import styles from './roll.module.css';
 
 type DiceRollModeTabsProps = {
   simpleTabContent: ReactNode;
 };
+
+export const CommandDraftContext = createContext<PrimitiveAtom<string> | null>(null);
 
 const AdvancedDiceRollPanel = loadOnDemand(
   'アドバンスドモード',
@@ -24,8 +24,8 @@ const AdvancedDiceRollPanel = loadOnDemand(
 
 export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }) => {
   const [value, setValue] = useState('simple');
-  const setDraft = useSetAtom(commandDraftAtom);
-  useEffect(() => () => setDraft(''), [setDraft]);
+  // 入力はモードを切り替えても残し、履歴やシステム選択と違ってページを離れたら破棄する。
+  const [draft] = useState(() => atom(''));
 
   return (
     <Tabs
@@ -59,7 +59,11 @@ export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }
         {simpleTabContent}
       </TabsContent>
       <TabsContent className={styles['from-left']} value="advanced">
-        {value === 'advanced' && <AdvancedDiceRollPanel />}
+        {value === 'advanced' && (
+          <CommandDraftContext value={draft}>
+            <AdvancedDiceRollPanel />
+          </CommandDraftContext>
+        )}
       </TabsContent>
     </Tabs>
   );

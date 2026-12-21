@@ -14,4 +14,3 @@ export const diceLogVariant = (
   result.critical || result.success ? 'success' : result.failure || result.fumble ? 'failed' : 'default';
 
 export const diceLogsAtom = atom<DiceLog[]>([]);
-export const commandDraftAtom = atom('');

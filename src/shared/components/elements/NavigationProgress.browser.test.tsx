@@ -1,5 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import {
+  activateNavigationSnapshot,
+  commitClientNavigationState,
+  createClientNavigationRenderSnapshot,
+  getClientNavigationRenderContext,
+} from 'vinext/shims/navigation';
 
 import { click } from '@/test/browserActions';
 import { BrowserRouter } from '@/test/BrowserApp';
@@ -81,6 +87,33 @@ test('履歴移動でパスや検索条件がすぐに反映されたら、遅�
   expect(indicator()).toBeNull();
 });
 
+test('戻る先の描画が遅い間だけ現在の本文と進捗を表示し、描画後は待機表示を消す', async () => {
+  history.pushState(null, '', '/expect');
+  const Snapshot = getClientNavigationRenderContext()!;
+  const displayed = createClientNavigationRenderSnapshot(location.href, {});
+  activateNavigationSnapshot();
+  const page = (snapshot: typeof displayed | null) => (
+    <BrowserRouter>
+      <Snapshot value={snapshot}>
+        <NavigationProgress />
+        <CurrentPage />
+      </Snapshot>
+    </BrowserRouter>
+  );
+  const view = render(page(displayed));
+  try {
+    await traverse(-1);
+    expect(location.pathname).toBe('/dice');
+    expect(screen.getByText('/expect?')).toBeTruthy();
+    expect(indicator()).toBeTruthy();
+  } finally {
+    act(() => commitClientNavigationState(undefined, { releaseSnapshot: true }));
+  }
+  view.rerender(page(null));
+  expect(screen.getByText('/dice?')).toBeTruthy();
+  await waitFor(() => expect(indicator()).toBeNull());
+});
+
 test('同じURLをリンクで開くと本文は先頭に戻り、戻る・進むでは履歴ごとに位置を復元する', async () => {
   render(
     <BrowserRouter>
@@ -91,18 +124,14 @@ test('同じURLをリンクで開くと本文は先頭に戻り、戻る・進�
     </BrowserRouter>,
   );
   const panel = screen.getByRole('main');
-  const scroll = async (top: number) => {
-    const moved = new Promise<void>((resolve) => panel.addEventListener('scroll', () => resolve(), { once: true }));
-    panel.scrollTop = top;
-    await moved;
-  };
-  await scroll(450);
+  // スクロール通知を待たずに次のページへ進む。履歴には移動直前の位置を残す。
+  panel.scrollTop = 450;
   act(() => history.pushState(null, '', '/expect'));
   expect(panel.scrollTop).toBe(0);
-  await scroll(210);
+  panel.scrollTop = 210;
   act(() => history.pushState(null, '', '/dice'));
   expect(panel.scrollTop).toBe(0);
-  await scroll(90);
+  panel.scrollTop = 90;
   await traverse(-1);
   expect(panel.scrollTop).toBe(210);
   await traverse(-1);

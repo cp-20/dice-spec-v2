@@ -11,7 +11,7 @@ import { fillStorage } from '@/test/browserStorage';
 import { DiceOutput } from './_components/DiceOutput';
 import { diceLogsAtom } from './_components/hooks/diceLogs';
 import { useDiceRoll } from './_components/hooks/useDiceRoll';
-import { gameSystemAtom } from './_components/hooks/useGameSystem';
+import { gameSystemAtom, systemIdAtom } from './_components/hooks/useGameSystem';
 import { useSimpleDiceRoll } from './_components/hooks/useSimpleDiceRoll';
 import { SimpleDiceOutput } from './_components/SimpleDiceOutput';
 import DicePage, { generateMetadata } from './page';
@@ -85,6 +85,27 @@ test('シンプルに戻ると未実行の個数と直前の結果を保持し�
   expect(Array.from(latest().children, (child) => (child as HTMLElement).style.transitionDelay)).toEqual(['', '', '']);
   fireEvent.click(button('振る'));
   expect(latest().firstElementChild).toHaveProperty('style.transitionDelay', '0s');
+});
+
+test('モードを切り替えると入力中の式を保持し、ページを開き直すと履歴を残して入力を消す', async () => {
+  const store = createStore();
+  const page = await advanced(store);
+  command('1D1');
+  await click(roll());
+  command('2D6+');
+  await click(roll());
+  expect(screen.getByText(/式を判定できませんでした/)).toBeTruthy();
+
+  await click(screen.getByRole('tab', { name: 'シンプル' }));
+  await click(screen.getByRole('tab', { name: 'アドバンスド' }));
+  await screen.findByLabelText('ダイスコマンド');
+  expect(input().value).toBe('2D6+');
+  expect(input().getAttribute('aria-invalid')).toBe('false');
+
+  page.unmount();
+  await advanced(store);
+  expect(input().value).toBe('');
+  expect(screen.getByText('(1D1) ＞ 1')).toBeTruthy();
 });
 
 test('面数の選択と独自入力で空欄・範囲外・小数を送信できず、正しい入力でロールできる', async () => {
@@ -172,6 +193,22 @@ test('失敗時は入力を残し、履歴を更新せず、効果音は判定�
   expect(button('1D1>=1をお気に入りに登録')).toBeTruthy();
 }, 15000);
 
+test('採用する出目の個数が負になる式は履歴に残さず、個数を直せば振れる', async () => {
+  await advanced();
+  command('2D6KH(1-2)');
+  await click(roll());
+  expect(screen.getByRole('alert').textContent).toContain('式を判定できませんでした');
+  expect(input().value).toBe('2D6KH(1-2)');
+  expect(screen.queryByRole('button', { name: '2D6KH(1-2)' })).toBeNull();
+
+  command('2D6KH1');
+  await click(roll());
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(input().value).toBe('');
+  expect(button('2D6KH1')).toBeTruthy();
+  expect(screen.getByText(/^\(2D6KH1\) ＞/)).toBeTruthy();
+});
+
 test('通常入力とクイック入力は同じ音源の先頭から再生し、消音したら再生しない', async () => {
   localStorage.setItem('dice-advanced-settings', JSON.stringify({ showHelp: true, playSound: true, volume: 25 }));
   await advanced();
@@ -221,7 +258,7 @@ test('エンジンの読込中・読込失敗では操作を止め、選択を�
   const store = createStore();
   await advanced(store);
   act(() => {
-    store.set(gameSystemAtom, { status: 'loading', system: 'Missing', engine: null });
+    store.set(systemIdAtom, 'Missing');
   });
   await waitFor(() => expect(store.get(gameSystemAtom).status).toBe('error'));
   expect(screen.getByRole('alert').textContent).toContain('ゲームシステムを読み込めませんでした');
@@ -327,17 +364,28 @@ test.each([false, true])(
 
 test('100回を超えても両方の出力に全履歴を新しい順で表示し、再読み込み時はクイック入力だけを引き継ぐ', async () => {
   const store = createStore();
-  store.set(gameSystemAtom, { system: 'DiceBot', status: 'ready', engine: await loadGameSystem('DiceBot') });
   const wrapper = ({ children }: { children: React.ReactNode }) => <Provider store={store}>{children}</Provider>;
   const { result } = renderHook(() => ({ ...useSimpleDiceRoll(), ...useDiceRoll() }), { wrapper });
   const simple = render(<SimpleDiceOutput />, { wrapper });
   const advanced = render(<DiceOutput />, { wrapper });
+  await waitFor(() => expect(store.get(gameSystemAtom).status).toBe('ready'));
   act(() => {
-    for (let i = 1; i <= 102; i++) {
+    for (let i = 1; i <= 101; i++) {
       result.current.simpleDiceRoll({ [i + 2]: 1 });
       result.current.diceRoll('1D1+' + i);
     }
   });
+  // 別の出力欄が更新されても位置を失わず、新しいロールが来たら先頭を見せる。
+  const output = within(advanced.container).getByText('出力').parentElement!;
+  output.style.cssText = 'height: 120px; overflow-y: auto;';
+  output.scrollTop = output.scrollHeight;
+  expect(output.scrollTop).toBeGreaterThan(0);
+  act(() => result.current.simpleDiceRoll({ 104: 1 }));
+  expect(output.scrollTop).toBeGreaterThan(0);
+  act(() => {
+    result.current.diceRoll('1D1+102');
+  });
+  expect(output.scrollTop).toBe(0);
   act(() => result.current.simpleDiceRoll({ 2: 2, 6: 1 }));
   const simpleRows = within(simple.container).getAllByText(/ => /);
   expect(simpleRows).toHaveLength(103);

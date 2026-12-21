@@ -1,4 +1,4 @@
-import { gameSystems, gameSystemsById, loadGameSystem } from './loader';
+import { createGameSystemCatalog, gameSystems, gameSystemsById, loadGameSystem } from './loader';
 
 const examples = [
   ['DiceBot', '1D6'],
@@ -7,6 +7,16 @@ const examples = [
 ] as const;
 
 describe('BCDice の読み込みと評価', () => {
+  test('同じ読みの異なる版を収録順に並べ、どちらもIDで選択できる', () => {
+    const sixth = gameSystemsById.get('Cthulhu')!;
+    const seventh = { ...gameSystemsById.get('Cthulhu7th')!, sortKey: sixth.sortKey };
+    const swordWorld = gameSystemsById.get('SwordWorld2.5')!;
+    const catalog = createGameSystemCatalog([swordWorld, seventh, sixth]);
+    expect(catalog.gameSystems.map((system) => system.id)).toEqual(['Cthulhu7th', 'Cthulhu', 'SwordWorld2.5']);
+    expect(catalog.gameSystemsById.get('Cthulhu')).toBe(sixth);
+    expect(catalog.gameSystemsById.get('Cthulhu7th')).toBe(seventh);
+  });
+
   test('一覧の各システムはIDと名前が一致し、ヘルプを表示して共通のダイスを振れる', async () => {
     expect(gameSystems).toHaveLength(336);
     expect(gameSystemsById.size).toBe(gameSystems.length);

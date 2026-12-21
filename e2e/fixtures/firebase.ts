@@ -178,10 +178,13 @@ export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
   firebaseUser: async ({ page }, use) => {
     const email = `dice-spec-e2e-${randomUUID()}@dicespec.test`;
     const password = randomUUID();
-    const uid = await createAuthUser(email, password);
-    const seedCharacters = (characters: SeedCharacter[]) => seedCharactersForUser(uid, characters);
+    // 未ログインでの初期表示とテスト利用者の準備は独立している。両方が終わってからログインする。
+    const account = createAuthUser(email, password).then(async (uid) => {
+      await patchDocument(`users/${uid}`, userFields(uid));
+      return uid;
+    });
     const signIn = async () => {
-      await page.goto(appPath);
+      await Promise.all([page.goto(appPath), account]);
       await page.waitForFunction(() => typeof window.__diceSpecFirebaseEmulatorSignIn === 'function');
       await page.evaluate(
         async ({ email, password }) => {
@@ -192,8 +195,9 @@ export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
       await page.getByRole('button', { name: 'アカウントに新規保存' }).waitFor();
     };
 
-    await patchDocument(`users/${uid}`, userFields(uid));
     await signIn();
+    const uid = await account;
+    const seedCharacters = (characters: SeedCharacter[]) => seedCharactersForUser(uid, characters);
     await use({ uid, email, seedCharacters, signIn });
   },
 });

@@ -1,42 +1,38 @@
 'use client';
 
+import { atom, useAtom } from 'jotai';
+import { unwrap } from 'jotai/utils';
 import { RotateCw } from 'lucide-react';
-import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
+import { type ComponentType, type ReactNode, useMemo } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
-// React.lazy は失敗した Promise も保持する。通信復帰後にその機能だけ再取得できるようにする。
 export function loadOnDemand<Props extends object>(
   label: string,
   load: () => Promise<ComponentType<Props>>,
   { loading = null, compact = false }: { loading?: ReactNode; compact?: boolean } = {},
 ) {
+  const request = () =>
+    load().catch((error) => {
+      captureClientException(error);
+      return null;
+    });
+
+  // SSRでは開始しない。再試行時は対象のPromiseだけを交換し、周囲の入力や描画を維持する。
+  const createResource = () => {
+    const resource = atom<ReturnType<typeof request>>();
+    resource.onMount = (set) => set(request());
+    return unwrap(resource);
+  };
+
   return function OnDemand(props: Props) {
-    const [View, setView] = useState<ComponentType<Props> | 'failed' | null>(null);
+    const resource = useMemo(() => createResource(), []);
+    const [View, setRequest] = useAtom(resource);
+    if (View === undefined) return loading;
+    if (View) return <View {...props} />;
 
-    useEffect(() => {
-      if (View !== null) return;
-      let active = true;
-      void load().then(
-        (view) => {
-          if (active) setView(() => view);
-        },
-        (error) => {
-          if (!active) return;
-          captureClientException(error);
-          setView('failed');
-        },
-      );
-      return () => {
-        active = false;
-      };
-    }, [View]);
-
-    if (View === null) return loading;
-    if (View !== 'failed') return <View {...props} />;
-
-    const retry = () => setView(null);
+    const retry = () => setRequest(request());
     const message = label + 'を読み込めませんでした。';
     if (compact) {
       return (

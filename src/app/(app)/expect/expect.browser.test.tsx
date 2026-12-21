@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Provider } from 'jotai';
+import { createStore, Provider } from 'jotai';
 import { commands, userEvent } from 'vitest/browser';
 
 import { diceExpecter } from '@/features/dice-expectation/expecter';
@@ -8,9 +8,9 @@ import { click, selectOption } from '@/test/browserActions';
 import { PreDefinedExpectResultDistributionChart } from './_components/ExpectResultDistributionChart';
 import ExpectPage, { generateMetadata } from './page';
 
-const mount = () =>
+const mount = (store = createStore()) =>
   render(
-    <Provider>
+    <Provider store={store}>
       <ExpectPage />
     </Provider>,
   );
@@ -65,6 +65,23 @@ test('入力の変更が止まったら最後の式だけ計算し、キーボ�
   await waitFor(() => expect(stat('平均値')).toBe('-'));
   expect(screen.queryByRole('img', { name: '確率分布' })).toBeNull();
   expect(events()).toHaveLength(1);
+});
+
+test('計算待ちで画面を離れると自動計算を止め、再表示時に入力した式の計算を再開する', async () => {
+  const store = createStore();
+  const page = mount(store);
+  change('1d6');
+  calculate();
+  change('2d6');
+  page.unmount();
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  expect(events()).toEqual([['event', 'diceExpecter', { param: '1D6' }]]);
+
+  mount(store);
+  expect(input().value).toBe('2d6');
+  expect(stat('平均値')).toBe('3.5');
+  await waitFor(() => expect(stat('平均値')).toBe('7'));
+  expect(events()).toHaveLength(2);
 });
 
 test('再計算直後も、前の式と同じ出目には新しい確率を表示し、矢印1回で次に進む', async () => {
