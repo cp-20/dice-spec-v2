@@ -15,7 +15,7 @@ export const createScrollRestoration = () => {
     initial = false;
     if (!key) return;
 
-    const target = panel ?? document;
+    // スクロール直後は通知が届く前に履歴が移動することがある。表示中の本文を離れる瞬間に記録する。
     const save = () => positions.set(pathname + key, scroller.scrollTop);
     // 同じパスの別の履歴へ一度に戻ると、ルーターのpathnameは変化しない。
     const restoreSamePath = () => {
@@ -23,10 +23,10 @@ export const createScrollRestoration = () => {
       key = entry();
       restore();
     };
-    target.addEventListener('scroll', save);
+    window.navigation.addEventListener('navigate', save);
     window.addEventListener('popstate', restoreSamePath);
     return () => {
-      target.removeEventListener('scroll', save);
+      window.navigation.removeEventListener('navigate', save);
       window.removeEventListener('popstate', restoreSamePath);
     };
   };

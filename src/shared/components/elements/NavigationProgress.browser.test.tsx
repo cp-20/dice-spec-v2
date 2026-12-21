@@ -124,18 +124,14 @@ test('同じURLをリンクで開くと本文は先頭に戻り、戻る・進�
     </BrowserRouter>,
   );
   const panel = screen.getByRole('main');
-  const scroll = async (top: number) => {
-    const moved = new Promise<void>((resolve) => panel.addEventListener('scroll', () => resolve(), { once: true }));
-    panel.scrollTop = top;
-    await moved;
-  };
-  await scroll(450);
+  // スクロール通知を待たずに次のページへ進む。履歴には移動直前の位置を残す。
+  panel.scrollTop = 450;
   act(() => history.pushState(null, '', '/expect'));
   expect(panel.scrollTop).toBe(0);
-  await scroll(210);
+  panel.scrollTop = 210;
   act(() => history.pushState(null, '', '/dice'));
   expect(panel.scrollTop).toBe(0);
-  await scroll(90);
+  panel.scrollTop = 90;
   await traverse(-1);
   expect(panel.scrollTop).toBe(210);
   await traverse(-1);
