@@ -88,8 +88,40 @@ test('初回の旧JSと依存CSSを引き継ぎ、現役から外れた30日後�
     expect(history(third.module).retained['/_next/static/chunks/dialog-new.js'].expiresAt).toBe(109 * day);
 
     await expect(fetchPreviousAsset(old, '/missing.js')).rejects.toThrow('404');
-    await expect(retainClientAssets({ modules: [] }, latest)).rejects.toThrow('一覧が見つかりません');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+const initialVersion = (paths) => ({
+  modules: ['./vinext-client-assets.js', './__vite_rsc_assets_manifest.js'].map((name) => ({
+    name,
+    content_base64: Buffer.from(JSON.stringify(paths)).toString('base64'),
+  })),
+});
+
+test('初回の引き継ぎに必要な一覧か取得先がなければ、空の履歴で公開しない', async () => {
+  await expect(retainClientAssets({ modules: [] }, {})).rejects.toThrow('一覧が見つかりません');
+  await expect(retainClientAssets(initialVersion([]), {})).rejects.toThrow('一覧が空');
+  await expect(retainClientAssets(initialVersion(['/_next/static/old.js.map']), {})).rejects.toThrow('一覧が空');
+  await expect(retainClientAssets(initialVersion(['/_next/static/old.js']), {})).rejects.toThrow('バージョンURL');
+});
+
+test('以前のファイルが再び現役になったら古い期限を破棄し、次に一覧から外れた日から30日間残す', async () => {
+  const path = '/_next/static/reused.js';
+  const current = file(path, 'old');
+  const retained = { ...file('/index.html', 'old'), ...file('/_next/static/reused.js.map', '{}') };
+  const previous = version({
+    name: retentionModuleName,
+    content_base64: Buffer.from(JSON.stringify({ current, retained })).toString('base64'),
+  });
+  const retired = await retainClientAssets(previous, {}, day);
+  expect(retired.manifest).toEqual(current);
+  const latest = file(path, 'new');
+  const restored = await retainClientAssets(version(retired.module), latest, 20 * day);
+  expect(restored.manifest).toEqual(latest);
+  expect(restored.count).toBe(0);
+  const again = await retainClientAssets(version(restored.module), {}, 29 * day);
+  expect(history(again.module).retained[path].expiresAt).toBe(59 * day);
+  expect(again.manifest).toEqual(latest);
 });

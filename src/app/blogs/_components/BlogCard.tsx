@@ -3,17 +3,15 @@ import type { FC } from 'react';
 
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
-import { contents } from '../[category]/[slug]/_contents/contents';
+import type { ContentArticle } from '../contents';
 
 type BlogCardProps = {
   category: string;
-  slug: string;
+  article: ContentArticle;
 };
 
-export const BlogCard: FC<BlogCardProps> = ({ category, slug }) => {
-  const article = contents.find((c) => c.category === category)?.articles.find((a) => a.slug === slug);
-  if (!article) throw new Error('Article not found');
-
+export const BlogCard: FC<BlogCardProps> = ({ category, article }) => {
+  const { slug } = article;
   return (
     <div className="@container w-full">
       <CustomLink
@@ -23,7 +21,7 @@ export const BlogCard: FC<BlogCardProps> = ({ category, slug }) => {
         <div className="@max-lg:w-full @lg:h-32 aspect-1200/630 relative">
           <Image
             src={`/assets/blog-images/og/${category}/${slug}.png`}
-            alt={article.title ?? ''}
+            alt=""
             fill
             sizes="(max-width: 1024px) 100vw, 240px"
           />

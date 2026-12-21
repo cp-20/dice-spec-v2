@@ -14,6 +14,11 @@ export const systemNames = {
 } as const;
 export type System = keyof typeof systemNames;
 export const systemIds = Object.keys(systemNames) as System[];
+export const systemNamesWithEdition = Object.values({
+  ...systemNames,
+  CoC6th: `${systemNames.CoC6th} (6版)`,
+  CoC7th: `${systemNames.CoC7th} (7版)`,
+});
 
 export type SystemMessageParserResult = {
   evaluation: string;

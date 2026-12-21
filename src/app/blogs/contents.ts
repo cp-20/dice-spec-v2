@@ -1,4 +1,4 @@
-type ContentArticle = {
+export type ContentArticle = {
   slug: string;
   title: string;
   shortTitle: string;
@@ -15,7 +15,7 @@ type Unpublished = {
   isPublished: false;
 };
 
-type CategoryContent = {
+export type CategoryContent = {
   category: string;
   name: string;
   description: string;
@@ -87,7 +87,7 @@ export const contents: CategoryContent[] = [
           'ダイススペック使いこなし術！　期待値計算・ダイスロール・ログ解析・ココフォリア連携まで全部紹介！　これでTRPGがもっと楽しくなる♪',
         isPublished: true,
         publishedAt: new Date('2025-08-15'),
-        updatedAt: new Date('2025-08-15'),
+        updatedAt: new Date('2026-12-20'),
       },
     ],
   },

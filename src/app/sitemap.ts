@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 
-import { contents } from '@/app/blogs/[category]/[slug]/_contents/contents';
+import { contents } from '@/app/blogs/contents';
+import { blogSitemapEntries } from '@/app/blogs/routes';
 import { constructUrl } from '@/shared/lib/metadataGenerator';
 import { navLinks } from '@/shared/lib/navigation';
 
@@ -15,14 +16,6 @@ const appPaths = [
   ...contents.map((category) => `/blogs/${category.category}`),
 ];
 
-const blogEntries = contents.flatMap((category) =>
-  category.articles.flatMap((article) =>
-    article.isPublished
-      ? [{ url: constructUrl(`/blogs/${category.category}/${article.slug}`), lastModified: article.updatedAt }]
-      : [],
-  ),
-);
-
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [...appPaths.map((path) => ({ url: constructUrl(path) })), ...blogEntries];
+  return [...appPaths.map((path) => ({ url: constructUrl(path) })), ...blogSitemapEntries(contents)];
 }

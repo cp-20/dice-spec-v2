@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { GameSystemSelect } from '@/app/(app)/analyze-logs/_components/GameSystemSelect';
+import { systemNames } from '@/features/log-analysis/model';
 import { FeedbackForm } from '@/shared/components/elements/FeedbackForm';
 import { GameSystemRequestForm } from '@/shared/components/elements/GameSystemRequestForm';
 import { FeedbackDialog } from '@/shared/components/Layout/FeedbackDialog';
@@ -119,8 +120,10 @@ test('対応済みのシステムを案内し、入力した名前と選択し�
       <GameSystemRequestForm />
     </BrowserApp>,
   );
-  fill('ゲームシステム名', 'CoC7th');
-  expect(screen.getByText('このゲームシステムは今すぐ使えます')).toBeTruthy();
+  for (const name of [...Object.values(systemNames), 'CoC7th', 'SW2.5']) {
+    fill('ゲームシステム名', name);
+    expect(screen.getByText('このゲームシステムは今すぐ使えます')).toBeTruthy();
+  }
   fill('ゲームシステム名', '  ');
   expect(submit().disabled).toBe(true);
   fireEvent.submit(submit().form!);

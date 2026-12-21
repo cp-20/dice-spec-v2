@@ -40,6 +40,10 @@ Vitestは `-t`、Playwrightは `-g` でテスト名も指定できる。
 開発サーバーや依存関係の設定を変更したときは `pnpm test:e2e:dev` も実行する。
 事前バンドルを作り直し、初回の操作が再読み込みで消えないことを確認する。通常のE2Eと同じポートを使うため、別々に実行する。
 
+FirefoxやWebKitでも同じ操作を検証するときは、`pnpm exec playwright install firefox webkit` で準備し、`EXPLORE_BROWSER=firefox pnpm test:e2e` または `EXPLORE_BROWSER=webkit pnpm test:e2e` を実行する。
+標準のChromiumでは全件を実行する。CDPによる文字サイズの変更やクリップボードの権限付与を使うテストは `*.chromium.e2e.ts` に分ける。
+オフラインの検証には [通信を切断するフィクスチャ](../e2e/fixtures/offline.ts) の `setOffline` を使う。FirefoxではブラウザをオフラインにするだけではService Workerからの通信が残るため、テストごとに配信元への接続も切る。
+
 ## 仕様をテストにする
 
 - テスト名には入力や操作と期待する結果を書く。内部の呼び出し順を固定せず、画面の表示、保存内容、HTTP応答など、利用側から観測できる結果を検証する。

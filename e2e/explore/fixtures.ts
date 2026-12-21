@@ -78,6 +78,10 @@ export const test = base.extend<Exploration>({
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           const found = Array.from(window.__unexpectedMotion ?? []);
           window.__unexpectedMotion?.clear();
+          for (const heading of document.querySelectorAll('main :is(h1, h2, h3)')) {
+            const { width, height } = heading.getBoundingClientRect();
+            if (height && !width) found.push(`見出し「${heading.textContent}」の幅が0px`);
+          }
           // アプリ内部の縦スクロール領域で発生する横溢れは、documentだけでは見つからない。
           if (document.querySelector('nav[aria-label="全機能"]')) {
             const { scrollHeight, clientHeight } = document.documentElement;

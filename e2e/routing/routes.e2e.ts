@@ -1,6 +1,19 @@
+import { contents } from '../../src/app/blogs/contents';
 import { expect, test } from '../fixtures/app';
 
-const invalidPaths = ['/xx/dice', '/no-such', '/xx/blogs', '/api/dice', '/ja/dice'];
+const draftPaths = contents.flatMap(({ category, articles }) =>
+  articles.filter((article) => !article.isPublished).map((article) => `/blogs/${category}/${article.slug}`),
+);
+const invalidPaths = [
+  ...draftPaths,
+  '/xx/dice',
+  '/no-such',
+  '/xx/blogs',
+  '/api/dice',
+  '/ja/dice',
+  '/blogs/missing-category',
+  '/blogs/stats-for-trpg/not-published',
+];
 
 for (const path of invalidPaths) {
   test(`${path} は初期 HTML に復帰導線のある 404 を返す`, async ({ browser, baseURL }) => {
@@ -20,6 +33,16 @@ for (const path of invalidPaths) {
     }
   });
 }
+
+test('トップページではPC幅でもスマホ幅でも機能と特長のカード、クレジットを読める', async ({ page }) => {
+  await page.goto('/');
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const name of ['ダイススペックの機能', 'ダイススペックの特長', 'クレジット']) {
+      await expect(page.getByRole('heading', { name }), `画面幅${width}px`).toBeVisible();
+    }
+  }
+});
 
 for (const path of ['/en/blogs', '/blogs']) {
   test(`${path} は正常に開ける`, async ({ page }) => {

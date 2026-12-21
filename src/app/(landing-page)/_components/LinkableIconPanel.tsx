@@ -20,14 +20,14 @@ export const LinkableIconPanel: FC<CustomLinkProps & LinkableIconPanelProps> = (
 }) => (
   <CustomLink
     className={twMerge(
-      'flex cursor-pointer gap-2 rounded-md border p-4 pt-6 transition-colors duration-75 hover:bg-slate-50 active:bg-slate-100 max-md:gap-4 md:flex-col md:items-center',
+      'flex min-w-0 @max-[14rem]:flex-col cursor-pointer gap-2 rounded-md border p-4 pt-6 transition-colors duration-75 hover:bg-slate-50 active:bg-slate-100 max-md:gap-4 md:flex-col md:items-center',
       className,
     )}
     {...props}
   >
     <Icon className="size-12 max-sm:size-9" />
 
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
       <div className="text-lg font-bold md:text-center">{label}</div>
       <div className="text-sm text-slate-600">{contents}</div>
     </div>
