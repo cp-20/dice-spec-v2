@@ -52,8 +52,6 @@ export const Cthulhu7thPanel: FC = () => {
           </div>
         </div>
         <OpposedProbabilityBar
-          activeLabel="能動側"
-          passiveLabel="受動側"
           activeProbability={activeWin.probability}
           passiveProbability={passiveWin.probability}
           drawProbability={draw.probability}

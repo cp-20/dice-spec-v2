@@ -26,7 +26,7 @@ export const SystemSpecificExpectations: FC = () => {
   };
 
   return (
-    <section className="space-y-4">
+    <section className="@container space-y-4">
       <div className="space-y-1">
         <h2 className="text-xl font-bold text-slate-800">システム別予測</h2>
         <p className="text-sm leading-6 text-slate-600">
@@ -35,9 +35,9 @@ export const SystemSpecificExpectations: FC = () => {
       </div>
 
       <Tabs value={opened[0]} onValueChange={select}>
-        <TabsList className="h-auto w-full flex-wrap justify-start">
+        <TabsList className="grid h-auto w-full grid-cols-2 items-stretch @2xl:grid-cols-4">
           {systems.map(({ id, label }) => (
-            <TabsTrigger key={id} value={id} className="max-w-full whitespace-normal wrap-anywhere">
+            <TabsTrigger key={id} value={id} className="min-w-0 px-1 text-balance whitespace-normal wrap-anywhere">
               {label}
             </TabsTrigger>
           ))}

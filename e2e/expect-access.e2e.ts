@@ -10,10 +10,18 @@ test('初回表示のままTabキーでシステム別予測に進み、矢印�
   await expect(page.getByRole('tab', { name: '新クトゥルフ神話TRPG' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('320px幅でも対抗ロールの入力と補正が重ならない', async ({ page }) => {
+test('320px幅でもゲーム名は2行までに収まり、対抗ロールの入力と補正が重ならない', async ({ page }) => {
   await page.goto('/expect');
   await page.getByRole('heading', { name: 'システム別予測' }).scrollIntoViewIfNeeded();
   await page.getByRole('tab', { name: '新クトゥルフ神話TRPG' }).tap();
+  const lines = await page.getByRole('tab').evaluateAll((tabs) =>
+    tabs.map((tab) => {
+      const range = document.createRange();
+      range.selectNodeContents(tab);
+      return Math.round(range.getBoundingClientRect().height / parseFloat(getComputedStyle(tab).lineHeight));
+    }),
+  );
+  expect.soft(Math.max(...lines)).toBeLessThanOrEqual(2);
   for (const [role, label] of [
     ['spinbutton', '技能値'],
     ['combobox', '補正'],

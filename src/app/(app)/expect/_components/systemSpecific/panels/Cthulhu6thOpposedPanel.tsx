@@ -23,12 +23,7 @@ export const Cthulhu6thOpposedPanel: FC = () => {
         <NumberField label="能動側の能力値" min={1} value={active} onChange={setActive} />
         <NumberField label="受動側の能力値" min={1} value={passive} onChange={setPassive} />
       </div>
-      <OpposedProbabilityBar
-        activeLabel="能動側"
-        passiveLabel="受動側"
-        activeProbability={activeProbability}
-        passiveProbability={passiveProbability}
-      />
+      <OpposedProbabilityBar activeProbability={activeProbability} passiveProbability={passiveProbability} />
     </SystemPanel>
   );
 };
