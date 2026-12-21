@@ -23,14 +23,11 @@ const clientShims = [
   'next/navigation',
   'next/dynamic',
   'next/link',
-  'next/image',
   'next/web-vitals',
   'next/script',
 ];
 // 事前バンドルは上記の変換を通らない。対応するモジュールを外し、遅延読み込みによる再最適化を防ぐ。
 const browserDeps = [
-  // next/image と next/script が使う CommonJS の依存は ESM に変換する。
-  'vinext > ipaddr.js',
   'react',
   'react-dom',
   'react/jsx-runtime',

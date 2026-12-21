@@ -1,9 +1,9 @@
-import Image from 'next/image';
 import type { FC } from 'react';
 
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
 import type { ContentArticle } from '../contents';
+import { BlogCover } from './BlogPicture';
 
 type BlogCardProps = {
   category: string;
@@ -19,12 +19,7 @@ export const BlogCard: FC<BlogCardProps> = ({ category, article }) => {
         className="w-full flex @max-lg:flex-col border rounded-md overflow-hidden group hover:opacity-80 transition-opacity duration-100"
       >
         <div className="@max-lg:w-full @lg:h-32 aspect-1200/630 relative">
-          <Image
-            src={`/assets/blog-images/og/${category}/${slug}.png`}
-            alt=""
-            fill
-            sizes="(max-width: 1024px) 100vw, 240px"
-          />
+          <BlogCover category={category} slug={slug} alt="" sizes="(max-width: 768px) 100vw, 320px" />
         </div>
         <div className="px-4 py-2 bg-slate-50 flex flex-col justify-center gap-1 flex-1">
           <div className="text-slate-700 font-bold">{article.shortTitle}</div>

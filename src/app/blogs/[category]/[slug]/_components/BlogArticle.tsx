@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import type { PropsWithChildren } from 'react';
 
 import { BlogBreadCrumb } from '@/app/blogs/_components/BlogBreadCrumb';
+import { BlogCover, blogCoverPath } from '@/app/blogs/_components/BlogPicture';
 import type { CategoryContent, ContentArticle } from '@/app/blogs/contents';
 import { JsonLd } from '@/shared/components/elements/JsonLd';
 import { appBaseUrl, constructUrl, metadataHelper } from '@/shared/lib/metadataGenerator';
@@ -12,7 +12,7 @@ type BlogArticleProps = { section: CategoryContent; article: ContentArticle };
 export const getArticleMetadata = ({ section: { category }, article }: BlogArticleProps): Metadata => {
   const { title, description, slug } = article;
 
-  const og = `${appBaseUrl}/assets/blog-images/og/${category}/${slug}.png`;
+  const og = `${appBaseUrl}${blogCoverPath(category, slug)}`;
 
   const base = metadataHelper({
     title,
@@ -52,7 +52,7 @@ export const BlogArticle = ({ section, article, children }: PropsWithChildren<Bl
             '@type': 'BlogPosting',
             headline: article.title,
             description: article.description,
-            image: `${appBaseUrl}/assets/blog-images/og/${category}/${slug}.png`,
+            image: `${appBaseUrl}${blogCoverPath(category, slug)}`,
             datePublished: article.publishedAt.toISOString(),
             dateModified: article.updatedAt.toISOString(),
             author: { '@type': 'Person', name: 'cp20', url: 'https://github.com/cp-20' },
@@ -64,13 +64,7 @@ export const BlogArticle = ({ section, article, children }: PropsWithChildren<Bl
         <BlogBreadCrumb category={section} article={article} />
       </div>
       <div className="relative w-full aspect-1200/630 mb-8 border border-slate-50">
-        <Image
-          src={`/assets/blog-images/og/${category}/${slug}.png`}
-          alt=""
-          fill
-          sizes="(max-width: 768px) calc(100vw - 2rem), 672px"
-          className="object-contain"
-        />
+        <BlogCover category={category} slug={slug} alt="" />
       </div>
       <div className="text-slate-500 flex flex-col gap-1 items-end mb-8">
         <div>投稿日: {article.isPublished ? formatDate(article.publishedAt) : '未公開'}</div>

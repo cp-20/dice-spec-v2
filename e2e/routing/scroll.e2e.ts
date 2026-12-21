@@ -42,8 +42,8 @@ test('下まで読んで次の記事を開くと先頭から始まり、戻る�
   const bottom = await position();
   expect(bottom).toBeGreaterThan(0);
   await page.locator('a[href="/blogs/stats-for-trpg/6-tool-introduction"]').click();
+  await expect(page.getByRole('heading', { level: 1, name: /第6回/ })).toBeVisible();
   await expect(list).toBeHidden();
-  await expect(page.locator('main h1')).toBeVisible();
   await expect.poll(position).toBe(0);
   await page.goBack();
   await expect(list).toBeVisible();
