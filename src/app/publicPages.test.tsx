@@ -131,3 +131,19 @@ test('404と読み込み失敗時に、外部スクリプトに依存せず戻�
     expect(failure.querySelector('script')).toBeNull();
   }
 });
+
+test('チャンクの読み込み失敗時は失敗したページを復旧対象として記録し、手動での再読み込みも案内する', async () => {
+  const key = 'dicespec-chunk-reload';
+  const path = location.pathname + location.search;
+  sessionStorage.setItem(key, '/dice?previous=1');
+  try {
+    const page = html(<GlobalError error={new Error('Loading chunk layout failed')} />);
+    expect(page.querySelector('button')?.textContent).toBe('ページを再読み込み');
+    expect(sessionStorage.getItem(key)).toBe(path);
+    expect(page.body.textContent).not.toContain('Loading chunk');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sessionStorage.getItem(key)).toBe(path);
+  } finally {
+    sessionStorage.removeItem(key);
+  }
+});

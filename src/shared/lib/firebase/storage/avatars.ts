@@ -20,6 +20,7 @@ export class AvatarPreparationError extends Error {
 
 const encodeAvatar = async (canvas: HTMLCanvasElement, type: string) => {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
+  /* v8 ignore if -- @preserve 固定サイズの有効なCanvasでエンコーダーが失敗する場合。実ブラウザでは3形式の画像を再読込して検証する。 */
   if (!blob) throw new Error('Failed to convert image');
   return blob;
 };
@@ -49,6 +50,7 @@ const prepareAvatar = async (file: File) => {
   if (blob.size > AVATAR_MAX_BYTES && blob.type !== 'image/webp') {
     blob = await encodeAvatar(canvas, 'image/webp');
   }
+  /* v8 ignore if -- @preserve WebP未対応時にPNGで再出力され、なお1MiBを超える場合。ChromiumではWebP再圧縮後の形式とサイズを検証する。 */
   if (blob.size > AVATAR_MAX_BYTES) {
     throw new AvatarPreparationError('FILE_TOO_LARGE_AFTER_COMPRESSION');
   }

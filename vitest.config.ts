@@ -88,17 +88,7 @@ export default defineConfig({
         'json',
         'json-summary',
       ],
-      thresholds: {
-        lines: 99.5,
-        statements: 99,
-        functions: 99,
-        branches: 97,
-        'src/features/dice-expectation/**': { 100: true },
-        'src/app/*/expect/**': { 100: true },
-        'src/features/stripe/**': { 100: true },
-        'src/features/log-analysis/ccfolia/**': { 100: true },
-        'src/app/blogs/**': { 100: true },
-      },
+      thresholds: { 100: true },
     },
     projects: [
       ...unit.test.projects,

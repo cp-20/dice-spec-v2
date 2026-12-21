@@ -36,6 +36,7 @@ export const useCheckoutCompletion = (me: UserDocument) => {
     setCompletion({ status: null, sessionId: finished.sessionId });
   }
 
+  // oxlint-disable-next-line dice/no-effect -- 決済の戻り先URLと契約変更を監視し、Stripeで確認した本人の購入だけを計測する。
   useEffect(() => {
     const sessionId = currentSession();
     if (!sessionId) return;

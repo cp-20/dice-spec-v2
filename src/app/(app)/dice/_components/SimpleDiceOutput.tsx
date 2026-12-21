@@ -23,7 +23,7 @@ import styles from './roll.module.css';
 
 export const SimpleDiceOutput: FC = () => {
   const { latestOutput, history } = useSimpleDiceOutput();
-  // タブを開き直したときに残っていた結果は新しいロールとして再生しない。
+  // oxlint-disable-next-line dice/no-state-copy -- 開いた瞬間のキーを記録し、過去のロールのアニメーションを再生しない。
   const [initialKey] = useState(latestOutput?.key);
 
   if (latestOutput === null) {

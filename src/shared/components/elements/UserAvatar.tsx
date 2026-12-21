@@ -22,7 +22,7 @@ export const UserAvatar: FC<UserAvatarProps> = ({ avatarUrl, loading = false, si
       style={{ width: size, height: size }}
     >
       {avatarUrl ? (
-        // oxlint-disable-next-line nextjs/no-img-element 外部URLの画像を表示するため、imgタグを使用 (そしてアップロード時に圧縮されているはず)
+        // oxlint-disable-next-line nextjs/no-img-element -- 保存済みのアバターをStorageのURLから直接表示する。
         <img src={avatarUrl} alt="" className="size-full object-cover" width={size * 4} height={size * 4} />
       ) : (
         <div className="flex size-full items-center justify-center bg-slate-200">

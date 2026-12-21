@@ -49,6 +49,7 @@ const initializeSentry = async (dsn: string) => {
     try {
       addIntegration(replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true }));
     } catch (error) {
+      /* v8 ignore next -- @preserve Replayの登録時にSDK内部が例外を投げる場合。実SDKでは起動と送信を検証する。 */
       console.error('Failed to start Sentry Replay', error);
     }
   }, 2_000);

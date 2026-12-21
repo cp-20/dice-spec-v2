@@ -44,10 +44,12 @@ const NavigationProgressInner = () => {
   const [status, setStatus] = useState<ProgressStatus>('idle');
   const restore = useMemo(() => createScrollRestoration(), []);
 
+  // oxlint-disable-next-line dice/no-effect -- 新しい本文を描画する前にブラウザ履歴ごとのスクロール位置を復元する。
   useLayoutEffect(() => restore(pathname), [pathname, restore]);
 
   const isNavigating = useEffectEvent(() => status !== 'idle');
 
+  // oxlint-disable-next-line dice/no-effect -- リンクとブラウザ履歴のイベントを購読し、アニメーションの予約を離脱時に解除する。
   useEffect(() => {
     const displayedUrl = location.pathname + location.search;
     let frame: number | undefined;

@@ -19,7 +19,12 @@
     "import/namespace": "off",
     "import/no-cycle": "error",
     "typescript/no-floating-promises": "error",
-    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
     "vitest/expect-expect": [
       "warn",
       {
@@ -28,6 +33,21 @@
     ]
   },
   "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}"],
+      "excludeFiles": ["src/test/**", "**/*.test.{ts,tsx}", "**/*.bench.ts", "**/*.d.ts"],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/hooks": "error",
+        "react/no-deriving-state-in-effects": "error",
+        "react/no-unstable-nested-components": "error",
+        "dice/no-effect": "error",
+        "dice/no-state-copy": "error",
+        "dice/app-router": "error",
+        "dice/guard-sign-out": "error",
+        "dice/explain-ignore": "error"
+      }
+    },
     {
       "files": ["**/*.test.{ts,tsx,mjs}", "src/test/**", "firebase/test/**", "e2e/**", "vitest.config.ts"],
       "rules": {
@@ -40,13 +60,29 @@
             "allowProperties": ["setConfig", "waitFor", "waitUntil", "dynamicImportSettled"],
             "message": "モック・タイマーの置換を避け、実装とエミュレータで結果を検証してください"
           },
-          { "property": "spyOn", "message": "操作後の状態を検証してください" },
-          { "property": "fulfill", "message": "HTTP応答はアプリかエミュレータから返してください" },
-          { "property": "mockImplementation" },
-          { "property": "mockReturnValue" },
-          { "property": "mockResolvedValue" },
-          { "property": "mockRejectedValue" },
-          { "property": "useFakeTimers" }
+          {
+            "property": "spyOn",
+            "message": "操作後の状態を検証してください"
+          },
+          {
+            "property": "fulfill",
+            "message": "HTTP応答はアプリかエミュレータから返してください"
+          },
+          {
+            "property": "mockImplementation"
+          },
+          {
+            "property": "mockReturnValue"
+          },
+          {
+            "property": "mockResolvedValue"
+          },
+          {
+            "property": "mockRejectedValue"
+          },
+          {
+            "property": "useFakeTimers"
+          }
         ]
       }
     },
@@ -82,5 +118,9 @@
         ]
       }
     }
-  ]
+  ],
+  "jsPlugins": ["./scripts/oxlint.mjs"],
+  "options": {
+    "reportUnusedDisableDirectives": "error"
+  }
 }
