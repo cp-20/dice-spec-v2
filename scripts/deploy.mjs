@@ -70,7 +70,8 @@ const secrets = version.bindings.filter((binding) => binding.type === 'secret_te
 if (secrets.length === 0) throw new Error('本番シークレットが見つからないため、デプロイを中止しました。');
 
 const productionUrl = process.env.DEPLOY_PRODUCTION_URL ?? 'https://dicespec.app';
-const timeoutMs = Number(process.env.DEPLOY_CHECK_TIMEOUT_MS ?? 60_000);
+// 切り替え中に保存された前の版の画面は、キャッシュの期限の60秒が過ぎるまで返り続ける。
+const timeoutMs = Number(process.env.DEPLOY_CHECK_TIMEOUT_MS ?? 180_000);
 const deployVersion = (id, query = '') =>
   api(`/workers/scripts/${workerName}/deployments${query}`, {
     strategy: 'percentage',
