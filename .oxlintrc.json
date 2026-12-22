@@ -88,6 +88,13 @@
       }
     },
     {
+      "files": ["src/**/*.test.{ts,tsx}", "src/test/**"],
+      "rules": {
+        "dice/read-saved": "error",
+        "dice/explain-ignore": "error"
+      }
+    },
+    {
       "files": ["src/shared/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { deleteUser, signInAnonymously } from 'firebase/auth';
-import { disableNetwork, doc, enableNetwork, getDocFromServer, Timestamp } from 'firebase/firestore';
+import { disableNetwork, enableNetwork, Timestamp } from 'firebase/firestore';
 import { createStore, Provider } from 'jotai';
 import { commands, userEvent } from 'vitest/browser';
 
@@ -17,7 +17,8 @@ import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { expectNotice } from '@/test/browserActions';
-import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
+import { setupFirebaseIntegration, waitForSubscription, withRestrictedFirestore } from '@/test/firebase';
+import { withRequestsHeld } from '@/test/heldRequests';
 
 import { CcfoliaEditor } from './CcfoliaEditor';
 import { editorSessionAtom, formPortAtom } from './character-form/editorForm';
@@ -53,7 +54,7 @@ const character = (id: string, name: string, date = 1000) => ({
   updatedAt: Timestamp.fromMillis(date),
 });
 const path = (id: string) => `users/${firebase.uid()}/ccfoliaCharacters/${id}`;
-const read = (id: string) => act(async () => (await getDocFromServer(doc(getFirebaseFirestore(), path(id)))).data());
+const read = (id: string) => act(() => firebase.read(path(id)));
 const waitForCharacters = (store: ReturnType<typeof createStore>) =>
   waitFor(() => {
     expect(store.get(meAtom)?.id).toBe(firebase.uid());
@@ -133,9 +134,8 @@ const overwriteAfterRemoteChange = async (store: ReturnType<typeof createStore>,
     } finally {
       await enableNetwork(db);
     }
-    // 再接続時に認証中のアカウントもサーバーから読み直し、変更通知を受け取る。
-    const [account] = await Promise.all([getDocFromServer(doc(db, 'users', firebase.uid())), writing]);
-    expect(account.data()?.id).toBe(store.get(meAtom)?.id);
+    const [account] = await Promise.all([waitForSubscription('users/' + firebase.uid()), writing]);
+    expect(account?.id).toBe(store.get(meAtom)?.id);
   });
 };
 
@@ -207,7 +207,7 @@ test('保存直後の編集でボタンと読み上げの完了表示を消し�
   await waitFor(() => expect(store.get(selectedCharacterQueryAtom).character?.revision).toBe(3));
   await waitFor(() => expect(notice()).toBeTruthy());
   expect(await read('character-0')).toMatchObject({ name: '第三版', revision: 3 });
-  await waitFor(() => expect(notice()).toBeNull(), { timeout: 3_000 });
+  await waitFor(() => expect(notice()).toBeNull());
   expect(button('上書き保存').disabled).toBe(true);
 });
 
@@ -555,7 +555,7 @@ test('新規保存と複製の成功は操作したボタンに表示し、元�
   const last = store.get(selectionAtom).characterId!;
   expect(await read(last)).toMatchObject({ name: 'コピーした探索者', revision: 1 });
   expect(await read(first)).toMatchObject({ name: '新しい探索者', revision: 1 });
-  expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(2);
+  await waitFor(() => expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(2));
   fireEvent.click(button(/^新しいキャラクター/));
   expect(field().value).toBe('');
   expect(store.get(selectionAtom).characterId).toBeNull();
@@ -1056,12 +1056,16 @@ test('上書きと削除の送信中にログアウトしたら失敗通知を�
   await commands.answerDialog(true);
   await commands.answerDialog(true);
   await withRestrictedFirestore('readOwnUser', async () => {
-    await act(async () => {
-      const saving = save(store);
-      const deleting = store.set(deleteCharacterAtom, original);
-      await signOutWithGuard(getFirebaseAuth());
-      await Promise.all([saving, deleting]);
-    });
+    let sending: Promise<unknown> | undefined;
+    await withRequestsHeld(
+      ['POST', ':batchGet'],
+      2,
+      () => {
+        sending = Promise.all([save(store), store.set(deleteCharacterAtom, original)]);
+      },
+      () => act(async () => signOutWithGuard(getFirebaseAuth())),
+    );
+    await act(async () => sending);
   });
   expect(await commands.takeDialog()).toContain('原本');
   expect(await commands.takeDialog()).toBe('未保存の変更を破棄しますか？');

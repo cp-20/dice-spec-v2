@@ -14,6 +14,12 @@ declare module 'vitest/browser' {
       method: 'GET' | 'POST' | 'PATCH' | 'DELETE' | '*' | null,
       scope?: 'analysis-og-images' | 'analysis-records',
     ): Promise<void>;
+    holdRequests(
+      method: 'POST' | 'PATCH' | 'DELETE',
+      path: ':batchGet' | 'analysis-records%2F' | 'avatars%2F',
+    ): Promise<void>;
+    countHeldRequests(): Promise<number>;
+    releaseRequests(): Promise<void>;
     takeShareIntent(): Promise<string | undefined>;
     observeDialogs(): Promise<void>;
     answerDialog(accept: boolean): Promise<void>;

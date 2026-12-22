@@ -11,13 +11,13 @@ import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { BEFORE_SIGN_OUT_EVENT, signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { setupBillingIntegration } from '@/test/billing';
-import { withRestrictedFirestore } from '@/test/firebase';
+import { waitForSubscription, withRestrictedFirestore } from '@/test/firebase';
 
 import { useMeStore } from './accountStore';
 import { subscribeToAccount } from './accountSubscription';
 
 const billing = setupBillingIntegration();
-const readMe = async () => (await getDocFromServer(doc(getFirebaseFirestore(), 'users', billing.uid()))).data();
+const readMe = () => billing.read('users/' + billing.uid());
 const registrationEvents = () =>
   window.dataLayer.map((entry) => Array.from(entry as IArguments)).filter(([, event]) => event === 'sign_up');
 
@@ -101,7 +101,7 @@ test('画像取得中の再接続で登録を重複させず、購読の停止�
   const db = getFirebaseFirestore();
   await disableNetwork(db);
   await enableNetwork(db);
-  expect(await readMe()).toBeUndefined();
+  expect(await waitForSubscription('users/' + billing.uid())).toBeUndefined();
   // 購読で新しい文書が届く前に、初期化のトランザクションがサーバーの登録を読み取る。
   await disableNetwork(db);
   try {
@@ -127,6 +127,7 @@ test('認証解除後に前のアカウントの読み取りが拒否されて�
   const unsubscribe = subscribeToAccount(user, notify, notify);
   try {
     const ref = doc(getFirebaseFirestore(), 'users', user.uid);
+    // oxlint-disable-next-line dice/read-saved -- ログアウト後の読み取りがRulesに拒否されることを確かめる。
     await expect(getDocFromServer(ref)).rejects.toMatchObject({ code: 'permission-denied' });
     expect(notifications).toEqual([]);
   } finally {
@@ -142,7 +143,7 @@ test('画像を取得できなくてもアカウントを初期化し、サー�
     photoURL: location.origin + '/missing.png',
   });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/), { timeout: 3000 });
+  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
   const me = await readMe();
   expect(me).toEqual({
     id: uid,
@@ -176,7 +177,7 @@ test('顧客未登録の既存ユーザーでは名前や件数を保持し、�
     analysisCountSyncAnalysisId: 'report',
   });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/), { timeout: 3000 });
+  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
   expect(result.current.me).toMatchObject({
     name: '登録済',
     plan: 'pro',
@@ -207,7 +208,7 @@ test.each(['成功', '中止', '失敗'])(
       window.addEventListener(BEFORE_SIGN_OUT_EVENT, onLogout);
       const { result, unmount } = renderHook(useMeStore, { wrapper: Provider });
       try {
-        await waitFor(() => expect(count).toBe(1), { timeout: 3000 });
+        await waitFor(() => expect(count).toBe(1));
         await waitFor(() => expect(result.current).toEqual({ me: null, meLoading: false }));
         expect(getFirebaseAuth().currentUser?.uid).toBe(outcome === '成功' ? undefined : uid);
         expect(billing.customers.size).toBe(0);
@@ -232,7 +233,7 @@ test.each([
 ])('外部アイコンを使えなくても画像なしで登録し、認証と初期化した名前を保つ (%s)', async (_, photoURL) => {
   await updateProfile(getFirebaseAuth().currentUser!, { displayName: '  登録者 ', photoURL });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/), { timeout: 3000 });
+  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
   const me = await readMe();
   expect(me).toMatchObject({ id: billing.uid(), name: '登録者', plan: 'free' });
   expect(me).not.toHaveProperty('avatarUrl');
@@ -243,13 +244,10 @@ test('初回ログイン時に2画面で同時に開いても両方の認証が�
   const id = billing.uid();
   const first = renderHook(useMeStore, { wrapper: Provider });
   const second = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(
-    () => {
-      expect(first.result.current.me?.stripeCustomerId).toMatch(/^cus_/);
-      expect(second.result.current.me).toEqual(first.result.current.me);
-    },
-    { timeout: 3000 },
-  );
+  await waitFor(() => {
+    expect(first.result.current.me?.stripeCustomerId).toMatch(/^cus_/);
+    expect(second.result.current.me).toEqual(first.result.current.me);
+  });
   expect(getFirebaseAuth().currentUser?.uid).toBe(id);
   expect(await readMe()).toEqual(first.result.current.me);
   expect(registrationEvents()).toHaveLength(1);
@@ -259,7 +257,7 @@ test('初回ログイン時に2画面で同時に開いても両方の認証が�
 test.each(['　', 'あ'.repeat(101)])('初回ログインの名前が保存範囲外でも代替名で登録する (%#)', async (displayName) => {
   await updateProfile(getFirebaseAuth().currentUser!, { displayName });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/), { timeout: 3000 });
+  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
   expect((await readMe())?.name).toBe('ユーザー');
 });
 
@@ -299,10 +297,8 @@ test('決済側の顧客作成が拒否されてもアカウントの表示を�
   billing.revokeKey();
   await billing.seedUser({ name: '登録済み', stripeCustomerId: '' });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(
-    () =>
-      expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' })),
-    { timeout: 3000 },
+  await waitFor(() =>
+    expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' })),
   );
   expect(result.current.meLoading).toBe(false);
   expect(result.current.me).toMatchObject({ id: billing.uid(), name: '登録済み', stripeCustomerId: '' });

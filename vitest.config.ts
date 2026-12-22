@@ -62,6 +62,9 @@ const browserDeps = [
   ].map((name) => '@tanstack/charts/' + name),
 ];
 
+// 失敗時に満たされなかった条件を表示できるよう、domSetup.ts の asyncUtilTimeout より十分に長くする。
+const timeouts = { hookTimeout: 60_000, testTimeout: 60_000 };
+
 const browserOptions = () => ({
   enabled: true,
   headless: true,
@@ -94,8 +97,7 @@ export default defineConfig({
           ...suites.integration,
           environment: 'happy-dom',
           setupFiles: ['./src/test/domSetup.ts', './src/test/firebaseProject.ts'],
-          hookTimeout: 30_000,
-          testTimeout: 15_000,
+          ...timeouts,
         },
       },
       {
@@ -118,6 +120,7 @@ export default defineConfig({
         test: {
           ...suites.browser,
           setupFiles: ['./src/test/domSetup.ts'],
+          ...timeouts,
           browser: {
             ...browserOptions(),
             commands: browserCommands,
@@ -131,8 +134,7 @@ export default defineConfig({
         test: {
           ...suites.browserIntegration,
           setupFiles: ['./src/test/domSetup.ts', './src/test/firebaseProject.ts', './src/test/nativeDialogs.ts'],
-          hookTimeout: 30_000,
-          testTimeout: 15_000,
+          ...timeouts,
           browser: {
             ...browserOptions(),
             provider: playwright({ contextOptions: { permissions: ['clipboard-read', 'clipboard-write'] } }),
@@ -145,8 +147,7 @@ export default defineConfig({
         test: {
           ...suites.maintenance,
           env: clientTestEnv,
-          hookTimeout: 30_000,
-          testTimeout: 15_000,
+          ...timeouts,
         },
       },
       {

@@ -1,14 +1,14 @@
 // 名前付きインポートの別名と React.useState の両方を扱う。
-const reactHook = (hooks, check) => ({
+const callOf = (module, names, check) => ({
   create(context) {
     const imports = new Set();
     const namespaces = new Set();
     return {
       ImportDeclaration({ source, specifiers }) {
-        if (source.value !== 'react') return;
+        if (source.value !== module) return;
         for (const specifier of specifiers) {
           if (specifier.type !== 'ImportSpecifier') namespaces.add(specifier.local.name);
-          else if (hooks.includes(specifier.imported.name)) imports.add(specifier.local.name);
+          else if (names.includes(specifier.imported.name)) imports.add(specifier.local.name);
         }
       },
       CallExpression(node) {
@@ -17,7 +17,7 @@ const reactHook = (hooks, check) => ({
         if (
           callee.type === 'MemberExpression' &&
           namespaces.has(callee.object.name) &&
-          hooks.includes(callee.computed ? callee.property.value : callee.property.name)
+          names.includes(callee.computed ? callee.property.value : callee.property.name)
         )
           check(context, node);
       },
@@ -25,14 +25,14 @@ const reactHook = (hooks, check) => ({
   },
 });
 
-const noEffect = reactHook(['useEffect', 'useLayoutEffect', 'useInsertionEffect'], (context, node) => {
+const noEffect = callOf('react', ['useEffect', 'useLayoutEffect', 'useInsertionEffect'], (context, node) => {
   context.report({
     node,
     message: '計算は描画時、操作はイベントやActionで行います。外部同期だけは対象と理由を明記してください。',
   });
 });
 
-const noStateCopy = reactHook(['useState'], (context, node) => {
+const noStateCopy = callOf('react', ['useState'], (context, node) => {
   const [initial] = node.arguments;
   if (!initial) return;
   // 初期化関数のローカル変数とモジュール定数は、再描画で変わる値ではない。
@@ -48,6 +48,18 @@ const noStateCopy = reactHook(['useState'], (context, node) => {
     }
   }
 });
+
+const readSaved = callOf(
+  'firebase/firestore',
+  ['getDoc', 'getDocFromServer', 'getDocs', 'getDocsFromServer'],
+  (context, node) => {
+    context.report({
+      node,
+      message:
+        '同じ文書を購読している間は、getDocFromServerでも通信せずに購読側の古い内容を返します。保存結果はfirebase.read()で確かめてください。',
+    });
+  },
+);
 
 const explicitTransition = {
   create(context) {
@@ -154,6 +166,7 @@ export default {
   rules: {
     'no-effect': noEffect,
     'no-state-copy': noStateCopy,
+    'read-saved': readSaved,
     'explicit-transition': explicitTransition,
     'app-router': appRouter,
     'guard-sign-out': guardSignOut,

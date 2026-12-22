@@ -55,7 +55,9 @@ test('アプリを作り直したら全サービスを接続し直し、E2E用�
   const db = getFirebaseFirestore();
   const storage = getFirebaseStorage();
   try {
+    // oxlint-disable-next-line dice/read-saved -- 作り直したアプリの認証でRulesを通ることを確かめる。
     expect((await getDocFromServer(doc(db, 'users', user.uid))).exists()).toBe(false);
+    // oxlint-disable-next-line dice/read-saved -- 他の利用者の文書がRulesに拒否されることを確かめる。
     await expect(getDocFromServer(doc(db, 'users', 'another-user'))).rejects.toMatchObject({
       code: 'permission-denied',
     });

@@ -1,7 +1,5 @@
-import { doc, getDocFromServer } from 'firebase/firestore';
 import Stripe from 'stripe';
 
-import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { setupBillingIntegration } from '@/test/billing';
 
 import { createCheckoutSession, createCustomer, getCheckoutStatus } from '../api';
@@ -9,7 +7,7 @@ import { updateUserById } from './billingStore';
 import { sendStripeLog } from './logger';
 
 const billing = setupBillingIntegration();
-const user = async () => (await getDocFromServer(doc(getFirebaseFirestore(), 'users', billing.uid()))).data();
+const user = () => billing.read('users/' + billing.uid());
 const metadata = (interval = 'monthly') => ({ type: 'subscription.pro', userId: billing.uid(), interval });
 const subscribe = (id = 'sub_current', created = 200, status: Stripe.Subscription.Status = 'active') => {
   const subscription = { id, created, status, metadata: metadata(), discounts: [], cancel_at_period_end: false };

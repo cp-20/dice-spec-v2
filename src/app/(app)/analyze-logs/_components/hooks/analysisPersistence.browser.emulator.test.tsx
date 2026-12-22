@@ -33,15 +33,14 @@ const mount = async () => {
   await waitFor(() => expect(hook.result.current.currentUser?.uid).toBe(firebase.uid()));
   return hook;
 };
-const read = async (id: string) => (await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data();
-const count = async () =>
-  (await getDocFromServer(doc(getFirebaseFirestore(), 'users', firebase.uid()))).data()!.analysisCount;
+const read = (id: string) => firebase.read('analyses/' + id);
+const count = async () => (await firebase.read('users/' + firebase.uid()))!.analysisCount;
 const recordsRef = (uid: string, id: string) => ref(getFirebaseStorage(), storagePaths.getAnalysisRecordsPath(uid, id));
 const imageRef = (id: string) => ref(getFirebaseStorage(), storagePaths.getAnalysisOgImagePath(firebase.uid(), id));
 const waitForImage = async (id: string, visibilityLevel: string) => {
   await waitFor(
     async () => expect((await getMetadata(imageRef(id))).customMetadata).toMatchObject({ visibilityLevel }),
-    { timeout: 5000, interval: 100 },
+    { interval: 100 },
   );
 };
 
@@ -51,7 +50,7 @@ afterEach(cleanup);
 test('原文を閉じた公開解析では、第三者は各出目の集計用データだけ取得できる。所有者の履歴をログアウト後に再利用しない', async () => {
   const { result } = await mount();
   const uid = firebase.uid();
-  const payload = await analysisPayload(uid);
+  const payload = await analysisPayload(firebase);
   const id = await act(async () => result.current.saveAnalysis(payload));
   expect(await count()).toBe(1);
   await waitForImage(id, 'public');
@@ -70,7 +69,8 @@ test('原文を閉じた公開解析では、第三者は各出目の集計用�
     await signOutWithGuard(getFirebaseAuth());
     await signInAnonymously(getFirebaseAuth());
   });
-  const publicDoc = await read(id);
+  // oxlint-disable-next-line dice/read-saved -- 第三者の権限で読める内容を確かめる。
+  const publicDoc = (await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data();
   const parsed = parseAnalysisDocument(publicDoc);
   expect(parsed?.characterResults[0].summaryRecords).toMatchObject([
     { results: [45], evaluationStatus: 'success', skillName: '聞き耳', target: 60 },
@@ -89,7 +89,7 @@ test('限定公開・非公開と原文の公開を切り替え、改題・日�
   const uid = firebase.uid();
   const id = await act(async () =>
     result.current.saveAnalysis({
-      ...(await analysisPayload(uid)),
+      ...(await analysisPayload(firebase)),
       visibilityLevel: 'unlisted',
       showRecordDetails: true,
     }),
@@ -120,7 +120,7 @@ test('限定公開・非公開と原文の公開を切り替え、改題・日�
   expect(await read(id)).toMatchObject({ title: '改題', sessionDate });
   await act(async () => result.current.deleteAnalysis(id));
   expect(await count()).toBe(0);
-  await expect(read(id)).rejects.toMatchObject({ code: 'permission-denied' });
+  expect(await read(id)).toBeUndefined();
   await expect(getMetadata(recordsRef(uid, id))).rejects.toMatchObject({ code: 'storage/object-not-found' });
   expect(await firebase.storagePaths('analysis-og-images')).not.toContain(imageRef(id).fullPath);
 });
@@ -128,7 +128,7 @@ test('限定公開・非公開と原文の公開を切り替え、改題・日�
 test('無料枠の上限で保存を拒否された場合は原文のアップロードを巻き戻し、件数も増やさない', async () => {
   await firebase.seedUser({ analysisCount: 3 });
   const { result } = await mount();
-  const payload = await analysisPayload(firebase.uid());
+  const payload = await analysisPayload(firebase);
   await act(async () => {
     await expect(result.current.saveAnalysis({ ...payload, showRecordDetails: true })).rejects.toMatchObject({
       code: 'permission-denied',
@@ -141,7 +141,7 @@ test('無料枠の上限で保存を拒否された場合は原文のアップ�
 
 test('全体集計が欠けた解析は保存前に拒否する', async () => {
   const { result } = await mount();
-  const payload = await analysisPayload(firebase.uid());
+  const payload = await analysisPayload(firebase);
   await act(async () => {
     await expect(
       result.current.saveAnalysis({ ...payload, characterResults: payload.characterResults.slice(1) }),
@@ -153,7 +153,7 @@ test('全体集計が欠けた解析は保存前に拒否する', async () => {
 test('共有画像が欠けていても非公開に変更でき、解析本体と原文を削除できる', async () => {
   const { result } = await mount();
   const uid = firebase.uid();
-  const id = await act(async () => result.current.saveAnalysis(await analysisPayload(uid)));
+  const id = await act(async () => result.current.saveAnalysis(await analysisPayload(firebase)));
   await waitForImage(id, 'public');
   await deleteObject(imageRef(id));
   await act(async () => result.current.updateAnalysis(id, { visibilityLevel: 'private' }));
@@ -165,7 +165,7 @@ test('共有画像が欠けていても非公開に変更でき、解析本体�
 
 test('保存完了直後に非公開に切り替えても、遅れて公開画像が書き込まれない', async () => {
   const { result } = await mount();
-  const payload = await analysisPayload(firebase.uid());
+  const payload = await analysisPayload(firebase);
   const id = await act(async () => {
     const saved = await result.current.saveAnalysis(payload);
     await result.current.updateAnalysis(saved, { visibilityLevel: 'private' });
@@ -181,7 +181,7 @@ test('保存完了直後に非公開に切り替えても、遅れて公開画�
 
 test('全体集計が先頭にない場合は保存先に書き込まない', async () => {
   const { result } = await mount();
-  const payload = await analysisPayload(firebase.uid());
+  const payload = await analysisPayload(firebase);
   await act(async () => {
     await expect(
       result.current.saveAnalysis({ ...payload, characterResults: [...payload.characterResults].reverse() }),
@@ -193,7 +193,7 @@ test('全体集計が先頭にない場合は保存先に書き込まない', as
 test('既に原文がない解析も、件数と画像を残さずに削除できる', async () => {
   const { result } = await mount();
   const uid = firebase.uid();
-  const id = await act(async () => result.current.saveAnalysis(await analysisPayload(uid)));
+  const id = await act(async () => result.current.saveAnalysis(await analysisPayload(firebase)));
   await deleteObject(recordsRef(uid, id));
   await act(async () => result.current.deleteAnalysis(id));
   expect(await count()).toBe(0);
@@ -240,7 +240,7 @@ test('本体の保存と原文の後片付けがともに失敗した場合、�
   const { result } = await mount();
   const owner = firebase.uid();
   const prefix = 'analysis-records/' + owner;
-  const payload = await analysisPayload(owner);
+  const payload = await analysisPayload(firebase);
   await withStorageDisconnected('DELETE', 'analysis-records', async () => {
     await act(async () => {
       await expect(result.current.saveAnalysis({ ...payload, showRecordDetails: true })).rejects.toMatchObject({
@@ -269,7 +269,7 @@ test('本体削除後にファイルの削除だけが失敗しても件数と�
   const { result } = await mount();
   const owner = firebase.uid();
   const id = await act(async () =>
-    result.current.saveAnalysis({ ...(await analysisPayload(owner)), showRecordDetails: true }),
+    result.current.saveAnalysis({ ...(await analysisPayload(firebase)), showRecordDetails: true }),
   );
   await withStorageDisconnected('DELETE', undefined, async () => {
     await act(async () => result.current.deleteAnalysis(id));
@@ -287,7 +287,7 @@ test('画像の送信だけが失敗しても解析本体と原文は保存し�
   const owner = firebase.uid();
   let id = '';
   await withStorageDisconnected('POST', 'analysis-og-images', async () => {
-    id = await act(async () => result.current.saveAnalysis(await analysisPayload(owner)));
+    id = await act(async () => result.current.saveAnalysis(await analysisPayload(firebase)));
     await act(async () => {
       await expect(result.current.updateAnalysis(id, { title: '改題後' })).resolves.toEqual(['image']);
     });
@@ -304,7 +304,7 @@ test('非公開化のファイル更新に失敗しても解析本体と件数�
   const { result } = await mount();
   const uid = firebase.uid();
   const id = await act(async () =>
-    result.current.saveAnalysis({ ...(await analysisPayload(uid)), showRecordDetails: true }),
+    result.current.saveAnalysis({ ...(await analysisPayload(firebase)), showRecordDetails: true }),
   );
   await withStorageDisconnected('PATCH', undefined, async () => {
     await act(async () => result.current.deleteAnalysis(id));

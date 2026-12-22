@@ -1,15 +1,13 @@
 import { deleteUser, EmailAuthProvider, linkWithCredential, updateProfile } from 'firebase/auth';
-import { doc, getDocFromServer } from 'firebase/firestore';
 
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { setupBillingIntegration } from '@/test/billing';
 
 import { createCheckoutSession, createCustomer, createPortalSession, getCheckoutStatus } from '../api';
 import { commitWebhookEvent, getSubscriptionUser, hasProcessedEvent, updateUserById } from './billingStore';
 
 const billing = setupBillingIntegration();
-const userRef = () => doc(getFirebaseFirestore(), 'users', billing.uid());
+const readUser = () => billing.read('users/' + billing.uid());
 
 test('ログアウト後は処理中の顧客IDを受け取れない', async () => {
   await billing.seed(`users/${billing.uid()}`, { plan: 'free' });
@@ -117,7 +115,7 @@ test('ユーザー文書がない場合は顧客登録と決済を断り、不�
     cause: { error: 'Stripe customer not found' },
   });
   await expect(updateUserById(billing.uid(), { stripeCustomerId: 'cus_1' })).rejects.toThrow('User not found');
-  expect((await getDocFromServer(userRef())).exists()).toBe(false);
+  expect(await readUser()).toBeUndefined();
   expect(billing.customers.size).toBe(0);
   expect(billing.sessions.size).toBe(0);
 });
@@ -129,7 +127,7 @@ test('契約状態と顧客IDを同時に更新しても、一方や無関係の
     updateUserById(uid, { stripeCustomerId: 'cus_next' }),
     updateUserById(uid, { plan: 'pro', stripeSubscriptionId: 'sub_next', updatedAt: new Date(1000) }),
   ]);
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({
+  expect(await readUser()).toMatchObject({
     name: '冒険者',
     plan: 'pro',
     stripeCustomerId: 'cus_next',
@@ -145,7 +143,7 @@ test('サインイン後の顧客登録より先に年払いを申し込むと�
   expect(customer).toMatchObject({ email, metadata: { userId: user.uid } });
   const customerId = customer.id;
   expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
+  expect(await readUser()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
   expect(await createCustomer()).toEqual({ customerId });
   expect(billing.customers.size).toBe(1);
 });
@@ -165,12 +163,12 @@ test('申込時に顧客を登録できなければ決済を開始せず、復�
   await expect(createCheckoutSession({ interval: 'monthly' })).rejects.toMatchObject({
     cause: { error: 'Failed to create checkout session' },
   });
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({ stripeCustomerId: '', plan: 'free' });
+  expect(await readUser()).toMatchObject({ stripeCustomerId: '', plan: 'free' });
   expect(billing.sessions.size).toBe(0);
 
   billing.restoreKey();
   const { sessionId } = await createCheckoutSession({ interval: 'monthly' });
-  expect(billing.checkouts.get(sessionId)?.customer).toBe((await getDocFromServer(userRef())).data()?.stripeCustomerId);
+  expect(billing.checkouts.get(sessionId)?.customer).toBe((await readUser())?.stripeCustomerId);
   expect(billing.customers.size).toBe(1);
 });
 
@@ -181,7 +179,7 @@ test('顧客登録と申込が重なっても同じ顧客で決済を開始す�
     createCheckoutSession({ interval: 'monthly' }),
   ]);
   expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
-  expect((await getDocFromServer(userRef())).data()?.stripeCustomerId).toBe(customerId);
+  expect((await readUser())?.stripeCustomerId).toBe(customerId);
   expect(billing.customers.size).toBe(1);
 });
 
@@ -195,7 +193,7 @@ test('同じ利用者の顧客は並行作成と再試行で重複せず、保�
   expect((await createCustomer()).customerId).toBe(customerId);
   expect(billing.customers.size).toBe(1);
   expect(billing.customers.get(customerId)?.metadata.userId).toBe(uid);
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
+  expect(await readUser()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
 
   for (const interval of ['monthly', 'yearly'] as const) {
     const { sessionId, url } = await createCheckoutSession({ interval });
@@ -251,7 +249,7 @@ test.each([
     session.amount_total = amount;
     session.payment_status = payment;
     expect(await getCheckoutStatus(sessionId)).toEqual({ status: 'pending' });
-    expect((await getDocFromServer(userRef())).data()?.plan).toBe('free');
+    expect((await readUser())?.plan).toBe('free');
     await updateUserById(billing.uid(), { plan: 'pro', stripeSubscriptionId: 'sub_old', updatedAt: new Date() });
     expect(await getCheckoutStatus(sessionId)).toEqual({ status: 'pending' });
     await updateUserById(billing.uid(), { plan: 'pro', stripeSubscriptionId: 'sub_new', updatedAt: new Date() });
@@ -269,7 +267,7 @@ test.each([
 test('確認できないセッションは理由や顧客・契約・金額を明かさず、契約を変更しない', async () => {
   const { sessionId, session } = await checkout('monthly');
   await updateUserById(billing.uid(), { plan: 'pro', stripeSubscriptionId: 'sub_verified', updatedAt: new Date() });
-  const initial = (await getDocFromServer(userRef())).data();
+  const initial = await readUser();
   Object.assign(session, { status: 'complete', subscription: 'sub_verified', payment_status: 'paid' });
   expect(await getCheckoutStatus('cs_missing')).toEqual({ status: 'unavailable' });
   await expect(getCheckoutStatus('')).rejects.toThrow('確認');
@@ -295,14 +293,14 @@ test('確認できないセッションは理由や顧客・契約・金額を�
     billing.checkouts.set(sessionId, { ...session, ...invalid });
     expect(await getCheckoutStatus(sessionId)).toEqual({ status: 'unavailable' });
   }
-  expect((await getDocFromServer(userRef())).data()).toEqual(initial);
+  expect(await readUser()).toEqual(initial);
 });
 
 test('顧客IDが空のまま戻り先に来ても決済完了とせず、ユーザーの状態を維持する', async () => {
   await billing.seedUser({ stripeCustomerId: '' });
   expect(await getCheckoutStatus('cs_unknown')).toEqual({ status: 'unavailable' });
   expect(billing.checkouts.size).toBe(0);
-  expect((await getDocFromServer(userRef())).data()?.plan).toBe('free');
+  expect((await readUser())?.plan).toBe('free');
 });
 
 test('Stripeのキーが失効したら、照会エラーと存在しない決済を区別し、契約情報や鍵を応答に含めない', async () => {
@@ -313,7 +311,7 @@ test('Stripeのキーが失効したら、照会エラーと存在しない決�
   await billing.seedUser({ stripeCustomerId: '' });
   await expect(createCustomer()).rejects.toMatchObject({ cause: { error: 'Failed to create customer' } });
   expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' }));
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({ plan: 'free', stripeCustomerId: '' });
+  expect(await readUser()).toMatchObject({ plan: 'free', stripeCustomerId: '' });
 });
 
 test('契約読み取り後に別の書き込みが確定した場合は変更と処理済み記録を両方取り消し、再読込してやり直せる', async () => {
@@ -324,11 +322,11 @@ test('契約読み取り後に別の書き込みが確定した場合は変更�
   const change = { userId: uid, plan: 'pro' as const, stripeSubscriptionId: 'sub_retry', updateTime };
   await expect(commitWebhookEvent('evt_retry', change)).rejects.toThrow('Failed to commit Stripe event');
   expect(await hasProcessedEvent('evt_retry')).toBe(false);
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({ plan: 'free', name: '新' });
+  expect(await readUser()).toMatchObject({ plan: 'free', name: '新' });
   const latest = await getSubscriptionUser(uid);
   expect(await commitWebhookEvent('evt_retry', { ...change, updateTime: latest.updateTime })).toBe(true);
   expect(await hasProcessedEvent('evt_retry')).toBe(true);
-  expect((await getDocFromServer(userRef())).data()).toMatchObject({
+  expect(await readUser()).toMatchObject({
     plan: 'pro',
     name: '新',
     stripeSubscriptionId: 'sub_retry',

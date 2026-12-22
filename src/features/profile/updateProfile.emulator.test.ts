@@ -1,4 +1,4 @@
-import { collection, doc, getDocFromServer, getDocsFromServer, query, Timestamp, where } from 'firebase/firestore';
+import { collection, getDocsFromServer, query, Timestamp, where } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { setupFirebaseIntegration } from '@/test/firebase';
@@ -8,7 +8,7 @@ import { updateProfile } from './updateProfile';
 
 const firebase = setupFirebaseIntegration();
 const createdAt = Timestamp.fromMillis(1_000);
-const read = async (path: string) => (await getDocFromServer(doc(getFirebaseFirestore(), path))).data();
+const { read } = firebase;
 
 test('プラン変更前の解析に表示名とプランを反映し、同じ名前で再保存しても解析の更新日時や件数は変わらない', async () => {
   const uid = firebase.uid();
@@ -137,9 +137,10 @@ test('保存済み解析が500件あっても、複数のバッチにまたが�
   await firebase.seedUser({ plan: 'pro', stripeSubscriptionId: 'sub_existing', analysisCount: 500 });
   await firebase.seedMany(Array.from({ length: 500 }, (_, i) => seedAnalysis('entry-' + i, id)));
   await updateProfile(firestore, id, { name: '全件更新' });
+  // oxlint-disable-next-line dice/read-saved -- 購読がなく、500件を1件ずつ読むと別アプリへの接続が500回になる。
   const all = await getDocsFromServer(query(collection(firestore, 'analyses'), where('ownerUid', '==', id)));
   expect(all.size).toBe(500);
   expect(new Set(all.docs.map((doc) => doc.get('owner.name')))).toEqual(new Set(['全件更新']));
   expect(new Set(all.docs.map((doc) => doc.get('owner.plan')))).toEqual(new Set(['pro']));
   expect(await read('users/' + id)).toMatchObject({ name: '全件更新', analysisCount: 500, plan: 'pro' });
-}, 30_000);
+});
