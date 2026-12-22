@@ -172,6 +172,13 @@ test('キーボードだけでゲームシステムを検索・選択し、閉�
   await expect(matches.nth(1)).toHaveAttribute('aria-selected', 'true');
   await search.press('ArrowUp');
   await expect(matches.first()).toHaveAttribute('aria-selected', 'true');
+  await search.press('ArrowUp');
+  await expect(matches.first()).toHaveAttribute('aria-selected', 'true');
+  await search.press('End');
+  await expect(matches.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(matches.last()).toBeInViewport();
+  await search.press('Home');
+  await expect(matches.first()).toBeInViewport();
   await search.fill('新クトゥルフ神話TRPG');
   await search.press('Enter');
   await expect(search).toBeHidden();

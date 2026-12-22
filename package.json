@@ -54,7 +54,6 @@
     "@types/mdx": "2.0.14",
     "@vinext/cloudflare": "1.5.1",
     "bcdice": "4.10.0",
-    "cmdk": "1.1.1",
     "fflate": "0.8.4",
     "firebase": "13.5.1",
     "firebase-rest-firestore": "1.6.4",
