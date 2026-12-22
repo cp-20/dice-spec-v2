@@ -13,7 +13,7 @@ import { retentionModuleName } from './retain-client-assets.mjs';
 const oldId = '00000000-0000-4000-8000-000000000000';
 const stagedId = '11111111-1111-4111-8111-111111111111';
 const newId = '22222222-2222-4222-8222-222222222222';
-const apiPath = '/api/stripe/create-checkout-session';
+const apiPath = '/api/stripe/deploy-check';
 
 const listen = async ({ onTestFinished }, handler) => {
   const server = createServer(handler);
@@ -33,7 +33,7 @@ const listenSite = (context, versionId, intercept = () => false) =>
     if (intercept(request, response)) return;
     const id = versionId();
     if (request.url === apiPath) {
-      response.writeHead(400, { 'content-type': 'application/json' }).end('{"success":false,"issues":[]}');
+      response.writeHead(404).end('404 Not Found');
     } else if (request.url.startsWith('/_next/static/')) {
       response.writeHead(request.url.endsWith(`/${id}.js`) ? 200 : 404).end();
     } else {
@@ -74,7 +74,7 @@ describe('画面と API の確認', () => {
   test.for([
     ['画面のエラー', '/dice', 500],
     ['API のエラー', apiPath, 500],
-    ['入力を検証しない API', apiPath, 200],
+    ['API に届かない応答', apiPath, 200],
     ['配信されない JS', `/_next/static/${newId}.js`, 404],
   ])('%s が続くと、対象のURLと応答を示して失敗する', async ([, url, status], context) => {
     const origin = await listenSite(context, () => newId, respondWith(status, url));
