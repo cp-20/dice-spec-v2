@@ -1,5 +1,5 @@
+import { IconLoader2 } from '@tabler/icons-react';
 import { useAtom } from 'jotai';
-import { LoaderCircle } from 'lucide-react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { DiceLogListView } from '@/app/(app)/analyze-logs/_components/DiceLogListView';
@@ -34,7 +34,7 @@ const AnalysisRecordsViewMain = ({ analysisId, characterId }: Selection) => {
     return (
       <output className="flex justify-center py-8">
         <span className="sr-only">ダイスログを読み込み中</span>
-        <LoaderCircle className="size-6 animate-spin text-slate-400" />
+        <IconLoader2 className="size-6 animate-spin text-slate-400" aria-hidden="true" />
       </output>
     );
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
-import { Check } from 'lucide-react';
+import { IconCheck } from '@tabler/icons-react';
 import * as React from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -20,7 +20,7 @@ const Checkbox: React.FC<React.ComponentPropsWithRef<typeof CheckboxPrimitive.Ro
     {...props}
   >
     <CheckboxPrimitive.Indicator className={cn('flex items-center justify-center text-current')}>
-      <Check className="size-4" />
+      <IconCheck className="size-4" aria-hidden="true" />
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>
 );

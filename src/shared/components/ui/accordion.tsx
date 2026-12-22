@@ -1,7 +1,7 @@
 'use client';
 
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
-import { ChevronDown } from 'lucide-react';
+import { IconChevronDown } from '@tabler/icons-react';
 import * as React from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -31,7 +31,7 @@ const AccordionTrigger: React.FC<React.ComponentPropsWithRef<typeof AccordionPri
       {...props}
     >
       {children}
-      <ChevronDown className="size-4 shrink-0 motion-safe:transition-transform ease-out-quint" />
+      <IconChevronDown className="size-4 shrink-0 motion-safe:transition-transform ease-out-quint" aria-hidden="true" />
     </AccordionPrimitive.Trigger>
   </AccordionPrimitive.Header>
 );

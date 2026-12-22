@@ -1,7 +1,7 @@
 'use client';
 
+import { IconChevronRight, IconCircleCheck, IconLock, IconSparkles } from '@tabler/icons-react';
 import { atom, useAtomValue } from 'jotai';
-import { CircleCheck, ChevronRight, Lock, Sparkles } from 'lucide-react';
 import { useMemo, type FC } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
@@ -101,7 +101,7 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                     <tr key={summary.skillName} className="border-b border-slate-100 last:border-b-0">
                       <td className="py-2 pr-4 text-slate-900">
                         <div className="flex items-center gap-2">
-                          <CircleCheck
+                          <IconCircleCheck
                             className={summary.successCount > 0 ? 'size-4 text-emerald-600' : 'size-4 text-slate-300'}
                             aria-hidden
                           />
@@ -135,7 +135,7 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                 <div className="mx-auto max-w-xl rounded-md border border-blue-200 bg-blue-50/95 p-4 space-y-3 shadow-sm backdrop-blur-[1px]">
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-blue-800 flex items-center gap-1.5">
-                      <Lock className="size-4" />
+                      <IconLock className="size-4" aria-hidden="true" />
                       <span>
                         {hiddenCount > 0
                           ? `ほか${hiddenCount}件の技能はPROプランで見られます`
@@ -157,9 +157,9 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                         })
                       }
                     >
-                      <Sparkles className="size-4" />
+                      <IconSparkles className="size-4" aria-hidden="true" />
                       <span>PROプランをはじめる</span>
-                      <ChevronRight className="size-4" />
+                      <IconChevronRight className="size-4" aria-hidden="true" />
                     </CustomLink>
                   </Button>
                 </div>

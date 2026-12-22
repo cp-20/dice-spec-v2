@@ -1,7 +1,7 @@
 'use client';
 
+import { IconSearch } from '@tabler/icons-react';
 import { Command as CommandPrimitive } from 'cmdk';
-import { Search } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -24,7 +24,7 @@ const CommandInput: React.FC<React.ComponentPropsWithRef<typeof CommandPrimitive
   ...props
 }) => (
   <div className="flex items-center border-b px-3" cmdk-input-wrapper="">
-    <Search className="mr-2 size-4 shrink-0 opacity-50" />
+    <IconSearch className="mr-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(

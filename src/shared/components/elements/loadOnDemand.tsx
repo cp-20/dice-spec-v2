@@ -1,8 +1,8 @@
 'use client';
 
+import { IconRotateClockwise } from '@tabler/icons-react';
 import { atom, useAtom } from 'jotai';
 import { unwrap } from 'jotai/utils';
-import { RotateCw } from 'lucide-react';
 import { type ComponentType, type ReactNode, useMemo } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
@@ -44,7 +44,7 @@ export function loadOnDemand<Props extends object>(
           title={message + '再試行'}
           onClick={retry}
         >
-          <RotateCw className="size-4" aria-hidden="true" />
+          <IconRotateClockwise className="size-4" aria-hidden="true" />
         </Button>
       );
     }
