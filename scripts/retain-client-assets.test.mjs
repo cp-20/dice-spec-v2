@@ -125,3 +125,23 @@ test('以前のファイルが再び現役になったら古い期限を破棄�
   expect(history(again.module).retained[path].expiresAt).toBe(59 * day);
   expect(again.manifest).toEqual(latest);
 });
+
+test('1つのバージョンに置ける2万ファイルに収まるよう、外れてから長いものから捨てる', async () => {
+  const asset = describeAsset('/_next/static/a.js', Buffer.from('a'));
+  const names = (prefix, count) => Array.from({ length: count }, (_, index) => `/_next/static/${prefix}-${index}.js`);
+  const retained = {
+    ...Object.fromEntries(names('newer', 9_000).map((path) => [path, { ...asset, expiresAt: 20 * day }])),
+    ...Object.fromEntries(names('older', 10_000).map((path) => [path, { ...asset, expiresAt: 10 * day }])),
+  };
+  const current = Object.fromEntries(names('current', 700).map((path) => [path, asset]));
+  const latest = Object.fromEntries([...names('latest', 700), '/index.html'].map((path) => [path, asset]));
+  const previous = version({
+    name: retentionModuleName,
+    content_base64: Buffer.from(JSON.stringify({ current, retained })).toString('base64'),
+  });
+  const { manifest, module, count } = await retainClientAssets(previous, latest, day);
+  const kept = (prefix) => Object.keys(manifest).filter((path) => path.includes(`/${prefix}-`)).length;
+  expect(Object.keys(manifest)).toHaveLength(20_000);
+  expect([kept('latest'), kept('current'), kept('newer'), kept('older')]).toEqual([700, 700, 9_000, 9_599]);
+  expect(Object.keys(history(module).retained)).toHaveLength(count);
+});
