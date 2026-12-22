@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const documents =
-  /^(?:docs|plans|\.agents|\.claude|\.vscode)\/|^[^/]+\.md$|^\.github\/PULL_REQUEST_TEMPLATE\.md$|^LICENSE$/;
+const documents = /^(?:docs|\.agents|\.claude|\.vscode)\/|^[^/]+\.md$|^\.github\/PULL_REQUEST_TEMPLATE\.md$|^LICENSE$/;
 const rulesInputs =
   /^firebase\/|^src\/(?:features\/(?:ccfolia\/model|user\/displayName|log-analysis\/model)|shared\/lib\/env|test\/firebaseConfig)\.ts$|^(?:\.(?:java|node)-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(?:config|projects|unit)\.ts|\.github\/workflows\/ci\.yml|\.github\/actions\/setup\/.*|scripts\/ci-plan\.mjs)$/;
 
