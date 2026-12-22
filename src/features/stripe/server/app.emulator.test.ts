@@ -43,7 +43,7 @@ test('JSONとして読めない本文は400で断り、障害として通知し�
   expect(billing.notifications).toHaveLength(0);
 });
 
-test('無効なトークンは認証失敗、APIキーの欠落はサービス障害として記録する', async () => {
+test('無効なトークンは認証失敗として記録し、APIキーの欠落はサービス障害としてSentryにも報告する', async () => {
   const request = async () =>
     fetch(`${location.origin}/api/stripe/create-customer`, {
       method: 'POST',
@@ -56,6 +56,7 @@ test('無効なトークンは認証失敗、APIキーの欠落はサービス�
   try {
     expect((await request()).status).toBe(401);
     expect(billing.audit.at(-1)).toMatchObject({ eventType: 'create-customer', level: 'error' });
+    expect(billing.sentryEvents).toMatchObject([{ tags: { eventType: 'create-customer' } }]);
   } finally {
     process.env.FIREBASE_WEB_API_KEY = key;
   }
@@ -306,7 +307,7 @@ test('顧客IDが空のまま戻り先に来ても決済完了とせず、ユー
   expect((await readUser())?.plan).toBe('free');
 });
 
-test('Stripeのキーが失効したら、照会エラーと存在しない決済を区別し、契約情報や鍵を応答に含めない', async () => {
+test('Stripeのキーが失効したら、照会エラーと存在しない決済を区別してSentryに報告し、契約情報や鍵を応答に含めない', async () => {
   const { sessionId } = await checkout('monthly');
   billing.revokeKey();
   await expect(getCheckoutStatus(sessionId)).rejects.toThrow('決済状況を確認できませんでした');
@@ -314,6 +315,10 @@ test('Stripeのキーが失効したら、照会エラーと存在しない決�
   await billing.seedUser({ stripeCustomerId: '' });
   await expect(createCustomer()).rejects.toMatchObject({ cause: { error: 'Failed to create customer' } });
   expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' }));
+  expect(billing.sentryEvents).toMatchObject([
+    { tags: { eventType: 'checkout-status' }, exception: { values: [{ value: 'Failed to confirm checkout' }] } },
+    { tags: { eventType: 'create-customer' }, exception: { values: [{ value: 'Failed to create customer' }] } },
+  ]);
   expect(await readUser()).toMatchObject({ plan: 'free', stripeCustomerId: '' });
 });
 

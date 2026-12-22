@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { text } from 'node:stream/consumers';
 
@@ -7,10 +7,11 @@ import { onRequestError } from './instrumentation';
 
 test('サーバーの未処理例外は、発生したルートとスタックだけを送り、リクエストの内容は送らない', async () => {
   const envelopes: string[] = [];
-  const server = createServer(async (request, response) => {
+  const receive = async (request: IncomingMessage, response: ServerResponse) => {
     envelopes.push(await text(request));
     response.end('{}');
-  }).listen(0, '127.0.0.1');
+  };
+  const server = createServer((request, response) => void receive(request, response)).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const request = { path: '/analyze-logs/private-id', method: 'GET', headers: { authorization: 'Bearer secret' } };
   const route = { routePath: '/analyze-logs/[id]', routeType: 'render' };
