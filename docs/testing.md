@@ -119,7 +119,7 @@ Firebaseの接続先は [結合テスト用](../firebase/firebase-integration.js
 文書とファイルは各テストの終了時に破棄する。
 初期データの投入と結果の確認には管理者権限を使えるが、検証する操作にはアプリと同じ認証とSecurity Rulesを適用する。
 保存結果は共通の初期化処理の `read` で確かめる。アプリと同じ接続で読むと、同じ文書を購読している間は `getDocFromServer` でも古い内容が返ることがあり、[Lint](../scripts/oxlint.mjs) が検出する。
-待ち時間は [共通の設定](../src/test/domSetup.ts) に任せ、個別に短くしない。
+待ち時間は [共通の設定](../src/test/domSetup.ts) に任せ、個別に短くしない。後から現れる要素は `findBy` か `waitFor` で待つと、[すぐに操作できる状態](../src/test/domSetup.browser.test.tsx) で受け取れる。
 送信中のログアウトなど、応答と操作の順序で結果が変わる状態は、[要求を止める補助関数](../src/test/heldRequests.ts) で操作が済むまで応答を届かせずに作る。
 Googleログインのポップアップは公開SDKを `apis.google.com` から読み込み、認証はAuth Emulatorで行う。
 

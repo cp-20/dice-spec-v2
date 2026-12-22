@@ -30,6 +30,7 @@ const clientShims = [
 const browserDeps = [
   'react',
   'react-dom',
+  'react-dom/client',
   'react/jsx-runtime',
   'react/jsx-dev-runtime',
   'nanoid',
