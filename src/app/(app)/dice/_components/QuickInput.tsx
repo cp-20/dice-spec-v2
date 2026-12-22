@@ -17,7 +17,6 @@ export const QuickInput: FC<DiceRollControls> = ({ diceRoll }) => {
   const toggleFavorite = useSetAtom(toggleFavoriteAtom);
   const { engine } = useAtomValue(gameSystemAtom);
   const lastRoll = useAtomValue(diceLogsAtom)[0]?.key;
-  // 星とクイック入力は即時保存し、手入力で振るか開き直すまで、連打した位置のコマンドを変えない。
   const [fixed, setFixed] = useState<{ lastRoll?: string; positions: Map<string, number> }>();
   const position = (command: string) => fixed?.positions.get(command) ?? Number.MAX_SAFE_INTEGER;
   const displayed =

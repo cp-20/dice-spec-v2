@@ -19,7 +19,6 @@ export function loadOnDemand<Props extends object>(
       return null;
     });
 
-  // SSRでは開始しない。再試行時は対象のPromiseだけを交換し、周囲の入力や描画を維持する。
   const createResource = () => {
     const resource = atom<ReturnType<typeof request>>();
     resource.onMount = (set) => set(request());

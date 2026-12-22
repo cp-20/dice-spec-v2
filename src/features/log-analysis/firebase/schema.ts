@@ -67,7 +67,6 @@ export const parseAnalysisDocument = (data: unknown): AnalysisDocument | null =>
   return result.success ? result.output : null;
 };
 
-// 表示・編集・削除はいずれも同じ ID を使う。保存先と内容が異なる文書は読み込まない。
 export const parseAnalysisSnapshot = (snapshot: DocumentSnapshot) => {
   const analysis = parseAnalysisDocument(snapshot.data({ serverTimestamps: 'estimate' }));
   return analysis?.id === snapshot.id ? analysis : null;

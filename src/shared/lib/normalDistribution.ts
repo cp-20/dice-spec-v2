@@ -1,11 +1,9 @@
-// 正規分布 N(μ, σ²) の N(x) を計算する
 export const calcNormalDistribution = (x: number, mean: number, sd: number): number => {
   const coefficient = 1 / (sd * Math.sqrt(2 * Math.PI));
   const exponent = -0.5 * ((x - mean) / sd) ** 2;
   return coefficient * Math.exp(exponent);
 };
 
-// 正規分布 N(μ, σ²) の累積分布関数 CDF(x) を計算する
 export const calcNormalCDF = (x: number, mean: number, sd: number): number => {
   const z = (x - mean) / sd;
   const erf = (z: number) => {

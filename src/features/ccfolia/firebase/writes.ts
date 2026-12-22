@@ -60,7 +60,6 @@ export const createCcfoliaCharacter = async (uid: string, data: CcfoliaCharacter
   try {
     await batch.commit();
   } catch (error) {
-    // 別タブが最後の無料枠を先に使った場合は、権限エラーではなく保存上限として表示する。
     const latestData = (await readAfterPermissionDenied(userRef, error)).data();
     if (
       latestData?.plan !== 'pro' &&
@@ -81,7 +80,6 @@ export type CharacterVersion = {
 
 export type UpdateCcfoliaCharacter = CharacterVersion & { data: CcfoliaCharacterData };
 
-// 保存スキーマで管理用の項目を除き、オブジェクトのキー順だけをそろえる。
 const characterContents = (data: CcfoliaCharacterData) => JSON.stringify(v.parse(ccfoliaCharacterDataSchema, data));
 
 const getWriteTarget = (snapshot: DocumentSnapshot, input: CharacterVersion | UpdateCcfoliaCharacter) => {

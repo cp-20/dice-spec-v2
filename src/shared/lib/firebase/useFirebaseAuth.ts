@@ -22,7 +22,6 @@ export const isExpectedSignInCancellation = (error: unknown) =>
     error.code === AuthErrorCodes.EXPIRED_POPUP_REQUEST ||
     error.code === AuthErrorCodes.USER_CANCELLED);
 
-// 未確定とログアウトを区別し、どちらの値を購読しても同じ認証通知で一度に確定させる。
 const authStateAtom = withAtomEffect(atom<User | null | undefined>(undefined), (_, set) =>
   onAuthStateChanged(getFirebaseAuth(), (user) => set(authStateAtom, user)),
 );

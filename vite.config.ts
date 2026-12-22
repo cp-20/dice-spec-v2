@@ -30,7 +30,6 @@ const firestoreBrowser = path.resolve(
   firebase(firestoreManifest).exports['.'].browser.import,
 );
 
-// vinext が各環境で探索するアプリのファイルから、隣に置いたテストを除く。
 const appSources = { optimizeDeps: { entries: ['!src/**/*.test.*'] } };
 const serverSources = { ...appSources, define: { 'process.env.SENTRY_RELEASE': JSON.stringify(release) } };
 
@@ -102,7 +101,6 @@ export default defineConfig({
     target: 'safari15',
     // bcdice のゲームシステムは可変パスの import() で読み込むため、node_modules の中でも bcdice だけは展開対象にする。
     dynamicImportVarsOptions: { exclude: [/node_modules\/(?!(\.pnpm\/bcdice@[^/]+\/node_modules\/)?bcdice\/)/] },
-    // ソースマップは Sentry へアップロードする場合だけ生成し、アップロード後に削除する。
     sourcemap: sentryAuthToken ? 'hidden' : false,
   },
   css: {

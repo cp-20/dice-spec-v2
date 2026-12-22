@@ -27,7 +27,6 @@ export const viewport = viewportGenerator();
 const LandingPage: NextPage = () => {
   return (
     <div className="flex min-h-screen w-full flex-col">
-      {/* 検索結果のサイト名を「ダイススペック」として認識させる */}
       <JsonLd
         data={{
           '@context': 'https://schema.org',

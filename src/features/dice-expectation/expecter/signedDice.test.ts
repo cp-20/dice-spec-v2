@@ -2,7 +2,6 @@ import { diceExpecter } from '.';
 
 type Expression = { input: string; counts: Map<number, number> };
 
-// ダイスをまとめず、左右の出目ごとの組み合わせ数を整数で数える。
 const combine = (left: Expression, sign: '+' | '-', right: Expression): Expression => {
   const counts = new Map<number, number>();
   for (const [x, m] of left.counts) {
@@ -14,7 +13,6 @@ const combine = (left: Expression, sign: '+' | '-', right: Expression): Expressi
   return { input: `(${left.input}${sign}${right.input})`, counts };
 };
 
-// 最後の演算で左右を分ける位置をすべて試し、括弧の付け方を網羅する。
 function* expressions(dice: number[]): Generator<Expression> {
   if (dice.length === 1) {
     const faces = dice[0];

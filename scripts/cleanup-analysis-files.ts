@@ -3,7 +3,6 @@ import { isAnalysisId, openAnalysisFiles, type Options, parseArguments } from '.
 
 const minAge = 24 * 60 * 60 * 1000;
 
-// 保存時と同じパスを再現できるファイルだけを点検する。
 const getAnalysisId = (path: string) => {
   const id = path.slice(path.lastIndexOf('/') + 1);
   if (!isAnalysisId(id)) return undefined;

@@ -3,7 +3,6 @@ import { type BrowserCommands, commands } from 'vitest/browser';
 
 type HeldRequest = Parameters<BrowserCommands['holdRequests']>;
 
-// 応答の速さに左右されず「送信中」の操作を再現する。応答は差し替えず、whileSending の後で実際のサーバーに送る。
 export async function withRequestsHeld(
   [method, path]: HeldRequest,
   count: number,

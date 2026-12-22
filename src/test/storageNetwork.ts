@@ -14,7 +14,6 @@ export async function withStorageDisconnected(
   const { maxOperationRetryTime, maxUploadRetryTime } = storage;
   await commands.blockStorage(method, scope);
   try {
-    // 切断を維持する間、SDKの再試行を何分も待たずに復旧処理へ進める。
     storage.maxOperationRetryTime = 1000;
     storage.maxUploadRetryTime = 1000;
     await run();

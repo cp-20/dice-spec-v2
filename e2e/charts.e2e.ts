@@ -156,7 +156,6 @@ test('未ログインの投稿URLから個別のOG画像を取得でき、投稿
   const preview = dialog.getByAltText('解析結果シェア画像のプレビュー');
   await expect(preview).toBeVisible();
   const data = (await preview.getAttribute('src'))!;
-  // 投稿画面への遷移先だけを検証し、外部には送信しない。
   const intentPattern = /^https:\/\/twitter\.com\/intent\/tweet\?/;
   await context.route(intentPattern, (route) => route.abort('blockedbyclient'));
   const intent = context.waitForEvent('request', (req) => intentPattern.test(req.url()));

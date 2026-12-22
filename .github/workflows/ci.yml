@@ -64,7 +64,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      # カバレッジ計測とは異なる順序で実行し、BCDiceの生成例も増やす。
       - run: pnpm test:ci
 
   integration-test:

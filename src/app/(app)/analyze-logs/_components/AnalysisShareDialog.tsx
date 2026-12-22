@@ -41,7 +41,6 @@ const usePreview = (result: DiceResultForCharacter, title: string) => {
       stop?.();
     };
   }, [result, title]);
-  // 入力直後から再生成完了まで、前の画像で投稿できないようにする。
   return preview?.result === result && preview.title === title ? preview.image : undefined;
 };
 

@@ -3,13 +3,9 @@ import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/m
 import { normalizeParentheses } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
-// match[1]: 目標値
-// match[2]: ダイス結果
-// match[3]: ダイス結果の評価
 const CoC6thBDiceRollRegex = /\(1D100<=(\d+)\) ＞ (\d+) ＞ (.+)$/;
 
 const normalizeEvaluation = (evaluation: string): string => {
-  // CCBの「決定的成功/スペシャル」をCCの「スペシャル」に変換
   if (evaluation === '決定的成功/スペシャル') return 'スペシャル';
   // CCBの「決定的成功」(スペシャルではない5以下の成功) はCCでは「成功」になる
   if (evaluation === '決定的成功') return '成功';
@@ -21,16 +17,12 @@ export const CoC6thParser: SystemMessageParser = (message) => {
   const match = normalizedMessage.match(CoC6thBDiceRollRegex);
   if (match === null) return null;
 
-  const target = Number.parseInt(match[1], 10);
-  const result = Number.parseInt(match[2], 10);
-  const evaluation = normalizeEvaluation(match[3]);
-  const skillName = extractSkillNameFromMessage(normalizedMessage);
-
+  const [, target, result, evaluation] = match;
   return {
-    evaluation,
-    results: [result],
-    target,
-    skillName,
+    evaluation: normalizeEvaluation(evaluation),
+    results: [Number(result)],
+    target: Number(target),
+    skillName: extractSkillNameFromMessage(normalizedMessage),
   };
 };
 

@@ -33,7 +33,6 @@ type Checkout = Pick<
   line_items: { has_more: boolean; data: { price: { id: string }; quantity: number }[] };
 };
 
-// SDK が使う顧客・セッション・契約の範囲だけを扱う。決済の成立や請求処理は Sandbox で検証する。
 export const setupBillingIntegration = () => {
   const firebase = setupFirebaseIntegration();
   const activeKeys = new Set([apiKey]);

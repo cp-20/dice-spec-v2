@@ -1,4 +1,3 @@
-// ブラウザのオリジン単位の容量を実際に使い切り、読み取りは保ったまま書き込みを失敗させる。
 export function fillStorage(storage: Storage) {
   let i = 0;
   for (let size = 1024 * 1024; size >= 1; size = Math.floor(size / 2)) {

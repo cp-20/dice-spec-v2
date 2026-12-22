@@ -3,11 +3,6 @@ import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/m
 import { normalizeParentheses, parseDiceList } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
-// match[1]: 振ったダイスの数
-// match[2]: 目標値
-// match[3]: ダイス結果
-// match[4]: 成功数
-// match[5]: 評価
 const emokloreRegex = /\((\d+)DM<=(-?\d+)\) ＞ \[([0-9, ]+)\] ＞ (-?[0-9]+) ＞ (?:成功数(?:-?[0-9]+) )?(.+?)!?$/;
 
 export const emokloreParser: SystemMessageParser = (message) => {
@@ -15,17 +10,15 @@ export const emokloreParser: SystemMessageParser = (message) => {
   const match = normalizedMessage.match(emokloreRegex);
   if (match === null) return null;
 
-  const target = Number.parseInt(match[2], 10);
-  const results = parseDiceList(match[3], Number(match[1]), 10);
+  const [, count, target, rolls, , evaluation] = match;
+  const results = parseDiceList(rolls, Number(count), 10);
   if (!results) return null;
-  const evaluation = match[5];
-  const skillName = extractSkillNameFromMessage(normalizedMessage);
 
   return {
     evaluation,
     results,
-    target,
-    skillName,
+    target: Number(target),
+    skillName: extractSkillNameFromMessage(normalizedMessage),
   };
 };
 

@@ -40,7 +40,6 @@ export const downloadAnalysisRecordsFromStorage = async (
   analysisId: string,
 ) => {
   const storagePath = storagePaths.getAnalysisRecordsPath(ownerUid, analysisId);
-  // ログイン状態や公開範囲の変更をまたいで原文を共有しない。購読中の保持は状態管理側で行う。
   const json = await downloadTextFromStorage(storage, storagePath);
   return v.parse(analysisRecordsContentSchema, JSON.parse(json) as unknown);
 };

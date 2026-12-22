@@ -29,7 +29,6 @@ type FoundAnalysis = {
   };
 };
 
-// 解析の保存に使うFirestoreの自動IDだけを保守対象にする。
 export const isAnalysisId = (id: string) => /^[A-Za-z0-9]{20}$/.test(id);
 
 export const parseArguments = ([target, flag, ...rest]: string[]): Options => {
@@ -136,7 +135,6 @@ export const openAnalysisFiles = (target: Options['target']) => {
       }),
     );
   };
-  // 走査中に内容や公開範囲が変わったオブジェクトは変更しない。
   const unchanged = (file: FileMetadata) =>
     objects +
     '/' +

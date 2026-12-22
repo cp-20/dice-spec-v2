@@ -5,7 +5,6 @@ import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import type { CharacterVersion, UpdateCcfoliaCharacter } from './writes';
 
-// 操作を受け付けた時点の保存先を使う。読み込み中に画面やアカウントが切り替わっても変更しない。
 const requireUid = (get: Getter) => {
   const user = get(authUserAtom);
   if (!user) throw new Error('Sign-in is required to change a CCFOLIA character');

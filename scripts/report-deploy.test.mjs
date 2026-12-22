@@ -22,7 +22,6 @@ const build = (conclusion) => ({
 });
 const openIssue = (creator = bot) => ({ number: 1, title, creator, state: 'open', assignees: ['owner'], comments: [] });
 
-// 要求のたびに responses を1つずつ進め、最後の内容を返し続ける。
 const github = async ({ builds = [undefined], main = ['identical'], issues = [], failures = [] }) => {
   const next = (responses) => (responses.length > 1 ? responses.shift() : responses[0]);
   const app = new Hono();

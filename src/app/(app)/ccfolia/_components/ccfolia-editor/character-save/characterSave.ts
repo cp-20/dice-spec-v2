@@ -120,7 +120,6 @@ export const saveCharacterAtom = atom(
       if (operationStillOwnsEditor()) {
         set(selectionAtom, { characterId, revision });
         set(remoteConflictAtom, null);
-        // 保存時に正規化した欄だけ戻し、行の識別子とフォーカスを保つ。
         const savedBaseline = { ...submittedEditor, name: data.name, externalUrl: data.externalUrl };
         const unchanged = editorValuesMatch(form.getValues(), submittedEditor);
         form.reset(savedBaseline, unchanged ? undefined : { keepValues: true });
@@ -130,7 +129,6 @@ export const saveCharacterAtom = atom(
       if (!operationIsCurrent()) return;
       if (saveError instanceof CcfoliaCharacterConflictError || saveError instanceof CcfoliaCharacterNotFoundError) {
         sendGoogleAnalyticsEvent('save_ccfolia_character_error', { action: intent, reason: 'conflict' });
-        // 追加ページは購読していないため、削除済みと分かった時点で一覧から外す。
         const deleted = saveError instanceof CcfoliaCharacterNotFoundError;
         if (deleted && target) hideCharacter(set, target.characterId);
         if (operationStillOwnsEditor()) {

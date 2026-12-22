@@ -2,7 +2,6 @@ import { defineConfig } from '@playwright/test';
 
 import { base } from './playwright.config';
 
-// 録画や並列実行の負荷が比較に混ざらないようにする。試行を増やすときは --repeat-each を使う。
 export default defineConfig({
   ...base,
   testMatch: '**/*.bench.ts',

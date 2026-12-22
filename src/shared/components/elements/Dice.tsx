@@ -77,7 +77,6 @@ export const DiceD100: FC<DiceProps> = ({ count, className, ...props }) => (
   </div>
 );
 
-// 専用の画像がない面数のダイス
 export const DiceGeneric: FC<DiceProps> = ({ count, className, ...props }) => (
   <div className={twMerge('relative inline-grid size-12 select-none place-content-center', className)} {...props}>
     <div

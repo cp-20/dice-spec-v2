@@ -87,14 +87,12 @@ test('入力・ゲーム・端末の向きを変えても、保持した値と�
           case 'エモクロアTRPG':
             await edit('ダイス数', input.dice);
             await edit('目標値', input.target);
-            // 1と10の加点・減点が相殺し、目標値10でも10は失敗する。
             await expect(stat('平均成功数')).toHaveText(String((input.dice * Math.min(9, input.target)) / 10));
             break;
           case 'ダブルクロス3rd':
             await edit('ダイス数', 1);
             await edit('修正値', input.modifier);
             await edit('目標値', input.modifier + input.target);
-            // 初回の1D10で届く目標では、振り足しがあっても達成率は変わらない。
             await expect(stat('達成率')).toHaveText((11 - input.target) * 10 + '%');
             break;
         }

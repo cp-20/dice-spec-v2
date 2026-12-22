@@ -4,7 +4,6 @@ const PUBLIC_PAGE_PATTERN =
   /^\/(?:$|dice\/?$|expect\/?$|ccfolia\/?$|analyze-logs\/?$|blogs(?:\/|$)|terms\/?$|privacy-policy\/?$|specified-commercial-transactions\/?$)/;
 const ASSET_TYPES = new Set(['script', 'style', 'font', 'image', 'audio']);
 
-// ページが手元になくても、他のアセットに依存せず元のURLで再試行できるようにする。
 const offlinePage = () =>
   new Response(
     `<!doctype html>
@@ -90,7 +89,6 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('range')) return;
 
   if (request.mode === 'navigate') {
-    // 決済の戻り先や個別の解析URL、共有画像を指定したクエリを端末に保存しない。
     const cacheable = !url.search && PUBLIC_PAGE_PATTERN.test(url.pathname);
     const cache = caches.open(CACHE_NAME);
     const response = cacheable ? fetchAndCache(event, cache) : fetch(request);

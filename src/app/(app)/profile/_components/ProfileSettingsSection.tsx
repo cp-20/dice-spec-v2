@@ -34,7 +34,6 @@ type NameSave = { status: 'saved'; name: string; source: UserDocument } | { stat
 
 export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email: string }) => {
   const storage = getFirebaseStorage();
-  // 画面を離れても保存は完了させ、元のフォームと本人が有効な間だけ通知する。
   const form = useRef<HTMLFormElement>(null);
   const isCurrentUser = () => getFirebaseAuth().currentUser?.uid === me.id;
   const [draft, setDraft] = useState<string | null>(null);
@@ -58,7 +57,6 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
     try {
       const avatarUrl = await uploadAvatarFromFileToStorage(storage, me.id, file);
       const previousAvatarUrl = await updateProfile(getFirebaseFirestore(), me.id, { avatarUrl });
-      // 解析の作成者情報まで更新できた後だけ旧画像を片付ける。削除の失敗は保存結果に影響させない。
       await deletePreviousAvatar(storage, me.id, previousAvatarUrl).catch(captureClientException);
       finishUpdate('avatar');
     } catch (err) {
@@ -95,7 +93,6 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
       });
     } catch (err) {
       if (!form.current || !isCurrentUser()) return;
-      // 複数バッチで一部だけ成功した場合は、保存済みと同じ名前でも再試行できる。
       setSave({ status: 'failed', name });
       captureClientException(err);
       toast({

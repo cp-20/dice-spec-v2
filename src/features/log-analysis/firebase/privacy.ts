@@ -7,7 +7,6 @@ export type AnalysisFileIssue = 'records' | 'missingRecords' | 'image';
 export const canReadAnalysisRecords = (privacy: AnalysisRecordsPrivacy) =>
   privacy.visibilityLevel !== 'private' && privacy.showRecordDetails;
 
-// 通常の保存でも、未反映のファイルは再試行する。以前の状態が不明なときは両方を最新の状態に揃える。
 export const analysisFilesToSync = (
   previous: FileSettings | undefined,
   saved: FileSettings,

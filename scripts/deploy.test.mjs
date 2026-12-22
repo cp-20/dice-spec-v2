@@ -106,7 +106,6 @@ describe('画面と API の確認', () => {
   });
 });
 
-/** 実際の cf と deploy.mjs を動かし、公開したバージョンの履歴を返す。 */
 const deploy = async (context, { version, production, onDeploy = () => {} } = {}) => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'deploy-'));
   context.onTestFinished(() => rm(cwd, { recursive: true, force: true }));

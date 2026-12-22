@@ -18,5 +18,4 @@ export const suites = {
   rules: { name: 'firebase-rules', include: ['firebase/*.rules.test.ts'] },
 };
 
-// 仕様の検索では実行時と同じファイルを選び、ブラウザやアプリのプラグインは起動しない。
 export default { test: { projects: Object.values(suites).map((test) => ({ test })) } };

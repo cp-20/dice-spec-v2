@@ -34,7 +34,6 @@ export const GameSystemRequestForm = ({
           system: system.trim(),
           logFile: logFile instanceof File && logFile.name ? logFile : null,
         });
-        // 送信中に開き直したダイアログの入力や添付は残す。
         if (form.isConnected) {
           form.reset();
           setSystem('');

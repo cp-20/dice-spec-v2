@@ -3,9 +3,6 @@ import type { SystemMessageParser, SystemStats } from '@/features/log-analysis/m
 import { normalizeParentheses, parseDiceList } from './normalize';
 import { extractSkillNameFromMessage } from './skillName';
 
-// match[1]: ダイス数 (省略時は1)
-// match[2]: ダイス結果
-// match[3]: 評価
 const nechronicaRegex =
   /\((\d*)(?:N[CA](?:[+-]\d+)?|R10(?:[+-]\d+)*(?:\[[01]\])?)\) +[＞→] +\[([0-9,、 ]+)\](?:[+-]\d+)* +[＞→] +-?\d+\[(-?\d+(?: *[,、] *-?\d+)*)\] +[＞→] +(大成功|成功|失敗|大失敗)(?: +[＞→] +.+)?$/;
 
@@ -14,16 +11,15 @@ export const nechronicaParser: SystemMessageParser = (message) => {
   const match = normalizedMessage.match(nechronicaRegex);
   if (match === null) return null;
 
-  const results = parseDiceList(match[2], Number(match[1] || 1), 10);
-  if (!results || match[3].split(/[,、]/u).length !== results.length) return null;
-  const evaluation = match[4];
-  const skillName = extractSkillNameFromMessage(normalizedMessage);
+  const [, count, rolls, modifiedRolls, evaluation] = match;
+  const results = parseDiceList(rolls, Number(count || 1), 10);
+  if (!results || modifiedRolls.split(/[,、]/u).length !== results.length) return null;
 
   return {
     evaluation,
     results,
     target: 6,
-    skillName,
+    skillName: extractSkillNameFromMessage(normalizedMessage),
   };
 };
 

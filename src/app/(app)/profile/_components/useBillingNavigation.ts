@@ -18,7 +18,6 @@ export const useBillingNavigation = (userId: string | undefined) => {
     button: HTMLButtonElement,
     { createSession, event, parameters = {}, errorTitle }: BillingDestination,
   ) => {
-    // セッション作成中や計測待ちに画面やアカウントが変わったら、元の利用者専用のURLを開かない。
     const isCurrent = () => button.isConnected && getFirebaseAuth().currentUser?.uid === userId;
     if (!userId || !isCurrent()) return;
 

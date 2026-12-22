@@ -24,7 +24,6 @@ export const savingCharacterIdsAtom = atom((get) => {
   return characterIds;
 });
 
-// 並行中の保存は文書別に管理するが、完了表示の対象は現在の編集内容だけ。
 const savedIntentAtom = atom<SaveIntent | null>(null);
 export const saveFeedbackAtom = withAtomEffect(savedIntentAtom, (get, set) => {
   if (!get(savedIntentAtom)) return;

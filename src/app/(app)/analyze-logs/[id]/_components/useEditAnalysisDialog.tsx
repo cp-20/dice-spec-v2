@@ -46,7 +46,6 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
   const [draft, setDraft] = useState<EditDraft>({});
   const updateAnalysis = useUpdateAnalysis(generateAnalysisOgImage);
 
-  // 変更していない欄は常に最新の文書に従い、保存時も上書きしない。
   const title = draft.title ?? analysis.title;
   const visibility = draft.visibilityLevel ?? analysis.visibilityLevel;
   const showRecordDetails = draft.showRecordDetails ?? analysis.showRecordDetails;
@@ -61,7 +60,6 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
   if (validDate && sessionDate !== analysisSessionDate) changes.sessionDate = Timestamp.fromDate(sessionDateValue);
   const isDirty = Object.keys(changes).length > 0 || !validDate;
 
-  // 通知はダイアログと違ってログアウト後の画面にも残る。
   const notifyOwner = (notice: Parameters<typeof toast>[0]) => {
     if (getFirebaseAuth().currentUser?.uid === analysis.ownerUid) toast(notice);
   };

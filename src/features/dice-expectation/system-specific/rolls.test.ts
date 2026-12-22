@@ -11,7 +11,6 @@ test('エモクロアの成功数と成功度は3個の全出目を数えた結�
     let sum = 0;
     for (let n = 0; n < 1000; n++) {
       const dice = [n % 10, Math.floor(n / 10) % 10, Math.floor(n / 100)];
-      // 0は10の目。1は成功数2、10は目標値にかかわらず-1。
       const score =
         dice.filter((x) => x !== 0 && x <= target).length +
         dice.filter((x) => x === 1).length -

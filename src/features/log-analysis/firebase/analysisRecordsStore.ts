@@ -23,7 +23,6 @@ const initialState: RecordsState = { records: null, loading: true, error: null }
 export const analysisRecordsAtomFamily = atomFamily((id: string | undefined) => {
   const state = atom(initialState);
   const readVersion = atom(0);
-  // 同じ解析の原文は不変。タイトル・日付の更新だけでは読み直さない。
   const readableOwner = atom((get) => {
     const { analysis } = get(analysisAtomFamily(id));
     return analysis && (analysis.ownerUid === get(authUserAtom)?.uid || canReadAnalysisRecords(analysis))
@@ -31,9 +30,7 @@ export const analysisRecordsAtomFamily = atomFamily((id: string | undefined) => 
       : null;
   });
   const subscribed = withAtomEffect(state, (get, set) => {
-    // 本体の通知とファイルの公開は同時とは限らない。再試行時にも現在の閲覧権限を確認する。
     get(readVersion);
-    // 公開中でもアカウントをまたいで読み込み済みの原文を使い回さない。
     get(authUserAtom);
     const ownerUid = get(readableOwner);
     if (ownerUid === null || !id) {

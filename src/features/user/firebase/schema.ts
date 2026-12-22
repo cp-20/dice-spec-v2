@@ -29,7 +29,6 @@ export const userDocumentSchema = v.object({
 
 export type UserDocument = v.InferOutput<typeof userDocumentSchema>;
 
-/** 他のユーザーにも見える文書へ複製する、ユーザーの公開情報。 */
 export const toPublicUser = (user: UserDocument): v.InferOutput<typeof publicUserSchema> => ({
   id: user.id,
   name: user.name,

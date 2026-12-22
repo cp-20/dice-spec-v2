@@ -22,7 +22,6 @@ const AdvancedDiceRollPanel = loadOnDemand(
 
 export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }) => {
   const [value, setValue] = useState('simple');
-  // 入力はモードを切り替えても残し、履歴やシステム選択と違ってページを離れたら破棄する。
   const [draft] = useState(() => atom(''));
 
   return (

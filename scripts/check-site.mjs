@@ -14,10 +14,8 @@ export const pages = [
 ];
 
 /**
- * 画面と API が応答することを確かめ、画面ごとにリリースと参照する JS、CSS を返す。
  * @param {string} origin
  * @param {{ expected?: Record<string, Page>, timeoutMs?: number, intervalMs?: number }} [options]
- *   expected には切り替え前に確認した結果を渡し、同じ Version の画面が返るまで待つ。
  * @returns {Promise<Record<string, Page>>}
  * @typedef {{ release?: string, assets: string[] }} Page
  */

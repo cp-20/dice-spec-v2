@@ -230,7 +230,6 @@ const saveAvatar = async (file: File, select = upload) => {
   const displayed = () => button('ユーザーメニュー').querySelector('img')?.src;
   const before = displayed();
   select(file);
-  // 保存完了と購読中のプロフィールへの反映は別々に届く。
   await waitFor(() => {
     expect(displayed()).toContain('avatars%2F' + firebase.uid() + '%2Favatar-');
     expect(displayed()).not.toBe(before);
@@ -260,7 +259,6 @@ test('初回ログインで顧客登録の通信が途切れても、表示名�
       </BrowserApp>,
     );
     await screen.findByRole('button', { name: 'ユーザーメニュー' });
-    // 応答を受け取れなかったことを確認し、顧客登録の失敗を次のテストに持ち越さない。
     await waitFor(() => expect(customerStatus).toBe(0));
     expect(nameInput().value).toBe('冒険者');
     const profile = await read('users/' + firebase.uid());

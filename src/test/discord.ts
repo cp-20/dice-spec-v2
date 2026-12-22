@@ -2,7 +2,6 @@ import { getRequestListener } from '@hono/node-server';
 import { Hono } from 'hono';
 import type { Plugin } from 'vite';
 
-// ブラウザから実際に送信した JSON と multipart/form-data を受け取るローカル専用の Webhook。
 export const webhookPath = '/__test__/discord';
 export const discordEmulator = (): Plugin => ({
   name: 'discord-emulator',

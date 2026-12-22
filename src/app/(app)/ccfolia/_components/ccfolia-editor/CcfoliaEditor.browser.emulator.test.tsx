@@ -513,7 +513,6 @@ test('2つの編集画面で同じ版を同時に保存してから選択を移�
     await selectSaved(index === 0 ? store : other, editor.getByRole('button', { name: /^原本/ }));
     fireEvent.change(editor.getByLabelText('名前'), { target: { value: `編集${index}` } });
   }
-  // 両方のトランザクションが確定する前に、同じタスクで選択を切り替える。
   await commands.answerDialog(true);
   await commands.answerDialog(true);
   await act(async () => {
@@ -852,7 +851,6 @@ test('編集中だけ離脱を確認し、取り消したリンク遷移は中�
   try {
     edit('編集中');
     expect(unload()).toBe(false);
-    // 実際の遷移は止め、離脱確認を通過したクリックだけを記録する。
     let clicks = 0;
     link.addEventListener('click', (event) => {
       event.preventDefault();
@@ -914,7 +912,6 @@ test('埋め込み表示で取り消せない履歴移動には確認を出さ�
   const { unmount, store } = await mountEditor();
   try {
     edit('履歴移動中');
-    // Vitest Browser Mode は iframe で動く。実際の履歴移動はキャンセルできない。
     await window.navigation!.back().finished;
     expect(await commands.takeDialog()).toBeUndefined();
     expect(location.pathname).toBe('/dice');

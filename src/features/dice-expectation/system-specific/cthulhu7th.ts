@@ -20,7 +20,6 @@ const countSuccessLevels = (target: number, bonusPenaltyDice: number) => {
 
   // 一の位が同じ10候補を小さい順に並べる。00は100なので、どの一の位でも1〜10が最小、91〜100が最大。
   for (let rank = 0; rank < 10; rank++) {
-    // この順位の出目が最小 (ボーナス) または最大 (ペナルティ) になる組み合わせ数。
     const choices = bonusPenaltyDice >= 0 ? 10 - rank : rank + 1;
     const ways = choices ** diceCount - (choices - 1) ** diceCount;
     for (let roll = rank * 10 + 1; roll <= (rank + 1) * 10; roll++) {
@@ -57,7 +56,6 @@ export const calculateCthulhu7thOpposedRoll = (
   for (const [activeLevel, activeCount] of active.counts.entries()) {
     for (const [passiveLevel, passiveCount] of passive.counts.entries()) {
       const ways = activeCount * passiveCount;
-      // 同じ成功度なら技能値を比較する。双方失敗なら技能値によらず引き分け。
       const difference =
         activeLevel === passiveLevel && activeLevel > 0 ? activeTarget - passiveTarget : activeLevel - passiveLevel;
       if (difference > 0) win += ways;

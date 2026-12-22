@@ -24,7 +24,6 @@ export const useSimpleDiceInput = () => {
       setInput((prev) => ({ ...prev, count: clamp(prev.count + diff, SIMPLE_DICE_COUNT_RANGE) })),
     changeFaces: (faces: number) => setInput((prev) => ({ ...prev, faces: clamp(faces, SIMPLE_DICE_FACES_RANGE) })),
     rollInput: () => roll(input),
-    // プリセットを振ると入力にも反映し、個数や面数を変えれば別のダイスを振れることを示す。
     roll,
   };
 };

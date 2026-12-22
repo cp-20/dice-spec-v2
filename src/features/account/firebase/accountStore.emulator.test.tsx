@@ -25,7 +25,6 @@ beforeEach(() => {
   window.dataLayer = [];
 });
 
-// 初回のスナップショットを受け取った後、認証や別画面の登録が確定するまで画像の応答だけを保留する。
 const mountWithPendingAvatar = async () => {
   const pending = Promise.withResolvers<ServerResponse>();
   let requests = 0;
@@ -102,7 +101,6 @@ test('画像取得中の再接続で登録を重複させず、購読の停止�
   await disableNetwork(db);
   await enableNetwork(db);
   expect(await waitForSubscription('users/' + billing.uid())).toBeUndefined();
-  // 購読で新しい文書が届く前に、初期化のトランザクションがサーバーの登録を読み取る。
   await disableNetwork(db);
   try {
     await billing.seedUser({ name: '別画面の登録', plan: 'pro' });

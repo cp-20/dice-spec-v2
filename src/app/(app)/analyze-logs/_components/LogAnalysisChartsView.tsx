@@ -45,7 +45,6 @@ export const LogAnalysisChartsView: FC<LogAnalysisChartsViewProps> = ({ system, 
       }),
       evaluationChart: defineChart({
         ...commonChartOption,
-        // 横棒の長さが変わっても、矢印キーは上から評価名の順に移動する。
         focus: 'group-y',
         marks: [barX(evaluationRows, { x: 'count', y: 'label', fill: 'rgba(100, 116, 139, 0.5)', radius: 3 })],
         scales: {

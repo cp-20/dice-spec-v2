@@ -61,7 +61,6 @@ export const integrationCommands = (authUrl: string) =>
       if (blocked) await page.route(endpoint, (route) => route.abort('connectionfailed'));
       else await stopRouting(page);
     },
-    // Firestoreは接続したまま、対象のファイル操作だけをブラウザの通信層で切断する。
     async blockStorage({ page }, method, scope) {
       if (method === null) return stopRouting(page);
       await page.route(storageUrl, (route) => {
@@ -91,7 +90,6 @@ export const integrationCommands = (authUrl: string) =>
       heldRequests.get(page)?.release();
       await stopRouting(page);
     },
-    // ブラウザが開こうとした実際の投稿 URL だけを検査する。外部への通信は送信前に中断する。
     async blockSocialNavigation({ context }) {
       if (shareIntents.has(context)) return;
       const urls: string[] = [];
@@ -143,7 +141,6 @@ export const integrationCommands = (authUrl: string) =>
       });
     },
     async useAuthPopup({ iframe, page }, email?: string) {
-      // 既存の別タブを操作せず、SDKの初期化を経てこのクリックで開いた認証画面だけを待つ。
       const [popup] = await Promise.all([
         page.waitForEvent('popup', {
           predicate: (tab) => tab.url().startsWith(authUrl + '/emulator/auth/handler?'),

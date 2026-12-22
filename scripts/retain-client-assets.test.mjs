@@ -35,7 +35,6 @@ test('初回の旧JSと依存CSSを引き継ぎ、現役から外れた30日後�
   try {
     const old = {
       urls: [`http://127.0.0.1:${server.address().port}`],
-      // ビルド済みWorkerと同じ形式の一覧を使い、実際のHTTP取得・ハッシュ計算を通す。
       modules: [
         {
           name: './vinext-client-assets.js',
@@ -70,7 +69,6 @@ test('初回の旧JSと依存CSSを引き継ぎ、現役から外れた30日後�
     expect(history(first.module).current).not.toHaveProperty('/_next/static/chunks/dialog-new.js.map');
     expect(first.module.name).toBe(retentionModuleName);
 
-    // 以後のデプロイはバージョンURLも元ファイルも不要で、保存した一覧だけを再利用する。
     const next = file('/_next/static/chunks/dialog-next.js', 'export const version = "next";');
     const second = await retainClientAssets(version(first.module), next, 79 * day);
     expect(second.manifest['/_next/static/chunks/dialog-old.js']).toEqual(

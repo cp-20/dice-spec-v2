@@ -662,7 +662,6 @@ describe('Firebase セキュリティルール', () => {
     });
 
     describe('プラン変更後', () => {
-      // 課金サーバーは users.plan だけを書き換えるため、変更前に保存した解析の owner.plan は古いまま残る。
       beforeEach(async () => {
         await emulator.seedFirestore(seedUser('user_1', { plan: 'pro' }));
       });

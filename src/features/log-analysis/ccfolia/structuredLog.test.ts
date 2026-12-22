@@ -31,7 +31,6 @@ test('別ファイルで同じ発言が繰り返されると最大回数を残�
       (sources) => {
         const expected: StructuredLog[] = [];
         for (const file of sources) {
-          // 既に出力した発言とファイルの先頭から順に1対1で突き合わせる。
           const remaining = [...expected];
           for (const row of file) {
             const match = remaining.findIndex(

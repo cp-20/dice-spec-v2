@@ -26,7 +26,6 @@ const collapseSmallTail = (result: DistributionResult): DistributionResult => {
     tailStartIndex = i;
   }
 
-  // 1行しかない場合は合算せず、正確な出目を表示する。
   if (result.rows.length - tailStartIndex < 2) return result;
 
   const label = `${result.rows[tailStartIndex].label}以上`;

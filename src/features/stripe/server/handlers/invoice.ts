@@ -72,7 +72,6 @@ const loadSubscriptionContext = async (
   try {
     subscription = await getSubscriptionById(subscriptionId);
   } catch (error) {
-    // 存在しない契約だけを警告で終え、認証や通信の障害時は再送できるようにする。
     const missing = isMissingStripeResource(await getStripeClient(), error);
     return {
       ok: false,

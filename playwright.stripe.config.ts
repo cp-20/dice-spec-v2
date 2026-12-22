@@ -1,6 +1,5 @@
 import { defineConfig } from '@playwright/test';
 
-// テストのワーカーとアプリサーバーの両方で Sandbox 専用の接続先を選ぶ。
 process.env.STRIPE_E2E = 'true';
 const { base } = await import('./playwright.config');
 const webServer = base.webServer;

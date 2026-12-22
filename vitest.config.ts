@@ -12,7 +12,6 @@ import { suites } from './vitest.projects.ts';
 import unit from './vitest.unit.ts';
 
 const clientTestEnv = firebaseTestEnv(integrationProjectId);
-// Node.js 専用 API をブラウザへ持ち込まないよう、本番の vinext と同じ変換を使う。
 const vinextClient = vinext().filter(
   (plugin) => plugin && typeof plugin === 'object' && 'name' in plugin && plugin.name === 'vinext:async-hooks-stub',
 );
@@ -99,7 +98,6 @@ export default defineConfig({
         },
       },
       {
-        // ブラウザでは Node の環境変数を公開せず、ビルドと同じ静的置換でテスト用の値だけを渡す。
         plugins: [...vinextClient, sentryEmulator()],
         define: { 'process.env': { NODE_ENV: 'test', SENTRY_RELEASE: 'test-release' } },
         optimizeDeps: {
@@ -134,7 +132,6 @@ export default defineConfig({
         },
       },
       {
-        // 管理用 CLI はブラウザのキャッシュや DOM を使わず、Node.js の HTTP 実装で実行する。
         test: {
           ...suites.maintenance,
           setupFiles: ['./src/test/firebaseProject.ts'],
@@ -142,7 +139,6 @@ export default defineConfig({
         },
       },
       {
-        // Rules テストは DOM を必要とせず、Firebase SDK の Node 向け通信を使う。
         test: suites.rules,
       },
     ],

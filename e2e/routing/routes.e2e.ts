@@ -76,7 +76,6 @@ for (const prefix of ['', '/en']) {
 
 test('アプリ内遷移で未知のパスに移動した後もトップへ復帰できる', async ({ page }) => {
   await page.goto('/dice');
-  // Next.js が公開するルーターで、document navigation を経由せずに遷移する。
   await page.evaluate(() => {
     const appWindow = window as typeof window & { next: { router: { push: (href: string) => void } } };
     appWindow.next.router.push('/xx/dice');

@@ -33,7 +33,6 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
     await page.goto('/profile');
     const currentPlan = page.getByText('現在のプラン').locator('..');
     await expect(currentPlan.getByText('フリー', { exact: true })).toBeVisible();
-    // 実際の Stripe イベントを CLI が転送する。署名や API 応答をテストで作らない。
     subscription = await stripe.subscriptions.create({
       customer: customer.id,
       items: [{ price: price.id }],
@@ -49,7 +48,6 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
     await page.reload();
     await expect(page.getByRole('button', { name: 'サブスクリプション管理' })).toBeVisible();
 
-    // 署名のないリクエストで解約できず、既存の契約状態も維持される。
     const forged = await request.post('/api/stripe/webhook', {
       data: { type: 'customer.subscription.deleted', data: { object: subscription } },
     });
@@ -73,7 +71,6 @@ test('Sandbox の契約・解約が Webhook と Firestore を通って画面に�
     await page.reload();
     await expect(currentPlan.getByText('フリー', { exact: true })).toBeVisible();
   } finally {
-    // 顧客削除で途中失敗時も契約を終了する。価格・商品はアーカイブする。
     await stripe.customers.del(customer.id);
     if (price) {
       await stripe.products.update(typeof price.product === 'string' ? price.product : price.product.id, {

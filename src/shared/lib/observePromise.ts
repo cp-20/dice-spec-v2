@@ -1,4 +1,3 @@
-// 画面や利用者が変わったら前の処理の成功・失敗を通知せず、開始済みの購読も解除する。
 export const observePromise = <T>(
   source: Promise<T>,
   onReady: (value: T) => void | (() => void),

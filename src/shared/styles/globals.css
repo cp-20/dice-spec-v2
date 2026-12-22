@@ -249,7 +249,6 @@
 }
 
 @theme {
-  /* --breakpoint-*: initial; */
   --breakpoint-sm: 480px;
   --breakpoint-md: 720px;
   --breakpoint-lg: 1080px;
@@ -287,7 +286,6 @@
 
 @layer components {
   @media (prefers-reduced-motion: no-preference) {
-    /* 入力先を動かさず、初めて表示するときだけ面全体を見せる。 */
     .menu-fade {
       transition: opacity 100ms var(--ease-out-quint);
     }
@@ -319,14 +317,7 @@
   }
 }
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
+/* Tailwind CSS v4 の枠線の既定色は文字色なので、色を指定していない枠線が濃くなる。 */
 @layer base {
   *,
   ::after,
@@ -367,7 +358,6 @@
     @apply border-border;
   }
 
-  /* アプリは本文内、記事などはページ全体がスクロールする。二重に余白を取らない。 */
   html:not(:has([data-page-scroll])),
   [data-page-scroll] {
     scrollbar-gutter: stable;
@@ -376,7 +366,6 @@
   body {
     @apply bg-background text-foreground;
 
-    /* 日本語を文節の区切りで改行し、収まらない長い文節だけ途中で折り返す */
     word-break: auto-phrase;
     overflow-wrap: break-word;
   }

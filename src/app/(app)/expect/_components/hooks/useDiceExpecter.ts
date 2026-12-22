@@ -12,7 +12,6 @@ const calculationAtom = atom((get) => {
   return { command, result: command ? diceExpecter(command) : null };
 });
 
-// ボタン、Enter、入力例、自動計算のすべてで同じ式を記録し、結果と一緒に確定する。
 const calculateAtom = atom(null, (get, set, example?: string) => {
   if (example !== undefined) set(commandAtom, example);
   const command = get(commandAtom);

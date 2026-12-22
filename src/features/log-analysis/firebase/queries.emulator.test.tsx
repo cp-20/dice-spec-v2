@@ -52,7 +52,6 @@ test('公開だけを指定順に取り出し、重なりなく次ページへ�
   expect(result.current.hasMore).toBe(true);
   act(() => result.current.loadMore());
   await waitFor(() => expect(ids(result.current.analyses)).toEqual(['f', 'b', 'c', 'a']));
-  // 最終ページが満杯のときは、次の空ページまで取得して終端と確定する。
   act(() => result.current.loadMore());
   await waitFor(() => expect(result.current.hasMore).toBe(false));
   await firebase.remove('analyses/f');

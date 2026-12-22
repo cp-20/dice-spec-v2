@@ -36,7 +36,6 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
           title: 'フィードバックを送信しました！',
         });
         sendGoogleAnalyticsEvent('submit_feedback');
-        // 送信中に閉じて開き直した別のダイアログを閉じない。
         if (form.isConnected) {
           form.reset();
           setFeedback('');

@@ -55,7 +55,6 @@ export async function* migrateAnalysisImages({ target, apply }: Options, pageSiz
     if (!apply) return existing ? '旧画像の削除候補' : '移行候補';
 
     if (!existing) {
-      // 一覧の取得後に更新された画像や、新しい画面が先に保存した画像を上書きしない。
       const conditions = new URLSearchParams({
         ifGenerationMatch: '0',
         ifSourceGenerationMatch: file.generation,
@@ -73,7 +72,6 @@ export async function* migrateAnalysisImages({ target, apply }: Options, pageSiz
       });
       if (!matches(await response.json())) throw new Error(`コピー後の画像を照合できませんでした (${file.name})`);
     }
-    // コピー直後に中断した場合も、内容と公開範囲が一致したときだけ旧画像の削除から再開する。
     await remove(file);
     return '移行済み';
   };

@@ -200,7 +200,6 @@ test('失敗時は入力を残し、履歴を更新せず、効果音は判定�
   command('invalid');
   expect(roll().disabled).toBe(true);
   expect(screen.getByText('コマンドの形式が不正です')).toBeTruthy();
-  // ボタンを通らずフォームを送信しても入力と履歴を変更しない。
   act(() => input().form!.requestSubmit());
   expect(input().value).toBe('invalid');
   expect(localStorage.getItem('quick-input-items')).toBe(old);
@@ -453,7 +452,6 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
       result.current.diceRoll('1D1+' + i);
     }
   });
-  // 別の出力欄が更新されても位置を失わず、新しいロールが来たら先頭を見せる。
   const output = within(advanced.container).getByRole('region', { name: '出力' });
   output.style.cssText = 'height: 120px; overflow-y: auto;';
   output.scrollTop = output.scrollHeight;

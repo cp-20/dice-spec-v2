@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/app';
 
-// URLが変わらない場合も、履歴移動が取り消されるまで待つ。
 const traverse = (page: Page, direction: 'back' | 'forward') =>
   page.evaluate(async (direction) => {
     try {

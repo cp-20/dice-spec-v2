@@ -17,7 +17,6 @@ import { LogTabSelect } from './_components/LogTabSelect';
 import { decodeOgImageId } from './_components/og';
 import { UploadLogFileButton } from './_components/UploadLogFileButton';
 
-// 新規の共有では画像IDだけを受け取り、発行済みのStorage URLも引き続き解決する。
 const getOgImageUrl = (ogp: string | string[] | undefined) => {
   if (typeof ogp !== 'string') return undefined;
 
