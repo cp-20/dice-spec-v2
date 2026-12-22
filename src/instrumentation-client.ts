@@ -17,7 +17,5 @@ window.addEventListener('unhandledrejection', (event) => {
 type RouterTransitionArgs = Parameters<(typeof import('@sentry/nextjs'))['captureRouterTransitionStart']>;
 
 export const onRouterTransitionStart = (...args: RouterTransitionArgs) => {
-  void getSentry()
-    .then((Sentry) => Sentry?.captureRouterTransitionStart(...args))
-    .catch(console.error);
+  void getSentry().then((Sentry) => Sentry?.captureRouterTransitionStart(...args));
 };

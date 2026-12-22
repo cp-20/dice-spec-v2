@@ -7,7 +7,8 @@ export const ServiceWorkerRegistration = () => {
   useEffect(() => {
     /* v8 ignore if -- @preserve 本番ビルドの登録とオフラインでの再読み込みはe2e/offline.e2e.tsで検証する。 */
     if (process.env.NODE_ENV === 'production') {
-      void navigator.serviceWorker?.register('/sw.js').catch(console.error);
+      // 登録を拒む設定のブラウザでも、オフラインで使えないだけなので報告しない。
+      void navigator.serviceWorker?.register('/sw.js').catch(() => {});
     }
   }, []);
 

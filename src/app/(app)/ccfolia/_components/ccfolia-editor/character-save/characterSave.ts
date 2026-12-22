@@ -156,7 +156,6 @@ export const saveCharacterAtom = atom(
           variant: 'destructive',
         });
       } else {
-        console.error('Failed to save CCFOLIA character', saveError);
         captureClientException(saveError);
         toast({
           title: 'キャラクターを保存できませんでした',

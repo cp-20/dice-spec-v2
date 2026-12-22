@@ -46,7 +46,6 @@ export const GameSystemRequestForm = ({
           variant: 'default',
         });
       } catch (err) {
-        console.error(err);
         captureClientException(err);
         toast({
           title: 'リクエストの送信に失敗しました',

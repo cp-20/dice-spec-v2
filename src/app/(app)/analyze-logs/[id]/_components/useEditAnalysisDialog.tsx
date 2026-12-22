@@ -82,7 +82,6 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
       }
       return problems;
     } catch (error) {
-      console.error(error);
       captureClientException(error);
       notifyOwner({
         title: retryFiles ? '保存済みの設定を取得できませんでした' : '解析結果を更新できませんでした',

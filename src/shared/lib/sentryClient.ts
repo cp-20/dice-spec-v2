@@ -106,6 +106,7 @@ export const createSentryClient = (dsn: string | undefined, appScripts = '/_next
     });
   };
   const captureClientException = (error: unknown) => {
+    console.error(error);
     if (!shouldReportClientException(error)) return;
     // SDK の読み込みは非同期なので、stack のない例外は捕捉用 Promise の中でまとめて分類される。
     const syntheticException = new Error();

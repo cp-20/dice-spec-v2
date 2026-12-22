@@ -16,9 +16,9 @@ import { imagetools } from 'vite-imagetools';
 import svgr from 'vite-plugin-svgr';
 
 import { bcdicePlugins } from './scripts/bcdice-vite.ts';
-import { buildEnv, clientEnv, testEnv } from './src/shared/lib/env.ts';
+import { clientEnv, testEnv } from './src/shared/lib/env.ts';
 
-const sentryAuthToken = testEnv?.emulators ? undefined : buildEnv.sentryAuthToken;
+const sentryAuthToken = testEnv?.emulators ? undefined : process.env.SENTRY_AUTH_TOKEN;
 const release = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 // Workers の nodejs_compat で gRPC 版が選ばれないよう、アプリのバンドルにだけ Web 版を指定する。
@@ -92,7 +92,7 @@ export default defineConfig({
       authToken: sentryAuthToken,
       release: { name: release, inject: false },
       telemetry: false,
-      silent: !buildEnv.ci,
+      silent: !process.env.CI,
       sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map', '.cloudflare/output/**/*.map'] },
       bundleSizeOptimizations: { excludeDebugStatements: true },
     }),

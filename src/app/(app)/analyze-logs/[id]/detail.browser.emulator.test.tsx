@@ -12,10 +12,10 @@ import { uploadAnalysisRecordsToStorage } from '@/features/log-analysis/firebase
 import { parseAnalysisDocument } from '@/features/log-analysis/firebase/schema';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
+import { storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
-import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { analysisResults, savedAnalysis, messages } from '@/test/analysis';
 import { click, expectNotice, selectOption } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';

@@ -97,7 +97,6 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
       if (!form.current || !isCurrentUser()) return;
       // 複数バッチで一部だけ成功した場合は、保存済みと同じ名前でも再試行できる。
       setSave({ status: 'failed', name });
-      console.error('Failed to save profile', err);
       captureClientException(err);
       toast({
         title: 'エラーが発生しました',

@@ -101,7 +101,6 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
         if (button.isConnected) router.push(`/analyze-logs/${analysisId}`);
         return true;
       } catch (err) {
-        console.error(err);
         captureClientException(err);
         if (button.isConnected) {
           toast({

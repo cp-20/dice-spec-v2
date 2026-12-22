@@ -6,17 +6,17 @@ import {
 } from 'firebase-rest-firestore';
 import * as v from 'valibot';
 
-import { clientEnv, runtimeEnv, testEnv } from '@/shared/lib/env';
+import { clientEnv, testEnv } from '@/shared/lib/env';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+
+import { serverEnv } from './env';
 
 export const getFirestoreConfig = (): FirestoreConfig => {
   if (testEnv?.emulators) {
     // 管理用プロキシの設定漏れで実サービスに接続せず、クライアントと同じプロジェクトを使う。
-    const emulatorHost = runtimeEnv.firebase.emulatorHost;
-    if (!emulatorHost) throw new Error('Missing FIRESTORE_EMULATOR_HOST');
+    const emulator = new URL(`http://${serverEnv('FIRESTORE_EMULATOR_HOST')}`);
     const projectId = clientEnv.firebaseProjectId;
     if (!projectId.startsWith('demo-')) throw new Error('Emulator requires a demo project');
-    const emulator = new URL(`http://${emulatorHost}`);
     return {
       projectId,
       databaseId: clientEnv.firebaseFirestoreDatabaseId,
@@ -29,16 +29,11 @@ export const getFirestoreConfig = (): FirestoreConfig => {
     };
   }
 
-  const { projectId, firestoreDatabaseId: databaseId, clientEmail, privateKey } = runtimeEnv.firebase;
-  if (!clientEmail || !privateKey) {
-    throw new Error('Missing Firestore REST configuration in environment variables');
-  }
-
   return {
-    projectId,
-    databaseId,
-    clientEmail,
-    privateKey: privateKey.replace(/\\n/g, '\n'),
+    projectId: serverEnv('FIREBASE_PROJECT_ID'),
+    databaseId: serverEnv('FIREBASE_FIRESTORE_DATABASE_ID'),
+    clientEmail: serverEnv('FIREBASE_CLIENT_EMAIL'),
+    privateKey: serverEnv('FIREBASE_PRIVATE_KEY').replace(/\\n/g, '\n'),
   };
 };
 

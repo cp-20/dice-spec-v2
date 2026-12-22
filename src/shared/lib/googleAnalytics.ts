@@ -27,7 +27,6 @@ export const sendGoogleAnalyticsEvent = (event: string, input: EventInput = {}) 
     window.gtag('event', event, getEventParameters(input));
     return true;
   } catch (error) {
-    console.error('Failed to send Google Analytics event:', error);
     captureClientException(error);
     return false;
   }

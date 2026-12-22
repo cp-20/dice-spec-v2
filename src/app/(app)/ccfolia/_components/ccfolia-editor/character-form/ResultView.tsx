@@ -22,7 +22,6 @@ export const ResultView: FC<ResultViewProps> = ({ formResult }) => {
     try {
       await navigator.clipboard.writeText(formResult);
     } catch (copyError) {
-      console.error('Failed to copy CCFOLIA result', copyError);
       captureClientException(copyError);
       toast({ title: 'クリップボードへのコピーに失敗しました', variant: 'destructive' });
       return;

@@ -38,7 +38,6 @@ export const subscribeToAccount = (
         try {
           avatarUrl = await uploadAvatarFromUrlToStorage(getFirebaseStorage(), authUser.uid, authUser.photoURL);
         } catch (err) {
-          console.error('Failed to upload Google avatar to Storage:', err);
           // 取得できない外部アイコンは初期アイコンへ戻し、アカウント作成は続ける。
           if (!(err instanceof AvatarPreparationError && err.code === 'INVALID_IMAGE')) captureClientException(err);
         }
@@ -70,7 +69,6 @@ export const subscribeToAccount = (
       if (created && isCurrent()) sendGoogleAnalyticsEvent('sign_up', { method: 'Google' });
     } catch (error) {
       if (!isCurrent()) return;
-      console.error('Failed to create user document:', error);
       captureClientException(error);
       toast({
         title: 'ログインに失敗しました',
@@ -81,7 +79,6 @@ export const subscribeToAccount = (
       try {
         await signOutWithGuard(auth);
       } catch (signOutError) {
-        console.error('Failed to sign out after user document creation failure:', signOutError);
         captureClientException(signOutError);
       }
 
@@ -114,10 +111,7 @@ export const subscribeToAccount = (
       const data = parsed.output;
 
       if (data.stripeCustomerId === '') {
-        createCustomer().catch((error) => {
-          console.error('Failed to create Stripe customer:', error);
-          captureClientException(error);
-        });
+        createCustomer().catch(captureClientException);
       }
 
       publish(data);

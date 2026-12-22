@@ -49,7 +49,6 @@ export const useShareAnalysisResultImage = () => {
           onCompleted();
         } catch (err) {
           sendGoogleAnalyticsEvent('shareImageFailed');
-          console.error(err);
           captureClientException(err);
 
           toast({

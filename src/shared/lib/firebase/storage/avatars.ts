@@ -1,8 +1,8 @@
 import { deleteObject, type FirebaseStorage, getDownloadURL, ref } from 'firebase/storage';
 import { nanoid } from 'nanoid';
 
+import { storageObjectUrl } from '../publicUrl';
 import { storagePaths } from './paths';
-import { storageObjectUrl } from './publicUrl';
 import { uploadBufferToStorage } from './upload';
 
 const AVATAR_MAX_BYTES = 1 * 1024 * 1024;

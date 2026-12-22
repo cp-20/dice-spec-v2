@@ -3,9 +3,9 @@ import type { NextPage } from 'next';
 
 import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
 import { PageTitle } from '@/app/(app)/_components/PageTitle';
-import { mixedEnv } from '@/shared/lib/env';
+import { clientEnv } from '@/shared/lib/env';
+import { storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
 import { SHARED_IMAGE_SCOPES, storagePaths } from '@/shared/lib/firebase/storage/paths';
-import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 import { AnalyzeLogsErrorAlert } from './_components/AnalyzeLogsErrorAlert';
@@ -21,7 +21,7 @@ import { UploadLogFileButton } from './_components/UploadLogFileButton';
 const getOgImageUrl = (ogp: string | string[] | undefined) => {
   if (typeof ogp !== 'string') return undefined;
 
-  const legacyPrefix = `https://firebasestorage.googleapis.com/v0/b/${mixedEnv.firebaseStorageBucket}/o/`;
+  const legacyPrefix = `https://firebasestorage.googleapis.com/v0/b/${clientEnv.firebaseStorageBucket}/o/`;
   if (ogp.startsWith(legacyPrefix) && ogp.length > legacyPrefix.length) return ogp;
 
   const decodedId = decodeOgImageId(ogp);

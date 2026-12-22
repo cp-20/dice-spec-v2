@@ -1,9 +1,8 @@
 import * as v from 'valibot';
 
-import { mixedEnv } from '@/shared/lib/env';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
+import { firestoreDocumentUrl, storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
-import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 import AnalyzeLogDetailPageClient from './_components/AnalyzeLogDetailPageClient';
@@ -15,7 +14,7 @@ const getAnalysisOgpUrl = async (analysisId: string) => {
     // 未生成・非公開のときは既定の画像を使う。本文の表示を長時間待たせない。
     const options = { cache: 'no-store', signal: AbortSignal.timeout(3000) } as const;
     // 公開・限定公開の解析だけを匿名で読み、画像の所有者を解析本体から決める。
-    const document = `${mixedEnv.firestoreDocumentsUrl}/${FIREBASE_COLLECTIONS.analyses}/${encodeURIComponent(analysisId)}`;
+    const document = firestoreDocumentUrl(`${FIREBASE_COLLECTIONS.analyses}/${encodeURIComponent(analysisId)}`);
     const analysis = await fetch(`${document}?mask.fieldPaths=ownerUid`, options);
     if (!analysis.ok) {
       await analysis.body?.cancel();
@@ -28,6 +27,7 @@ const getAnalysisOgpUrl = async (analysisId: string) => {
     await response.body?.cancel();
     return response.ok ? `${url}?alt=media` : undefined;
   } catch (error) {
+    // oxlint-disable-next-line no-console -- 既定の画像で代替できる一時的な失敗なので、Workersのログにだけ残す。
     console.error(error);
     return undefined;
   }

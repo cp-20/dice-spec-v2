@@ -17,8 +17,7 @@ process.env = {
   NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'false',
   NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: 'G-TEST',
 };
-const { testEnv, buildEnv } = await import('@/shared/lib/env');
-const mode = buildEnv.nodeEnv;
+const { testEnv } = await import('@/shared/lib/env');
 
 // 環境の判定後は、Vitestが変換したJSXと同じ開発用のReactランタイムを使う。
 process.env = { ...process.env, NODE_ENV: previous.NODE_ENV };
@@ -28,7 +27,6 @@ const { getFirebaseFirestore } = await import('@/shared/lib/firebase/firestore')
 const { getFirebaseStorage } = await import('@/shared/lib/firebase/storage/client');
 
 test('エミュレータを使わない本番ではテスト設定を公開せず、計測IDを指定してスクリプトを先読みする', () => {
-  expect(mode).toBe('production');
   expect(testEnv).toBeUndefined();
   const html = renderToStaticMarkup(createElement(RootLayout, null, '本文'));
   expect(html).toContain('https://www.googletagmanager.com/gtag/js?id=G-TEST');

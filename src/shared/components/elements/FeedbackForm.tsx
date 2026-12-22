@@ -43,7 +43,6 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
           onSubmitted?.();
         }
       } catch (err) {
-        console.error('Failed to send feedback', err);
         captureClientException(err);
         toast({
           title: 'フィードバックの送信に失敗しました',

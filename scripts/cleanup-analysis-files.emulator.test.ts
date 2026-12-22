@@ -2,9 +2,9 @@ import { channel } from 'node:diagnostics_channel';
 
 import { getBytes, getMetadata, ref, uploadString } from 'firebase/storage';
 
+import { storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { analysisFilePrefixes, storagePaths } from '@/shared/lib/firebase/storage/paths';
-import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
 import { openAnalysisFiles, parseArguments } from './analysis-file-store';

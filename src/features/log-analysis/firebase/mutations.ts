@@ -16,6 +16,7 @@ import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
+import { captureClientException } from '@/shared/lib/sentryClient';
 
 import {
   deleteAnalysisOgImageFromStorage,
@@ -175,7 +176,7 @@ export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
       ownerUid: payload.ownerUid,
       visibilityLevel: payload.visibilityLevel,
       allCharacterResult,
-    }).catch((error) => console.error('Failed to sync analysis OG image', error));
+    }).catch(captureClientException);
 
     invalidatePublicAnalysesCache();
 
@@ -214,12 +215,12 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
       if (isMissingAnalysisFile(records.reason)) {
         if (canReadAnalysisRecords(saved)) issues.push('missingRecords');
       } else {
-        console.error('Failed to sync analysis records', records.reason);
+        captureClientException(records.reason);
         issues.push('records');
       }
     }
     if (image.status === 'rejected') {
-      console.error('Failed to sync analysis OG image', image.reason);
+      captureClientException(image.reason);
       issues.push('image');
     }
     return issues;
@@ -260,7 +261,7 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
     } catch (error) {
       if (!ownerUid) throw error;
       // 最新の設定を確認できないまま、保存済みの設定より広く公開し続けない。
-      console.error('Failed to confirm analysis file settings', error);
+      captureClientException(error);
       await closeAnalysisFiles(storage, ownerUid, id);
       return ['records', 'image'];
     }

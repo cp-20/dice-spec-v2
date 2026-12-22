@@ -4,12 +4,12 @@ import { defineMiddleware } from 'hono/handler';
 import { HTTPException } from 'hono/http-exception';
 
 import { checkoutRequestSchema, checkoutStatusRequestSchema, portalRequestSchema } from '@/features/stripe/contract';
-import { runtimeEnv } from '@/shared/lib/env';
 
 import { getAuthenticatedUser, type getBillingIdentity } from './auth';
 import { getUserById, updateUserById } from './billingStore';
 import { checkoutLink, readCheckoutStatus } from './checkoutStatus';
 import { getPriceId, getStripeClient } from './clients';
+import { serverEnv } from './env';
 import { StripeWebhookHandlerError } from './handlers/types';
 import { scheduleStripeLog } from './logger';
 import { appendEventContext, constructStripeEvent, processStripeEvent } from './webhook';
@@ -73,8 +73,8 @@ export const stripeApp = new Hono()
         customer: customerId,
         line_items: [{ price: getPriceId(payload.interval), quantity: 1 }],
         integration_identifier: 'dicespec_pro_fdqshezy',
-        success_url: `${runtimeEnv.appOrigin}/profile?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${runtimeEnv.appOrigin}/profile`,
+        success_url: `${serverEnv('APP_ORIGIN')}/profile?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${serverEnv('APP_ORIGIN')}/profile`,
         client_reference_id: user.uid,
         allow_promotion_codes: true,
         metadata,
@@ -101,7 +101,7 @@ export const stripeApp = new Hono()
         await getStripeClient()
       ).billingPortal.sessions.create({
         customer: customerId,
-        return_url: `${runtimeEnv.appOrigin}/profile`,
+        return_url: `${serverEnv('APP_ORIGIN')}/profile`,
       });
       return c.json({ url: session.url });
     },
@@ -127,7 +127,6 @@ export const stripeApp = new Hono()
       return c.json({ received: true });
     } catch (error) {
       if (!(error instanceof StripeWebhookHandlerError)) {
-        console.error('Error processing webhook:', error);
         scheduleStripeLog({
           level: 'error',
           eventType: 'webhook',

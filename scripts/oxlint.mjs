@@ -107,12 +107,7 @@ const appRouter = {
           if (/^next\/(?:router|head|document|app)$/.test(id)) {
             context.report({ node, message: 'App Routerのナビゲーション、メタデータ、レイアウトを使ってください。' });
           }
-          if (
-            client &&
-            (/(?:^|\/)server(?:\/|$)/.test(id) ||
-              id === 'next/headers' ||
-              (id.endsWith('/env') && node.specifiers.some((s) => s.imported?.name === 'runtimeEnv')))
-          ) {
+          if (client && (/(?:^|\/)server(?:\/|$)/.test(id) || id === 'next/headers')) {
             context.report({ node, message: 'サーバー用の処理はクライアント境界の外側で実行してください。' });
           }
         }
