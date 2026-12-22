@@ -22,7 +22,7 @@ const BlogTopPage = () => {
       <h1 className="text-3xl font-bold mb-4">ブログトップ</h1>
 
       <div className="space-y-16">
-        {contents.map((category) => (
+        {contents.map((category, section) => (
           <div key={category.category}>
             <h2 className="text-xl font-bold mb-1">
               <CustomLink
@@ -38,8 +38,13 @@ const BlogTopPage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               {category.articles
                 .filter((article) => article.isPublished)
-                .map((article) => (
-                  <BlogCard key={article.slug} category={category.category} article={article} />
+                .map((article, index) => (
+                  <BlogCard
+                    key={article.slug}
+                    category={category.category}
+                    article={article}
+                    priority={section === 0 && index === 0}
+                  />
                 ))}
             </div>
           </div>

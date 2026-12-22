@@ -36,8 +36,8 @@ const CategoryPage = async ({ params }: { params: Promise<Params> }) => {
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
         {currentCategory.articles
           .filter((article) => article.isPublished)
-          .map((article) => (
-            <BlogCard key={article.slug} category={category} article={article} />
+          .map((article, index) => (
+            <BlogCard key={article.slug} category={category} article={article} priority={index === 0} />
           ))}
       </div>
     </div>
