@@ -56,7 +56,7 @@ const readSaved = callOf(
     context.report({
       node,
       message:
-        '同じ文書を購読している間は、getDocFromServerでも通信せずに購読側の古い内容を返します。保存結果はfirebase.read()で確かめてください。',
+        '同じ文書を購読している間は、getDocFromServerでも通信せずに購読側の古い内容を返します。最新の内容による判断はrunTransactionで、テストの確認はfirebase.read()で読んでください。',
     });
   },
 );

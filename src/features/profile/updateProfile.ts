@@ -35,6 +35,7 @@ export const updateProfile = async (firestore: Firestore, uid: string, changes: 
     // 解析の追加・削除でも users が更新される。競合時は最新のプロフィールと同期対象を一緒に読み直す。
     const snapshot = await transaction.get(userRef);
     const me = v.parse(userDocumentSchema, snapshot.data());
+    // oxlint-disable-next-line dice/read-saved -- トランザクションではクエリを読めない。同じクエリを購読する一覧とは画面が分かれている。
     const analyses = await getDocsFromServer(
       query(collection(firestore, FIREBASE_COLLECTIONS.analyses), where('ownerUid', '==', uid)),
     );

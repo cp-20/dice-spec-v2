@@ -16,7 +16,7 @@ declare module 'vitest/browser' {
     ): Promise<void>;
     holdRequests(
       method: 'POST' | 'PATCH' | 'DELETE',
-      path: ':batchGet' | 'analysis-records%2F' | 'avatars%2F',
+      path: ':batchGet' | 'analysis-records%2F' | 'analysis-og-images%2F' | 'avatars%2F',
     ): Promise<void>;
     countHeldRequests(): Promise<number>;
     releaseRequests(): Promise<void>;

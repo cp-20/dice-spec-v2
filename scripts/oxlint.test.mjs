@@ -54,10 +54,12 @@ test('実際のLint設定で状態の二重管理、サーバー境界の逸脱�
     file('server.ts', "'use client'; import { read } from '@/features/account/server/read'; export { read };");
     file('account.ts', "import { signOut as exit } from 'firebase/auth'; export { exit };");
     file('excluded.ts', '/* v8 ignore file */\nexport const value = 1;');
-    file(
-      'saved.test.ts',
-      "import { getDocFromServer as load } from 'firebase/firestore'; export const read = (ref) => load(ref);",
-    );
+    for (const name of ['saved.ts', 'saved.test.ts']) {
+      file(
+        name,
+        "import { getDocFromServer as load } from 'firebase/firestore'; export const read = (ref) => load(ref);",
+      );
+    }
     file('broad.tsx', 'export const card = <div className="p-4 hover:transition-all" />;');
     file('motion.ts', "export const tab = 'motion-safe:before:transition-transform before:duration-200';");
     file('color.ts', "export const item = 'transition-colors duration-100 motion-safe:before:transition-transform';");
@@ -101,6 +103,7 @@ test('実際のLint設定で状態の二重管理、サーバー境界の逸脱�
       ['panel.tsx', 'dice(app-router)'],
       ['panel.tsx', 'dice(explain-ignore)'],
       ['saved.test.ts', 'dice(read-saved)'],
+      ['saved.ts', 'dice(read-saved)'],
       ['server.ts', 'dice(app-router)'],
     ]);
   } finally {

@@ -38,6 +38,7 @@ const parsePage = (snapshot: QuerySnapshot) => ({
 });
 
 export const getNextPage = async (uid: string, cursor: QueryDocumentSnapshot) =>
+  // oxlint-disable-next-line dice/read-saved -- 一覧の表示にだけ使う。
   parsePage(await getDocs(page(uid, cursor)));
 
 export const watchFirstPage = (

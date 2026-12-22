@@ -463,15 +463,29 @@ test('編集中に本体が破損したら保存と再反映を止め、入力�
   expect(await firebase.storagePaths('analysis-og-images')).toEqual([]);
 });
 
-test('再読み込み後のファイル再反映では、別端末が変更した最新の公開設定を使い本体を上書きしない', async () => {
+const fileSettings = async () => {
+  const storage = getFirebaseStorage();
+  const [records, image] = await Promise.all([
+    getMetadata(ref(storage, storagePaths.getAnalysisRecordsPath(firebase.uid(), id))),
+    getMetadata(ref(storage, storagePaths.getAnalysisOgImagePath(firebase.uid(), id))),
+  ]);
+  return { records: records.customMetadata, image: image.customMetadata };
+};
+const closedFiles = {
+  records: { visibilityLevel: 'private', showRecordDetails: 'false' },
+  image: { visibilityLevel: 'private' },
+};
+
+test('別の端末で非公開にした直後の再反映は、画面が古くても最新の設定を使い本体を上書きしない', async () => {
   await seed(true);
   mount();
   fireEvent.click(await screen.findByRole('button', { name: '編集' }));
-  const analysis = doc(getFirebaseFirestore(), 'analyses', id);
-  await act(async () =>
-    updateDoc(analysis, { title: '別の端末で変更', visibilityLevel: 'private', showRecordDetails: false }),
-  );
   fireEvent.click(screen.getByText('保存した公開設定がファイルに反映されない場合'));
+  firebase.updateUnnoticed('analyses/' + id, {
+    title: '別の端末で変更',
+    visibilityLevel: 'private',
+    showRecordDetails: false,
+  });
   fireEvent.click(button('ファイルへの反映を再試行'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await firebase.read('analyses/' + id)).toMatchObject({
@@ -479,14 +493,48 @@ test('再読み込み後のファイル再反映では、別端末が変更し�
     visibilityLevel: 'private',
     showRecordDetails: false,
   });
-  const storage = getFirebaseStorage();
-  const records = ref(storage, storagePaths.getAnalysisRecordsPath(firebase.uid(), id));
-  expect((await getMetadata(records)).customMetadata).toMatchObject({
-    visibilityLevel: 'private',
-    showRecordDetails: 'false',
-  });
-  const image = ref(storage, storagePaths.getAnalysisOgImagePath(firebase.uid(), id));
-  expect((await getMetadata(image)).customMetadata?.visibilityLevel).toBe('private');
+  expect(await fileSettings()).toMatchObject(closedFiles);
+});
+
+test.each(['保存', 'ファイルへの反映を再試行'])(
+  '「%s」の反映中に別の端末が非公開にしたら、原文と画像を非公開に揃え直す',
+  async (name) => {
+    await seed(name !== '保存');
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: '編集' }));
+    if (name === '保存') {
+      fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: '改題' } });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する' }));
+    } else {
+      fireEvent.click(screen.getByText('保存した公開設定がファイルに反映されない場合'));
+    }
+    await withRequestsHeld(
+      ['PATCH', 'analysis-records%2F'],
+      1,
+      () => fireEvent.click(button(name)),
+      async () => firebase.updateUnnoticed('analyses/' + id, { visibilityLevel: 'private', showRecordDetails: false }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await firebase.read('analyses/' + id)).toMatchObject({
+      visibilityLevel: 'private',
+      showRecordDetails: false,
+    });
+    expect(await fileSettings()).toMatchObject(closedFiles);
+  },
+);
+
+test('共有画像を作り直している間に別の端末が解析を削除したら、残ったファイルを非公開にする', async () => {
+  await mountActions();
+  fireEvent.click(button('編集'));
+  fireEvent.click(screen.getByText('保存した公開設定がファイルに反映されない場合'));
+  await withRequestsHeld(
+    ['POST', 'analysis-og-images%2F'],
+    1,
+    () => fireEvent.click(button('ファイルへの反映を再試行')),
+    () => firebase.remove('analyses/' + id),
+  );
+  await screen.findByText('共有画像を更新できませんでした。');
+  expect(await fileSettings()).toMatchObject(closedFiles);
 });
 
 test.each(['編集', '削除'])('操作中にログアウトしたときは所有者の%sダイアログを閉じる', async (name) => {
