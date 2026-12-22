@@ -3,6 +3,6 @@
   "next": true,
   "entry": ["public/sw.js", "src/app/blogs/**/_contents/**/*.mdx", "scripts/*.{ts,mjs}", "firebase/test/*.mjs"],
   "project": ["**/*.{js,mjs,ts,tsx,mdx,css}"],
-  "ignoreDependencies": ["next", "cssnano"],
+  "ignoreDependencies": ["next"],
   "ignoreIssues": { "src/shared/lib/clientException.ts": ["exports"] }
 }
