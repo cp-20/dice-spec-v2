@@ -16,7 +16,7 @@
 - **Priority**: P2
 - **Effort**: M
 - **Risk**: MED
-- **Depends on**: none (independent of plan 001, but touch `clients.ts` after 001 lands if both are scheduled)
+- **Depends on**: none
 - **Category**: bug
 - **Planned at**: commit `8844f6d`, 2026-11-10
 
