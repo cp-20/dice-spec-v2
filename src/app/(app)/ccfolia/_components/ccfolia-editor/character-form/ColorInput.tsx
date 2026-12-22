@@ -96,6 +96,9 @@ export const ColorInput = ({
             maxLength={7}
             value={value}
             placeholder="#888888"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(e) => onChange(e.target.value)}
             className="h-8 pl-10 pr-2"
             aria-label="チャットカラーの16進カラーコード"

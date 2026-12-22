@@ -34,6 +34,9 @@ export const DiceCommandInput: FC = () => {
           aria-describedby={failed ? 'dice-command-error' : undefined}
           className="flex-1"
           placeholder="計算式を入力してください"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           value={command}
           onChange={(e) => setCommand(e.target.value)}
         />

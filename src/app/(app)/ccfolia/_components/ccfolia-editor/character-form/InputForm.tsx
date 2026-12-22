@@ -40,6 +40,7 @@ export const InputForm: FC<InputFormProps> = ({ form, onSubmit, onInvalid, formI
               ref={field.ref}
               maxLength={MAX_CCFOLIA_CHARACTER_NAME_LENGTH}
               placeholder="キャラクター名"
+              autoComplete="off"
               value={field.value}
               onChange={field.onChange}
             />
@@ -85,6 +86,10 @@ export const InputForm: FC<InputFormProps> = ({ form, onSubmit, onInvalid, formI
               ref={field.ref}
               maxLength={MAX_CCFOLIA_CHARACTER_EXTERNAL_URL_LENGTH}
               placeholder="https://example.com/some_character"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={field.value}
               onChange={field.onChange}
             />
@@ -129,6 +134,9 @@ export const InputForm: FC<InputFormProps> = ({ form, onSubmit, onInvalid, formI
               ref={field.ref}
               maxLength={MAX_CCFOLIA_CHARACTER_COMMANDS_LENGTH}
               placeholder={'CC<=70 【目星】'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={field.value}
               onChange={field.onChange}
             />

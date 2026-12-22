@@ -430,6 +430,26 @@
     /* 長い日本語を編集するたびに文節を解析すると、入力と出力の両方の改行に時間がかかる。 */
     word-break: normal;
   }
+
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+/* iOSは16px未満の入力欄にフォーカスすると画面を拡大したままにする。text-sm などの指定にも勝つよう、レイヤーに入れない。 */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 0.875rem);
+    line-height: 1.5;
+  }
 }
 
 * {

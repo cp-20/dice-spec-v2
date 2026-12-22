@@ -153,6 +153,7 @@ export const ProfileSettingsSection = ({ me, email }: { me: UserDocument; email:
               <Label htmlFor="displayName">表示名</Label>
               <Input
                 id="displayName"
+                autoComplete="nickname"
                 value={displayName}
                 onChange={(e) => setDraft(e.target.value)}
                 aria-invalid={invalid}

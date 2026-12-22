@@ -40,6 +40,9 @@ export const DiceCommandInput: FC<DiceRollControls> = ({ diceRoll }) => {
           aria-invalid={!!error}
           aria-describedby={error ? 'command-error' : undefined}
           placeholder="コマンドを入力してください"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className="min-w-24 flex-1"
           value={command}
           onChange={(event) => {
