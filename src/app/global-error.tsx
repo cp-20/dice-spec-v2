@@ -1,5 +1,6 @@
 'use client';
 
+import { SentryRelease } from '@/shared/components/SentryRelease';
 import { reloadOnceOnChunkLoadError, reloadPage } from '@/shared/lib/chunkLoadRecovery';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
@@ -15,6 +16,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   return (
     <html lang="ja">
       <body style={{ margin: 0, color: '#334155', background: '#fff', fontFamily: 'system-ui, sans-serif' }}>
+        <SentryRelease />
         {/* レイアウトやCSSの取得失敗でも復旧操作を表示できるよう、共有UIやスタイルシートに依存しない。 */}
         <main
           style={{

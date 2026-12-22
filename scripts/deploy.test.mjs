@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { checkSite } from './check-site.mjs';
+import { checkSite, pages } from './check-site.mjs';
 import { retentionModuleName } from './retain-client-assets.mjs';
 
 const oldId = '00000000-0000-4000-8000-000000000000';
 const stagedId = '11111111-1111-4111-8111-111111111111';
 const newId = '22222222-2222-4222-8222-222222222222';
 const apiPath = '/api/stripe/deploy-check';
+const script = '/_next/static/app.js';
 
 const listen = async ({ onTestFinished }, handler) => {
   const server = createServer(handler);
@@ -35,10 +36,11 @@ const listenSite = (context, versionId, intercept = () => false) =>
     if (request.url === apiPath) {
       response.writeHead(404).end('404 Not Found');
     } else if (request.url.startsWith('/_next/static/')) {
-      response.writeHead(request.url.endsWith(`/${id}.js`) ? 200 : 404).end();
+      response.writeHead(request.url === script ? 200 : 404).end();
     } else {
+      const page = pages.find((path) => path === request.url);
       response.end(
-        `<link rel="canonical" href="https://site.test${request.url}"/><script src="/_next/static/${id}.js"></script>`,
+        `<link rel="canonical" href="https://site.test${page}"/><script>SENTRY_RELEASE={id:"${id}"}</script><script src="${script}"></script>`,
       );
     }
   });
@@ -65,17 +67,17 @@ describe('画面と API の確認', () => {
         return true;
       },
     );
-    await expect(checkSite(origin, { timeoutMs: 5_000, intervalMs: 10 })).resolves.toHaveProperty(
-      '/dice',
-      `/_next/static/${newId}.js`,
-    );
+    await expect(checkSite(origin, { timeoutMs: 5_000, intervalMs: 10 })).resolves.toHaveProperty('/dice', {
+      release: newId,
+      assets: [script],
+    });
   });
 
   test.for([
     ['画面のエラー', '/dice', 500],
     ['API のエラー', apiPath, 500],
     ['API に届かない応答', apiPath, 200],
-    ['配信されない JS', `/_next/static/${newId}.js`, 404],
+    ['配信されない JS', script, 404],
   ])('%s が続くと、対象のURLと応答を示して失敗する', async ([, url, status], context) => {
     const origin = await listenSite(context, () => newId, respondWith(status, url));
     await expect(checkSite(origin, options)).rejects.toThrow(`${origin}${url} を確認できません (HTTP ${status}`);
@@ -93,7 +95,7 @@ describe('画面と API の確認', () => {
     await expect(checkSite(origin, options)).rejects.toThrow('/dice を確認できません');
   });
 
-  test('切り替えが行き渡るまでは、前のバージョンの画面が返っても待つ', async (context) => {
+  test('JSが同じでも前のバージョンの画面を見分け、切り替えが行き渡るまで待つ', async (context) => {
     const expected = await checkSite(await listenSite(context, () => newId), options);
     let requests = 0;
     const origin = await listenSite(context, () => ((requests += 1) > 20 ? newId : oldId));

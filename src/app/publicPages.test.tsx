@@ -157,7 +157,7 @@ test('404と読み込み失敗時に、外部スクリプトに依存せず戻�
     const failure = html(<GlobalError error={error} />);
     expect(failure.querySelector('button')?.textContent).toBe('ページを再読み込み');
     expect(failure.body.textContent).not.toContain(error.message);
-    expect(failure.querySelector('script')).toBeNull();
+    expect(failure.querySelector('script[src]')).toBeNull();
   }
 });
 

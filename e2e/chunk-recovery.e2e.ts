@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { clientChunk } from './fixtures/clientChunk';
+import { expectSentryRelease } from './fixtures/sentryRelease';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -29,6 +30,7 @@ for (const failure of ['404', '通信切断'] as const) {
     await page.waitForLoadState('load');
     const reload = page.getByRole('button', { name: 'ページを再読み込み', exact: true });
     await expect(reload).toBeVisible();
+    await expectSentryRelease(page);
 
     await page.unroute(failedChunk);
     const [documentResponse, chunkResponse] = await Promise.all([

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { test } from './fixtures/offline';
+import { expectSentryRelease } from './fixtures/sentryRelease';
 
 const open = async (page: Page, path: string) => {
   const response = await page.goto(path);
@@ -81,6 +82,7 @@ test('Service Workerの有効化後に直接開いたダイスはオフライン
   await setOffline(true);
   const response = await page.reload();
   expect(response?.fromServiceWorker()).toBe(true);
+  await expectSentryRelease(page);
   await page.waitForFunction(() => window.__NEXT_HYDRATED);
   await page.getByRole('button', { name: '1D6', exact: true }).click();
   await expect(page.getByText(/^1D6 => [1-6]\[[1-6]\] => [1-6]$/)).toBeVisible();
