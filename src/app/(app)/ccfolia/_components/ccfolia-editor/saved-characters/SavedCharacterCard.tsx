@@ -109,7 +109,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
           variant="ghost"
           size="sm"
           className={cn(
-            'h-auto min-h-9 whitespace-normal rounded-none text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400',
+            'h-auto min-h-9 whitespace-normal rounded-none text-red-700 hover:text-red-700',
             deleting && 'disabled:opacity-100',
           )}
           onClick={() => startDelete(() => deleteCharacter(character))}
