@@ -105,14 +105,7 @@ export default defineConfig({
           entries: suites.browser.include,
           exclude: clientShims,
           rolldownOptions: { plugins: bcdicePlugins() },
-          include: [
-            ...browserDeps,
-            '@sentry/nextjs',
-            'bcdice',
-            'react-hook-form',
-            '@hookform/resolvers/valibot',
-            'cmdk',
-          ],
+          include: [...browserDeps, '@sentry/nextjs', 'bcdice', 'react-hook-form', '@hookform/resolvers/valibot'],
         },
         test: {
           ...suites.browser,

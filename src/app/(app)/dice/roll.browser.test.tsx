@@ -297,6 +297,43 @@ test('未収録の履歴は選択不可。名前で検索して変更すると�
   expect(await screen.findByText(/^\(1D100<=60\).*＞/)).toBeTruthy();
 });
 
+test('ゲームシステムの検索では、日本語の変換を確定するEnterで選択せず、確定後のEnterで先頭の候補を選ぶ', async () => {
+  await advanced();
+  await click(button('DiceBot'));
+  const search = screen.getByRole('combobox', { name: 'ゲームシステムを検索' });
+  fireEvent.keyDown(search, { key: 'Enter', isComposing: true });
+  fireEvent.keyDown(search, { key: 'Enter', keyCode: 229 });
+  expect(screen.getByRole('listbox')).toBeTruthy();
+  fireEvent.change(search, { target: { value: '存在しない名前XYZ' } });
+  await act(async () => userEvent.keyboard('{Enter}'));
+  fireEvent.change(search, { target: { value: '新クトゥルフ' } });
+  await act(async () => userEvent.keyboard('{Enter}'));
+  await waitFor(() => expect(button('新クトゥルフ神話TRPG').getAttribute('aria-busy')).toBe('false'));
+  expect(screen.queryByRole('listbox')).toBeNull();
+});
+
+test('ゲームシステムの検索では、選べる候補だけをキーで移動して両端で止まり、検索語を変えると先頭に戻る', async () => {
+  const systems = ['DiceBot', { id: 'Missing', name: '旧システム' }, 'Cthulhu7th'];
+  localStorage.setItem('game-system-list', JSON.stringify(systems));
+  await advanced();
+  await click(button('DiceBot'));
+  const last = screen.getAllByRole('option').at(-1)!.textContent;
+  for (const [key, name] of [
+    ['{ArrowUp}', 'DiceBot'],
+    ['{End}', last],
+    ['{ArrowDown}', last],
+    ['{Home}', 'DiceBot'],
+    ['{ArrowDown}', '新クトゥルフ神話TRPG'],
+    ['D{Backspace}', 'DiceBot'],
+    ['{ArrowDown}', '新クトゥルフ神話TRPG'],
+  ] as const) {
+    await act(async () => userEvent.keyboard(key));
+    expect(screen.getByRole('option', { selected: true }).textContent).toBe(name);
+  }
+  await act(async () => userEvent.keyboard('{Enter}'));
+  await waitFor(() => expect(button('新クトゥルフ神話TRPG').getAttribute('aria-busy')).toBe('false'));
+});
+
 test('エンジンの読込中・読込失敗では操作を止め、選択を変えると復旧する', async () => {
   const store = createStore();
   await advanced(store);

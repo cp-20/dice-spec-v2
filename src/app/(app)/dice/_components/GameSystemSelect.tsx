@@ -1,22 +1,17 @@
 'use client';
 
-import { IconCheck, IconLoader2, IconSelector } from '@tabler/icons-react';
-import { useAtomValue } from 'jotai';
+import { IconLoader2, IconSelector } from '@tabler/icons-react';
 import type { FC } from 'react';
 import { useState } from 'react';
 
 import { Button } from '@/shared/components/ui/button';
-import { Command, CommandEmpty, CommandList, CommandInput, CommandItem } from '@/shared/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { gameSystemsById } from '@/shared/lib/bcdice/loader';
-import { cn } from '@/shared/lib/shadcn-utils';
 
-import { gameSystemListAtom } from './gameSystemHistory';
+import { GameSystemSearch } from './GameSystemSearch';
 import { useGameSystem } from './hooks/useGameSystem';
 
 export const GameSystemSelect: FC = () => {
-  const systems = useAtomValue(gameSystemListAtom);
-
   const {
     selection: { system, status },
     setSystem,
@@ -45,27 +40,13 @@ export const GameSystemSelect: FC = () => {
           </Button>
         </PopoverTrigger>
         <PopoverContent className="h-60 max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) p-0">
-          <Command className="h-full">
-            <CommandInput aria-label="ゲームシステムを検索" placeholder="ゲームシステムを検索" />
-            <CommandList className="min-h-0 overflow-y-auto p-1 pretty-scrollbar">
-              <CommandEmpty>該当するゲームシステムが見つかりませんでした。</CommandEmpty>
-              {systems.map((s) => (
-                <CommandItem
-                  key={s.id}
-                  value={s.name}
-                  disabled={!gameSystemsById.has(s.id)}
-                  onSelect={() => {
-                    setSystem(s.id);
-                    setOpen(false);
-                  }}
-                >
-                  <IconCheck className={cn('mr-2 size-4', system !== s.id && 'invisible')} aria-hidden="true" />
-                  {s.name}
-                  {!gameSystemsById.has(s.id) && ` (${'このバージョンでは利用できません'})`}
-                </CommandItem>
-              ))}
-            </CommandList>
-          </Command>
+          <GameSystemSearch
+            selected={system}
+            onSelect={(id) => {
+              setSystem(id);
+              setOpen(false);
+            }}
+          />
         </PopoverContent>
       </Popover>
       {status === 'error' && (
