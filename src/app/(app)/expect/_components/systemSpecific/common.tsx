@@ -33,6 +33,8 @@ export const NumberField: FC<{
         id={fieldId}
         className={cn('w-32 max-w-full', className)}
         type="number"
+        // iOSの数字だけのキーボードにはマイナスがないため、負の値が入らない欄に限る。
+        inputMode={min !== undefined && min >= 0 ? 'numeric' : undefined}
         min={min}
         max={max}
         step="any"

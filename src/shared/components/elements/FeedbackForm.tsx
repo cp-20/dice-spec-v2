@@ -71,7 +71,7 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 grow basis-36 flex-col gap-2">
           <Label htmlFor={id + '-name'}>名前 (任意)</Label>
-          <Input id={id + '-name'} name="name" disabled={sending} />
+          <Input id={id + '-name'} name="name" autoComplete="nickname" disabled={sending} />
         </div>
         <Button type="submit" disabled={disabled} className="ml-auto min-h-10 px-5">
           送信

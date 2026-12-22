@@ -33,3 +33,16 @@ test('ゲーム別の数値は小数部分を捨ててから上下限に収め�
   fireEvent.blur(input);
   expect(input.value).toBe('10');
 });
+
+test('負の値が入らない欄だけ数字のキーボードを開き、マイナスが要る欄では使わない', () => {
+  render(
+    <>
+      <NumberField label="技能値" value={50} onChange={() => {}} min={1} max={100} />
+      <NumberField label="修正値" value={0} onChange={() => {}} />
+      <NumberField label="補正" value={0} onChange={() => {}} min={-5} />
+    </>,
+  );
+  expect(screen.getByRole('spinbutton', { name: '技能値' }).inputMode).toBe('numeric');
+  expect(screen.getByRole('spinbutton', { name: '修正値' }).inputMode).toBe('');
+  expect(screen.getByRole('spinbutton', { name: '補正' }).inputMode).toBe('');
+});
