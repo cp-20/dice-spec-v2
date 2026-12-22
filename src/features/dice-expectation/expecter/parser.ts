@@ -1,7 +1,7 @@
 import { tokenize } from './tokenizer';
 import type { DiceAST, Expression, Operator } from './type';
 
-const precedence = { '(': 0, '+': 1, '-': 1, '*': 2, '/': 2 };
+const precedence = { '+': 1, '-': 1, '*': 2, '/': 2 };
 
 export class ParserError extends Error {}
 
@@ -10,12 +10,16 @@ const parseDiceExpression = (expression: string): Expression => {
   const operators: (Operator | '(')[] = [];
   let expectsOperand = true;
 
-  // 値と二項演算子の並びを先に検証するので、演算子の左右には必ず値がある。
-  const applyOperator = () => {
-    const operator = operators.pop() as Operator;
-    const right = stack.pop()!;
-    const left = stack.pop()!;
-    stack.push({ type: 'operation', operator, left, right });
+  const applyOperators = (minimum = 0) => {
+    let operator = operators.at(-1);
+    while (operator && operator !== '(' && precedence[operator] >= minimum) {
+      operators.pop();
+      // 値と二項演算子の並びを先に検証するので、演算子の左右には必ず値がある。
+      const right = stack.pop()!;
+      const left = stack.pop()!;
+      stack.push({ type: 'operation', operator, left, right });
+      operator = operators.at(-1);
+    }
   };
 
   for (const token of tokenize(expression)) {
@@ -29,17 +33,17 @@ const parseDiceExpression = (expression: string): Expression => {
     } else if (token === '(') {
       operators.push(token);
     } else if (token === ')') {
-      while (operators.length && operators.at(-1) !== '(') applyOperator();
+      applyOperators();
       if (operators.pop() !== '(') throw new ParserError('Invalid expression');
     } else {
-      while (operators.length && precedence[operators.at(-1)!] >= precedence[token]) applyOperator();
+      applyOperators(precedence[token]);
       operators.push(token);
       expectsOperand = true;
     }
   }
 
   if (expectsOperand || operators.includes('(')) throw new ParserError('Invalid expression');
-  while (operators.length) applyOperator();
+  applyOperators();
   return stack[0];
 };
 
@@ -58,6 +62,6 @@ export const parseDiceCommand = (command: string): DiceAST => {
     type: 'comparing',
     expression: parseDiceExpression(expression),
     target,
-    sign: sign as '>=' | '<=',
+    sign: sign === '>=' ? '>=' : '<=',
   };
 };

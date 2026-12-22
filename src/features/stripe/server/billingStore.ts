@@ -1,11 +1,10 @@
 import {
   convertToFirestoreDocument,
-  convertFromFirestoreDocument,
-  type FirestoreResponse,
   type FirestoreConfig,
   getFirestoreBasePath,
   getFirestoreToken,
 } from 'firebase-rest-firestore';
+import * as v from 'valibot';
 
 import { clientEnv, runtimeEnv, testEnv } from '@/shared/lib/env';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
@@ -50,31 +49,45 @@ const firestore = async () => {
   return { base, headers };
 };
 
-const readDocument = async (collection: string, id: string) => {
+const readDocument = async (collection: string, id: string): Promise<unknown> => {
   const { base, headers } = await firestore();
   const response = await fetch(`${base}/${collection}/${encodeURIComponent(id)}`, { headers });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Failed to read billing document (${response.status})`);
-  return (await response.json()) as FirestoreResponse;
+  return response.json();
 };
 
+// 欠けた項目や読めない項目があっても、契約の反映は止めない。
+const textField = <S extends v.GenericSchema<string>>(schema: S) =>
+  v.fallback(v.optional(v.object({ stringValue: schema })), undefined);
+const userSchema = v.object({
+  updateTime: v.string(),
+  fields: v.optional(
+    v.object({
+      plan: textField(v.picklist(['free', 'pro'])),
+      stripeSubscriptionId: textField(v.string()),
+      stripeCustomerId: textField(v.string()),
+    }),
+    {},
+  ),
+});
+
 export const getUserById = async (userId: string) => {
-  const snapshot = await readDocument(FIREBASE_COLLECTIONS.users, userId);
-  if (!snapshot) return null;
-  const { plan, stripeSubscriptionId, stripeCustomerId } = convertFromFirestoreDocument(snapshot);
+  const document = await readDocument(FIREBASE_COLLECTIONS.users, userId);
+  if (document === null) return null;
+  const { fields, updateTime } = v.parse(userSchema, document);
   return {
-    plan,
-    stripeSubscriptionId,
-    stripeCustomerId:
-      typeof stripeCustomerId === 'string' && stripeCustomerId.length > 0 ? stripeCustomerId : undefined,
-    updateTime: snapshot.updateTime,
+    plan: fields.plan?.stringValue ?? 'unknown',
+    stripeSubscriptionId: fields.stripeSubscriptionId?.stringValue,
+    stripeCustomerId: fields.stripeCustomerId?.stringValue,
+    updateTime,
   };
 };
 
 export const getSubscriptionUser = async (userId: string) => {
   const user = await getUserById(userId);
-  if (!user?.updateTime) throw new Error('User not found');
-  return { ...user, updateTime: user.updateTime };
+  if (!user) throw new Error('User not found');
+  return user;
 };
 
 type BillingUpdate =

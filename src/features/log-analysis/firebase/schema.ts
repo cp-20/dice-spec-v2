@@ -5,7 +5,11 @@ import { publicUserSchema } from '@/features/user/firebase/schema';
 
 import { ALL_CHARACTER_ID, type DiceResultForCharacter, type MessageParserResult, systemIds } from '../model';
 
-const analysisVisibilityLevelSchema = v.union([v.literal('private'), v.literal('unlisted'), v.literal('public')]);
+export const analysisVisibilityLevelSchema = v.union([
+  v.literal('private'),
+  v.literal('unlisted'),
+  v.literal('public'),
+]);
 
 export type AnalysisVisibilityLevel = v.InferOutput<typeof analysisVisibilityLevelSchema>;
 

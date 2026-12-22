@@ -48,6 +48,13 @@ test.each([
   await expect(result).rejects.not.toBeInstanceOf(FirebaseUserError);
 });
 
+test.each([{ users: {} }, { users: [{ localId: 1 }] }])(
+  '照会が成功しても、応答が %j ならサービス障害として扱う',
+  async (body) => {
+    await expect(readFirebaseUser(Response.json(body))).rejects.not.toBeInstanceOf(FirebaseUserError);
+  },
+);
+
 test('不正なJSONや読み取り済みの本文はサービス障害として扱う', async () => {
   const response = new Response('Bad Gateway', { status: 502 });
   await expect(readFirebaseUser(response)).rejects.toThrow('status 502');

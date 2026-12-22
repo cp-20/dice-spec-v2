@@ -24,7 +24,6 @@ export const sortOptions = [
   { value: 'deviationScoreAsc', label: '偏差値が低い順', icon: IconSortAscendingNumbers },
 ] as const satisfies SortOptionItem[];
 
-export type SortOption = AnalysisSort;
 export { ALL_SYSTEM_ID };
 
 export const systemOptions = [
@@ -32,12 +31,10 @@ export const systemOptions = [
   ...systemIds.map((id) => ({ id, name: systemNames[id] })),
 ] as const;
 
-export type SystemFilterOption = AnalysisSystemFilter;
-
 const baseActiveTabAtom = atom<'public' | 'mine'>('mine');
 
-export const selectedSystemAtom = atom<SystemFilterOption>(ALL_SYSTEM_ID);
-export const sortOptionAtom = atom<SortOption>('newest');
+export const selectedSystemAtom = atom<AnalysisSystemFilter>(ALL_SYSTEM_ID);
+export const sortOptionAtom = atom<AnalysisSort>('newest');
 
 export const activeTabAtom = atom(
   (get) => get(baseActiveTabAtom),

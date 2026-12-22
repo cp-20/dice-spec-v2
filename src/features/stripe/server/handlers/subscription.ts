@@ -14,8 +14,6 @@ const failureMessages = {
   'customer.subscription.deleted': 'サブスクリプションの解除に失敗しました',
 };
 
-const normalizePlan = (plan: unknown) => (plan === 'free' || plan === 'pro' ? plan : 'unknown');
-
 const formatUnixTimeToIso = (unixTime: number | null | undefined): string | null => {
   if (typeof unixTime !== 'number') {
     return null;
@@ -140,7 +138,7 @@ export const handleSubscription = async (
       };
     }
 
-    const changes = { plan: { before: normalizePlan(userDoc.plan), after: change.plan } };
+    const changes = { plan: { before: userDoc.plan, after: change.plan } };
     const endedAt = formatUnixTimeToIso(current.ended_at);
     const cancellation = {
       cancellationReason: current.cancellation_details?.reason,

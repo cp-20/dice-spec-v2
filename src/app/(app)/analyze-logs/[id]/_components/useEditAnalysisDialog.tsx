@@ -3,10 +3,15 @@
 import { IconLoader2, IconLock, IconLockOpen, IconSparkles } from '@tabler/icons-react';
 import { Timestamp } from 'firebase/firestore';
 import { type ReactElement, startTransition, useActionState, useState } from 'react';
+import * as v from 'valibot';
 
 import { type UpdateAnalysisPayload, useUpdateAnalysis } from '@/features/log-analysis/firebase/mutations';
 import type { AnalysisFileIssue } from '@/features/log-analysis/firebase/privacy';
-import type { AnalysisDocument, AnalysisVisibilityLevel } from '@/features/log-analysis/firebase/schema';
+import {
+  type AnalysisDocument,
+  type AnalysisVisibilityLevel,
+  analysisVisibilityLevelSchema,
+} from '@/features/log-analysis/firebase/schema';
 import { Button } from '@/shared/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/shared/components/ui/dialog';
 import { Input } from '@/shared/components/ui/input';
@@ -120,7 +125,9 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
             <Label htmlFor="edit-visibility">公開設定</Label>
             <Select
               value={visibility}
-              onValueChange={(v) => setDraft({ ...draft, visibilityLevel: v as AnalysisVisibilityLevel })}
+              onValueChange={(value) =>
+                setDraft({ ...draft, visibilityLevel: v.parse(analysisVisibilityLevelSchema, value) })
+              }
             >
               <SelectTrigger id="edit-visibility">
                 <SelectValue />

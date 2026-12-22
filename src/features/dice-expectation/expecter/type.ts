@@ -30,7 +30,7 @@ type OperationExpression = {
 
 export type Operator = '+' | '-' | '*' | '/';
 
-export type Parenthesis = '(' | ')';
+type Parenthesis = '(' | ')';
 
 type InequalitySign = '>=' | '<=';
 

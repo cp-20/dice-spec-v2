@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, useTransition } from 'react';
+import * as v from 'valibot';
 
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
@@ -24,7 +25,7 @@ export const FeedbackForm = ({ hideHeader, onSubmitted }: { hideHeader?: boolean
     e.preventDefault();
     if (disabled) return;
     const form = e.currentTarget;
-    const name = new FormData(form).get('name') as string;
+    const name = v.parse(v.string(), new FormData(form).get('name'));
     startSending(async () => {
       try {
         await sendFeedback({
