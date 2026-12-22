@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react';
-import { doc, getDocFromServer, Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import { atom, createStore } from 'jotai';
 
 import {
@@ -8,7 +8,6 @@ import {
   toCcfoliaCharacterData,
 } from '@/features/ccfolia/model';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
@@ -31,7 +30,7 @@ const characterDocument = (id: string, updatedAt = Timestamp.fromMillis(2_000)) 
   clipboardExtensions: { secret: true },
 });
 const path = (id: string) => `users/${firebase.uid()}/ccfoliaCharacters/${id}`;
-const readCharacter = async (id: string) => (await getDocFromServer(doc(getFirebaseFirestore(), path(id)))).data();
+const readCharacter = (id: string) => firebase.read(path(id));
 
 beforeEach(async () => {
   await firebase.seed(path('character-1'), characterDocument('character-1'));
@@ -316,8 +315,7 @@ test('認証状態から新規保存・削除を実行し、文書と保存件�
   });
   const store = createStore();
   const unsubscribe = store.sub(authUserAtom, () => undefined);
-  const readCount = async () =>
-    (await getDocFromServer(doc(getFirebaseFirestore(), `users/${firebase.uid()}`))).data()?.ccfoliaCharacterCount;
+  const readCount = async () => (await firebase.read(`users/${firebase.uid()}`))?.ccfoliaCharacterCount;
   try {
     await waitFor(() => expect(store.get(authUserAtom)?.uid).toBe(firebase.uid()));
     const characterId = await store.set(createCcfoliaCharacterAtom, characterData);
@@ -365,7 +363,7 @@ test('保存件数が未設定の利用者が初めて保存し、再取得し�
     stripeSubscriptionId: '',
   };
   await firebase.seed(user, legacy);
-  const readUser = async () => (await getDocFromServer(doc(getFirebaseFirestore(), user))).data();
+  const readUser = () => firebase.read(user);
   const store = createStore();
   const unsubscribe = store.sub(authUserAtom, () => undefined);
   try {

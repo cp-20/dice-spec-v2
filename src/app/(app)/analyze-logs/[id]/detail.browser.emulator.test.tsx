@@ -1,12 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import {
-  disableNetwork,
-  doc,
-  enableNetwork,
-  getDocFromServer,
-  updateDoc,
-  waitForPendingWrites,
-} from 'firebase/firestore';
+import { disableNetwork, doc, enableNetwork, updateDoc } from 'firebase/firestore';
 import { getBytes, getMetadata, ref } from 'firebase/storage';
 import { setClientParams } from 'vinext/shims/navigation';
 import { userEvent } from 'vitest/browser';
@@ -27,6 +20,7 @@ import { analysisResults, savedAnalysis, messages } from '@/test/analysis';
 import { click, expectNotice, selectOption } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
 import { setupFirebaseIntegration } from '@/test/firebase';
+import { withRequestsHeld } from '@/test/heldRequests';
 import { withStorageDisconnected } from '@/test/storageNetwork';
 
 import { generateAnalysisOgImage } from '../_components/generateAnalysisOgImage';
@@ -134,7 +128,7 @@ test('編集は保存するまで解析に影響せず、空タイトル・無�
   fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('heading', { name: '新しいタイトル' })).toBeTruthy();
-  expect((await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data()).toMatchObject({
+  expect(await firebase.read('analyses/' + id)).toMatchObject({
     title: '新しいタイトル',
     visibilityLevel: 'unlisted',
     showRecordDetails: true,
@@ -266,9 +260,7 @@ test('削除を確定すると原文と解析がなくなり一覧へ移動す�
     expect(dialog.getByRole<HTMLButtonElement>('button', { name: '削除中' }).disabled).toBe(true);
     await waitFor(() => expect(location.pathname).toBe('/analyze-logs/list'));
     expect(await firebase.storagePaths('analysis-records/' + firebase.uid())).toEqual([]);
-    expect((await getDocFromServer(doc(getFirebaseFirestore(), 'users', firebase.uid()))).data()?.analysisCount).toBe(
-      0,
-    );
+    expect((await firebase.read('users/' + firebase.uid()))?.analysisCount).toBe(0);
   } finally {
     history.replaceState(null, '', before);
   }
@@ -314,18 +306,15 @@ test('解析を削除し原文を片付けている間にログアウトした�
     await screen.findByText('[メイン] ' + messages[0]);
     fireEvent.click(button('削除'));
     const dialog = within(screen.getByRole('dialog', { name: '解析結果を削除' }));
-    await withStorageDisconnected('DELETE', 'analysis-records', async () => {
-      fireEvent.click(dialog.getByRole('button', { name: '削除' }));
-      await screen.findByText('この解析は見つかりませんでした');
-      // 未確定のローカル削除でも画面から消える。サーバーが削除を受理してからログアウトする。
-      await act(async () => {
-        await waitForPendingWrites(getFirebaseFirestore());
-        await logout();
-      });
-      await waitFor(() =>
-        expect(window.dataLayer.map((item) => Array.from(item as IArguments)[1])).toContain('delete_analysis'),
-      );
-    });
+    await withRequestsHeld(
+      ['DELETE', 'analysis-records%2F'],
+      1,
+      () => fireEvent.click(dialog.getByRole('button', { name: '削除' })),
+      () => act(logout),
+    );
+    await waitFor(() =>
+      expect(window.dataLayer.map((item) => Array.from(item as IArguments)[1])).toContain('delete_analysis'),
+    );
     expect(getFirebaseAuth().currentUser).toBeNull();
     expect(await firebase.exists('analyses/' + id)).toBe(false);
     expect(location.href).toBe(before);
@@ -342,14 +331,13 @@ test('原文がなければ非公開にでき、公開し直すと設定を保�
   fireEvent.click(screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する' }));
   fireEvent.click(button('保存'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  const document = doc(getFirebaseFirestore(), 'analyses', id);
-  expect((await getDocFromServer(document)).data()?.showRecordDetails).toBe(false);
+  expect((await firebase.read('analyses/' + id))?.showRecordDetails).toBe(false);
 
   fireEvent.click(button('編集'));
   fireEvent.click(screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する' }));
   fireEvent.click(button('保存'));
   await screen.findByText(/原文ファイルが見つかりません/);
-  expect((await getDocFromServer(document)).data()?.showRecordDetails).toBe(true);
+  expect((await firebase.read('analyses/' + id))?.showRecordDetails).toBe(true);
   expect(button('保存').disabled).toBe(true);
 });
 
@@ -373,7 +361,7 @@ test('解析本体の削除に失敗しても、所有者は原文を失わず�
   expect(await screen.findByText('解析結果を削除できませんでした')).toBeTruthy();
   await expectNotice(/もう一度削除してください/);
   await screen.findByText('[メイン] ' + messages[0]);
-  expect((await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data()?.visibilityLevel).toBe('private');
+  expect((await firebase.read('analyses/' + id))?.visibilityLevel).toBe('private');
   expect(await getBytes(records)).toEqual(content);
   expect((await getMetadata(records)).customMetadata?.visibilityLevel).toBe('private');
   expect((await getMetadata(image)).customMetadata?.visibilityLevel).toBe('private');
@@ -403,20 +391,19 @@ test.each([true, false])(
     fireEvent.click(await screen.findByRole('button', { name: '編集' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する' }));
     fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: '変更した卓' } });
-    const analysis = doc(getFirebaseFirestore(), 'analyses', id);
     const records = ref(getFirebaseStorage(), storagePaths.getAnalysisRecordsPath(firebase.uid(), id));
     await withStorageDisconnected('PATCH', 'analysis-records', async () => {
       fireEvent.click(button('保存'));
       await screen.findByText(/原文に公開設定を反映できませんでした/);
     });
-    const saved = (await getDocFromServer(analysis)).data()!;
+    const saved = (await firebase.read('analyses/' + id))!;
     expect(saved).toMatchObject({ title: '変更した卓', showRecordDetails });
     expect(button('保存').disabled).toBe(true);
     expect((await getMetadata(records)).customMetadata?.showRecordDetails).toBe(String(!showRecordDetails));
     expect(screen.getByText(/ファイルのURL/)).toBeTruthy();
     fireEvent.click(button('ファイルへの反映を再試行'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect((await getDocFromServer(analysis)).data()).toEqual(saved);
+    expect(await firebase.read('analyses/' + id)).toEqual(saved);
     expect((await getMetadata(records)).customMetadata?.showRecordDetails).toBe(String(showRecordDetails));
   },
 );
@@ -437,7 +424,7 @@ test('原文の非公開化に失敗した後、日付だけを保存しても�
   fireEvent.click(button('保存'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect((await getMetadata(records)).customMetadata?.showRecordDetails).toBe('false');
-  expect((await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data()).toMatchObject({
+  expect(await firebase.read('analyses/' + id)).toMatchObject({
     showRecordDetails: false,
     sessionDate: { seconds: Date.parse('2026-12-02') / 1000 },
   });
@@ -447,8 +434,7 @@ test('原文の非公開化に失敗した後、日付だけを保存しても�
 // 開いた後で本体の購読状態が変わっても、開始済みの操作が終わるところまで観測する。
 const mountActions = async () => {
   await seed(true);
-  const analysis = doc(getFirebaseFirestore(), 'analyses', id);
-  const loaded = parseAnalysisDocument((await getDocFromServer(analysis)).data())!;
+  const loaded = parseAnalysisDocument(await firebase.read('analyses/' + id))!;
   await act(async () => {
     render(
       <BrowserApp>
@@ -456,11 +442,10 @@ const mountActions = async () => {
       </BrowserApp>,
     );
   });
-  return analysis;
 };
 
 test('編集中に本体が破損したら保存と再反映を止め、入力と元のファイルを保つ', async () => {
-  const analysis = await mountActions();
+  await mountActions();
   fireEvent.click(button('編集'));
   fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: '編集中' } });
   fireEvent.click(screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する' }));
@@ -472,7 +457,7 @@ test('編集中に本体が破損したら保存と再反映を止め、入力�
   await expectNotice('保存済みの設定を取得できませんでした');
   expect(screen.getByLabelText<HTMLInputElement>('タイトル').value).toBe('編集中');
   expect(button('保存').disabled).toBe(false);
-  expect((await getDocFromServer(analysis)).data()?.title).toBeNull();
+  expect((await firebase.read('analyses/' + id))?.title).toBeNull();
   const records = ref(getFirebaseStorage(), storagePaths.getAnalysisRecordsPath(firebase.uid(), id));
   expect((await getMetadata(records)).customMetadata?.showRecordDetails).toBe('true');
   expect(await firebase.storagePaths('analysis-og-images')).toEqual([]);
@@ -489,7 +474,7 @@ test('再読み込み後のファイル再反映では、別端末が変更し�
   fireEvent.click(screen.getByText('保存した公開設定がファイルに反映されない場合'));
   fireEvent.click(button('ファイルへの反映を再試行'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect((await getDocFromServer(analysis)).data()).toMatchObject({
+  expect(await firebase.read('analyses/' + id)).toMatchObject({
     title: '別の端末で変更',
     visibilityLevel: 'private',
     showRecordDetails: false,
@@ -519,27 +504,32 @@ test('編集の確定直後にログアウトしたら、書き込み拒否を�
   fireEvent.click(button('編集'));
   fireEvent.change(screen.getByLabelText('タイトル'), { target: { value: '保存中' } });
   await firebase.remove('analyses/' + id);
-  fireEvent.click(button('保存'));
-  expect(button('保存中').disabled).toBe(true);
-  await act(logout);
+  await withRequestsHeld(
+    ['POST', ':batchGet'],
+    1,
+    () => {
+      fireEvent.click(button('保存'));
+      expect(button('保存中').disabled).toBe(true);
+    },
+    () => act(logout),
+  );
   await waitFor(() => expect(button('保存').disabled).toBe(false));
   expect(await firebase.exists('analyses/' + id)).toBe(false);
   expect(screen.queryAllByText('解析結果を更新できませんでした')).toHaveLength(0);
 });
 
 test('削除前の非公開化中にログアウトしたら、本体と原文を残し、削除失敗を次の利用者に通知しない', async () => {
-  const analysis = await mountActions();
+  await mountActions();
   const uid = firebase.uid();
   fireEvent.click(button('削除'));
-  await withStorageDisconnected('PATCH', 'analysis-records', async () => {
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除' }));
-    await act(async () => {
-      await waitForPendingWrites(getFirebaseFirestore());
-      await logout();
-    });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-  expect(await firebase.exists(analysis.path)).toBe(true);
+  await withRequestsHeld(
+    ['PATCH', 'analysis-records%2F'],
+    1,
+    () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除' })),
+    () => act(logout),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await firebase.exists('analyses/' + id)).toBe(true);
   expect(screen.queryAllByText('解析結果を削除できませんでした')).toHaveLength(0);
   expect(await firebase.storagePaths('analysis-records/' + uid)).toEqual([
     storagePaths.getAnalysisRecordsPath(uid, id),
@@ -581,7 +571,7 @@ test('編集中の欄だけを保存し、他の端末で変えた公開設定�
   );
   fireEvent.click(button('保存'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect((await getDocFromServer(analysis)).data()).toMatchObject({
+  expect(await firebase.read('analyses/' + id)).toMatchObject({
     title: '手元で改題',
     visibilityLevel: 'private',
     showRecordDetails: false,
@@ -599,11 +589,10 @@ test('ファイルの再反映中に編集中の内容を捨てず、保存時�
   fireEvent.click(button('ファイルへの反映を再試行'));
   await expectNotice('保存済みの設定をファイルに反映しました');
   expect(screen.getByLabelText<HTMLInputElement>('タイトル').value).toBe('未保存');
-  const analysis = doc(getFirebaseFirestore(), 'analyses', id);
-  expect((await getDocFromServer(analysis)).data()?.title).toBe(id);
+  expect((await firebase.read('analyses/' + id))?.title).toBe(id);
   fireEvent.click(button('保存'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect((await getDocFromServer(analysis)).data()?.title).toBe('未保存');
+  expect((await firebase.read('analyses/' + id))?.title).toBe('未保存');
 });
 
 test('原文を非公開にする操作と削除がともに失敗したら、本体の削除を確定してURLから閲覧できる可能性を伝える', async () => {
@@ -621,7 +610,7 @@ test('原文を非公開にする操作と削除がともに失敗したら、�
     });
     await waitFor(() => expect(location.pathname).toBe('/analyze-logs/list'));
     expect(await firebase.exists('analyses/' + id)).toBe(false);
-    expect((await getDocFromServer(doc(getFirebaseFirestore(), 'users', owner))).data()?.analysisCount).toBe(0);
+    expect((await firebase.read('users/' + owner))?.analysisCount).toBe(0);
     const records = ref(getFirebaseStorage(), storagePaths.getAnalysisRecordsPath(owner, id));
     expect((await getMetadata(records)).customMetadata?.showRecordDetails).toBe('true');
   } finally {
@@ -639,7 +628,7 @@ test('画像が更新できなければ保存済みのタイトルを保ち、�
     fireEvent.click(button('保存'));
     await screen.findByText('共有画像を更新できませんでした。');
   });
-  expect((await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data()?.title).toBe('新しい卓');
+  expect((await firebase.read('analyses/' + id))?.title).toBe('新しい卓');
   expect(await firebase.storagePaths('analysis-og-images')).toEqual([]);
   fireEvent.click(button('ファイルへの反映を再試行'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

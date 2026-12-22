@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { Page } from '@playwright/test';
 import type { BrowserCommands } from 'vitest/browser';
 import type { BrowserCommand } from 'vitest/node';
 
@@ -16,8 +17,12 @@ type Commands = {
 
 const dialogs = new WeakMap<object, { answers: boolean[]; messages: string[] }>();
 const shareIntents = new WeakMap<object, string[]>();
+const heldRequests = new WeakMap<object, { count: number; release: () => void }>();
 const { storage } = config.emulators;
 const storageUrl = `http://${storage.host}:${storage.port}/v0/b/**`;
+
+// unroute は応答中の要求を待たず、「Route is already handled」の例外で全テストを止めることがある。
+const stopRouting = (page: Page) => page.unrouteAll({ behavior: 'wait' });
 
 export const browserCommands = {
   async setReducedMotion({ page }, reduced) {
@@ -34,7 +39,7 @@ export const browserCommands = {
       sentry: /\/@sentry_nextjs\.js(?:\?|$)/,
     }[feature];
     if (blocked) await page.route(script, (route) => route.abort('internetdisconnected'));
-    else await page.unroute(script);
+    else await stopRouting(page);
   },
   async selectThenRemoveLog({ iframe }) {
     const directory = await mkdtemp(join(tmpdir(), 'dice-spec-log-'));
@@ -54,12 +59,11 @@ export const integrationCommands = (authUrl: string) =>
     async blockCustomerCreation({ page }, blocked) {
       const endpoint = '**/api/stripe/create-customer';
       if (blocked) await page.route(endpoint, (route) => route.abort('connectionfailed'));
-      else await page.unroute(endpoint);
+      else await stopRouting(page);
     },
     // Firestoreは接続したまま、対象のファイル操作だけをブラウザの通信層で切断する。
     async blockStorage({ page }, method, scope) {
-      await page.unroute(storageUrl);
-      if (method === null) return;
+      if (method === null) return stopRouting(page);
       await page.route(storageUrl, (route) => {
         const request = route.request();
         const match =
@@ -67,6 +71,25 @@ export const integrationCommands = (authUrl: string) =>
           (!scope || decodeURIComponent(request.url()).includes(scope + '/'));
         return match ? route.abort('connectionfailed') : route.continue();
       });
+    },
+    async holdRequests({ page }, method, path) {
+      const { promise: released, resolve: release } = Promise.withResolvers<void>();
+      const held = { count: 0, release };
+      heldRequests.set(page, held);
+      await page.route(new RegExp(path), async (route) => {
+        if (route.request().method() === method) {
+          held.count++;
+          await released;
+        }
+        await route.continue();
+      });
+    },
+    async countHeldRequests({ page }) {
+      return heldRequests.get(page)?.count ?? 0;
+    },
+    async releaseRequests({ page }) {
+      heldRequests.get(page)?.release();
+      await stopRouting(page);
     },
     // ブラウザが開こうとした実際の投稿 URL だけを検査する。外部への通信は送信前に中断する。
     async blockSocialNavigation({ context }) {
@@ -124,18 +147,17 @@ export const integrationCommands = (authUrl: string) =>
       const [popup] = await Promise.all([
         page.waitForEvent('popup', {
           predicate: (tab) => tab.url().startsWith(authUrl + '/emulator/auth/handler?'),
-          timeout: 15_000,
         }),
         iframe.getByRole('button', { name: 'Google でログイン' }).click(),
       ]);
       try {
         const addAccount = popup.locator('#add-account-button');
-        await addAccount.waitFor({ state: 'visible', timeout: 5000 });
+        await addAccount.waitFor({ state: 'visible' });
         if (!email) return;
         await addAccount.click();
         await popup.locator('#email-input').fill(email);
         await popup.locator('#display-name-input').fill('探索者');
-        await Promise.all([popup.waitForEvent('close', { timeout: 5000 }), popup.locator('#sign-in').click()]);
+        await Promise.all([popup.waitForEvent('close'), popup.locator('#sign-in').click()]);
       } finally {
         if (!popup.isClosed()) await popup.close();
       }

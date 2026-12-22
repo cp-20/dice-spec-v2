@@ -36,7 +36,7 @@ test('Googleの認証画面を閉じたら再試行でき、認証後のアカ�
     other?.close();
   }
   // SDKは閉じたウィンドウを検出してから8秒間、直前の認証イベントを待つ。
-  await waitFor(() => expect(login.disabled).toBe(false), { timeout: 15000 });
+  await waitFor(() => expect(login.disabled).toBe(false));
   expect(auth.currentUser).toBeNull();
   expect(events()).toEqual([['event', 'login_error', { method: 'Google', reason: 'cancelled' }]]);
   const email = 'dice-' + crypto.randomUUID() + '@dicespec.test';
@@ -48,4 +48,4 @@ test('Googleの認証画面を閉じたら再試行でき、認証後のアカ�
   expect(auth.currentUser?.providerData[0].providerId).toBe('google.com');
   expect(auth.currentUser?.displayName).toBe('探索者');
   expect(events().slice(1)).toEqual([['event', 'login', { method: 'Google' }]]);
-}, 35000);
+});

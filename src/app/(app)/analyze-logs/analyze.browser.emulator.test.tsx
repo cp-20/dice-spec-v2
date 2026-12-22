@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { deleteUser, signInAnonymously } from 'firebase/auth';
-import { disableNetwork, doc, enableNetwork, getDocFromServer } from 'firebase/firestore';
+import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { commands } from 'vitest/browser';
 
 import { analyzeCcfoliaLog } from '@/features/log-analysis/ccfolia';
@@ -327,7 +327,7 @@ test('保存は一度だけ実行し、見ているキャラに関係なく全�
     expect(button('保存中').disabled).toBe(true);
     await waitFor(() => expect(location.pathname).toMatch(/^\/analyze-logs\/[a-zA-Z0-9]{20}$/));
     const id = location.pathname.split('/').at(-1)!;
-    const data = (await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data()!;
+    const data = (await firebase.read('analyses/' + id))!;
     expect(data).toMatchObject({
       title: '二人の記録',
       ownerUid: firebase.uid(),

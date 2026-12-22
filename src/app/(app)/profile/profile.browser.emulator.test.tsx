@@ -1,18 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeAuthStateChanged, deleteUser, signInAnonymously, updateProfile } from 'firebase/auth';
-import { doc, getDocFromServer } from 'firebase/firestore';
 import { getBlob, getDownloadURL, getMetadata, ref, uploadBytes } from 'firebase/storage';
 import { commands } from 'vitest/browser';
 
 import { AuthWidget } from '@/features/account/ui/AuthWidget';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { uploadAvatarFromFileToStorage, uploadAvatarFromUrlToStorage } from '@/shared/lib/firebase/storage/avatars';
 import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { click, expectNotice } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
 import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
+import { withRequestsHeld } from '@/test/heldRequests';
 import { withStorageDisconnected } from '@/test/storageNetwork';
 
 import { analysisDoc, userDoc } from '../../../../firebase/test/firestore-fixtures';
@@ -24,7 +23,7 @@ import ProfilePage, { generateMetadata } from './page';
 beforeAll(() => commands.restrictAuthNetwork(false));
 
 const firebase = setupFirebaseIntegration();
-const read = async (path: string) => (await getDocFromServer(doc(getFirebaseFirestore(), path))).data();
+const { read } = firebase;
 const nameInput = () => screen.getByRole<HTMLInputElement>('textbox', { name: '表示名' });
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const save = () => button('保存する');
@@ -389,18 +388,23 @@ test('画像保存後の旧画像の削除中にログアウトしたら、保�
   await firebase.seedUser(me);
   render(<ProfileSettingsSection me={me} email="" />);
   window.dataLayer = [];
-  await withStorageDisconnected('DELETE', undefined, async () => {
-    upload(await avatarFile('image/jpeg'));
-    const input = screen.getByLabelText<HTMLInputElement>('アバター画像');
-    await waitFor(async () => expect((await read('users/' + user.uid))?.avatarUrl).not.toBe(avatarUrl));
-    expect(input.disabled).toBe(true);
-    await signOutWithGuard(auth);
-    await waitFor(() => expect(input.disabled).toBe(false), { timeout: 5000 });
-  });
+  const file = await avatarFile('image/jpeg');
+  const input = screen.getByLabelText<HTMLInputElement>('アバター画像');
+  await withRequestsHeld(
+    ['DELETE', 'avatars%2F'],
+    1,
+    () => upload(file),
+    async () => {
+      expect(input.disabled).toBe(true);
+      await signOutWithGuard(auth);
+    },
+  );
+  await waitFor(() => expect(input.disabled).toBe(false));
   expect(window.dataLayer).toEqual([]);
   await auth.updateCurrentUser(user);
-  expect((await read('users/' + user.uid))?.avatarUrl).toContain('avatars%2F' + user.uid + '%2Favatar-');
-  expect(await firebase.storagePaths('avatars/' + user.uid)).toHaveLength(2);
+  const saved = (await read('users/' + user.uid))?.avatarUrl;
+  expect(saved).not.toBe(avatarUrl);
+  expect(await firebase.storagePaths('avatars/' + user.uid)).toEqual([ref(getFirebaseStorage(), saved).fullPath]);
 });
 
 test('認証に必要なSDKを取得できないときはエラーを表示し、再試行できる', async () => {
@@ -495,26 +499,28 @@ test.each(['編集中', '表示名の保存中', 'アバターの保存中'])(
     const previous = auth.currentUser!;
     await signOutWithGuard(auth);
     const { user: next } = await signInAnonymously(auth);
-    const avatarRequest = Promise.withResolvers<void>();
-    const requests = new PerformanceObserver((list) => {
-      if (list.getEntries().some(({ name }) => name.includes(encodeURIComponent('avatars/' + previous.uid + '/'))))
-        avatarRequest.resolve();
-    });
     try {
       await firebase.seedUser({ name: '切替後', plan: 'pro' });
       await auth.updateCurrentUser(previous);
       await mount({ name: '切替前' });
       window.dataLayer = [];
       changeName('切替前の下書き');
-      if (stage === '表示名の保存中') fireEvent.click(save());
-      if (stage === 'アバターの保存中') {
-        requests.observe({ type: 'resource' });
-        upload(await avatarFile('image/png'));
+      const file = await avatarFile('image/png');
+      const switchAccount = async () => {
+        expect(screen.getByLabelText<HTMLInputElement>('アバター画像').disabled).toBe(stage !== '編集中');
+        await act(async () => auth.updateCurrentUser(next));
+        await screen.findByRole('button', { name: /サブスクリプション管理/ });
+      };
+      if (stage === '編集中') {
+        await switchAccount();
+      } else {
+        await withRequestsHeld(
+          ['POST', ':batchGet'],
+          1,
+          () => (stage === 'アバターの保存中' ? upload(file) : fireEvent.click(save())),
+          switchAccount,
+        );
       }
-      expect(screen.getByLabelText<HTMLInputElement>('アバター画像').disabled).toBe(stage !== '編集中');
-      await act(async () => auth.updateCurrentUser(next));
-      await screen.findByRole('button', { name: /サブスクリプション管理/ });
-      if (stage === 'アバターの保存中') await avatarRequest.promise;
       expect(nameInput().value).toBe('切替後');
       expect(save().disabled).toBe(true);
       await act(async () => {
@@ -525,7 +531,6 @@ test.each(['編集中', '表示名の保存中', 'アバターの保存中'])(
       ).toHaveLength(0);
       expect(window.dataLayer).toEqual([]);
     } finally {
-      requests.disconnect();
       cleanup();
       await deleteUser(previous);
       await deleteUser(next);

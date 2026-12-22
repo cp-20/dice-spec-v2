@@ -2,7 +2,7 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { cleanup } from '@testing-library/react';
 import { deleteApp, getApp } from 'firebase/app';
 import { deleteUser, signInAnonymously } from 'firebase/auth';
-import { terminate } from 'firebase/firestore';
+import { doc, type DocumentData, getDocFromServer, terminate } from 'firebase/firestore';
 
 import { clientEnv } from '@/shared/lib/env';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
@@ -36,6 +36,10 @@ export const withRestrictedFirestore = async (access: 'readOwnUser' | 'none', ru
   }
 };
 
+export const waitForSubscription = async (path: string) =>
+  // oxlint-disable-next-line dice/read-saved -- 購読中の文書では、再接続した購読がサーバーと同期するまで待てる。
+  (await getDocFromServer(doc(getFirebaseFirestore(), path))).data();
+
 export const setupFirebaseIntegration = () => {
   let environment: RulesTestEnvironment;
   beforeAll(async () => {
@@ -62,6 +66,14 @@ export const setupFirebaseIntegration = () => {
     await deleteApp(getApp());
     await environment?.cleanup();
   });
+
+  const read = async (path: string) => {
+    let data: DocumentData | undefined;
+    await environment.withSecurityRulesDisabled(async (context) => {
+      data = (await context.firestore().doc(path).get()).data();
+    });
+    return data;
+  };
 
   return {
     uid: () => getFirebaseAuth().currentUser!.uid,
@@ -97,13 +109,8 @@ export const setupFirebaseIntegration = () => {
           .set(userDoc({ id, stripeCustomerId: 'cus_existing', avatarUrl: '', ...overrides }));
       });
     },
-    exists: async (path: string) => {
-      let found = false;
-      await environment.withSecurityRulesDisabled(async (context) => {
-        found = (await context.firestore().doc(path).get()).exists;
-      });
-      return found;
-    },
+    read,
+    exists: async (path: string) => (await read(path)) !== undefined,
     remove: (path: string) =>
       environment.withSecurityRulesDisabled(async (context) => {
         await context.firestore().doc(path).delete();

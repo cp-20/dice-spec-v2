@@ -1,10 +1,11 @@
-import { doc, getDocFromServer, Timestamp } from 'firebase/firestore';
+import { Timestamp } from 'firebase/firestore';
 import * as v from 'valibot';
 
 import { analyzeCcfoliaLog } from '@/features/log-analysis/ccfolia';
 import type { SaveAnalysisPayload } from '@/features/log-analysis/firebase/mutations';
 import { toPublicUser, userDocumentSchema } from '@/features/user/firebase/schema';
-import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
+
+import type { setupFirebaseIntegration } from './firebase';
 
 export const messages = [
   'CC<=60 【聞き耳】 (1D100<=60) ボーナス・ペナルティダイス[0] ＞ 45 ＞ 45 ＞ レギュラー成功',
@@ -21,9 +22,12 @@ export const analysisResults = () =>
     })),
   );
 
-export const analysisPayload = async (ownerUid: string): Promise<SaveAnalysisPayload> => {
-  const ownerSnapshot = await getDocFromServer(doc(getFirebaseFirestore(), 'users', ownerUid));
-  const owner = toPublicUser(v.parse(userDocumentSchema, ownerSnapshot.data()));
+export const analysisPayload = async ({
+  uid,
+  read,
+}: Pick<ReturnType<typeof setupFirebaseIntegration>, 'uid' | 'read'>): Promise<SaveAnalysisPayload> => {
+  const ownerUid = uid();
+  const owner = toPublicUser(v.parse(userDocumentSchema, await read('users/' + ownerUid)));
   return {
     owner,
     ownerUid,
