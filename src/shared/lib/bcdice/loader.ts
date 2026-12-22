@@ -3,6 +3,8 @@
 import { DynamicLoader } from 'bcdice';
 import * as v from 'valibot';
 
+export type { default as DiceResult } from 'bcdice/lib/result';
+
 const loader = new DynamicLoader();
 
 // bcdice の型定義では一覧の要素が any になる。

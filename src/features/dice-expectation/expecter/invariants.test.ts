@@ -1,4 +1,4 @@
-import { diceExpecter } from '.';
+import { diceExpecter } from '@/features/dice-expectation/expecter';
 
 const evaluate = (command: string) => {
   const result = diceExpecter(command);

@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "next": true,
-  "entry": ["public/sw.js", "src/app/blogs/**/_contents/**/*.mdx", "scripts/*.{ts,mjs}", "firebase/test/*.mjs"],
+  "entry": ["public/sw.js", "src/features/blog/contents/**/*.mdx", "scripts/*.{ts,mjs}", "firebase/test/*.mjs"],
   "project": ["**/*.{js,mjs,ts,tsx,mdx,css}"],
   "ignoreDependencies": ["next"]
 }

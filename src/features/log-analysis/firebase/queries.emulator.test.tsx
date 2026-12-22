@@ -8,9 +8,9 @@ import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { savedAnalysis } from '@/test/analysis';
 import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
 
-import { ALL_SYSTEM_ID } from '../query';
 import { analysisRecordsAtomFamily } from './analysisRecordsStore';
 import { usePublicAnalyses, useInvalidatePublicAnalysesCache, type PublicAnalysesQueryParams } from './publicAnalyses';
+import { ALL_SYSTEM_ID } from './query';
 import { analysisAtomFamily } from './singleAnalysis';
 import { myAnalysesStateAtom } from './userAnalyses';
 

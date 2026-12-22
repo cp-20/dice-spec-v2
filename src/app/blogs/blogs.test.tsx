@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import sitemap from '@/app/sitemap';
+import { BlogArticle, getArticleMetadata } from '@/features/blog/BlogArticle';
+import { contents, type ContentArticle } from '@/features/blog/contents';
+import { articlesForRoute, blogSitemapEntries, getArticleForRoute } from '@/features/blog/routes';
+import { BlogLink, NextArticle } from '@/features/blog/ui/BlogLink';
 
-import { BlogArticle, getArticleMetadata } from './[category]/[slug]/_components/BlogArticle';
-import { BlogLink, NextArticle } from './[category]/[slug]/_components/BlogLink';
 import Article, {
   generateMetadata as articleMetadata,
   generateStaticParams as articlePaths,
@@ -15,10 +17,8 @@ import Category, {
   generateMetadata as categoryMetadata,
   generateStaticParams as categoryPaths,
 } from './[category]/page';
-import { contents, type ContentArticle } from './contents';
 import BlogLayout from './layout';
 import BlogTop, { generateMetadata } from './page';
-import { articlesForRoute, blogSitemapEntries, getArticleForRoute } from './routes';
 
 const origin = 'https://dicespec.app';
 const params = (category: string, slug: string) => ({ params: Promise.resolve({ category, slug }) });

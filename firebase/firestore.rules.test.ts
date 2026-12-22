@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { list as storageList, ref as storageRef } from 'firebase/storage';
 
+import { MAX_DISPLAY_NAME_LENGTH } from '@/features/account/displayName';
 import {
   CCFOLIA_CHARACTER_SAVE_LIMIT_FREE,
   MAX_CCFOLIA_CHARACTER_COMMANDS_LENGTH,
@@ -26,7 +27,6 @@ import {
   MAX_CCFOLIA_CHARACTER_STATUSES,
 } from '@/features/ccfolia/model';
 import { SAVE_ANALYSIS_LIMIT_FREE, systemIds } from '@/features/log-analysis/model';
-import { MAX_DISPLAY_NAME_LENGTH } from '@/features/user/displayName';
 
 import {
   analysisDoc,

@@ -10,6 +10,8 @@ import {
 } from '@/features/log-analysis/firebase/analysisOgImagesStorage';
 import { uploadAnalysisRecordsToStorage } from '@/features/log-analysis/firebase/analysisRecordsStorage';
 import { parseAnalysisDocument } from '@/features/log-analysis/firebase/schema';
+import { AnalysisActions } from '@/features/log-analysis/ui/detail/AnalysisHeader';
+import { generateAnalysisOgImage } from '@/features/log-analysis/ui/generateAnalysisOgImage';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
@@ -23,8 +25,6 @@ import { setupFirebaseIntegration } from '@/test/firebase';
 import { withRequestsHeld } from '@/test/heldRequests';
 import { withStorageDisconnected } from '@/test/storageNetwork';
 
-import { generateAnalysisOgImage } from '../_components/generateAnalysisOgImage';
-import { AnalysisActions } from './_components/AnalysisHeader';
 import DetailPage, { generateMetadata } from './page';
 
 const firebase = setupFirebaseIntegration();

@@ -3,19 +3,12 @@ import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const documents = /^(?:docs|\.agents|\.claude|\.vscode)\/|^[^/]+\.md$|^\.github\/PULL_REQUEST_TEMPLATE\.md$|^LICENSE$/;
-const rulesInputs =
-  /^firebase\/|^src\/(?:features\/(?:ccfolia\/model|user\/displayName|log-analysis\/model)|shared\/lib\/env|test\/firebaseConfig)\.ts$|^(?:\.(?:java|node)-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(?:config|projects|unit)\.ts|\.github\/workflows\/ci\.yml|\.github\/actions\/setup\/.*|scripts\/ci-plan\.mjs)$/;
+const all = { static: true, app: true };
 
-const all = { static: true, app: true, rules: true };
-
-export const planForFiles = (files) =>
-  files.length === 0
-    ? all
-    : {
-        static: true,
-        app: files.some((file) => !documents.test(file)),
-        rules: files.some((file) => rulesInputs.test(file)),
-      };
+export const planForFiles = (files) => ({
+  static: true,
+  app: files.length === 0 || files.some((file) => !documents.test(file)),
+});
 
 // 非公開forkからのマージはCIもブランチ保護も通らないため、mainにあるだけでは検証済みとみなせない。
 export const planForPush = async ({ apiUrl, repository, sha, token }) => {
@@ -32,7 +25,7 @@ export const planForPush = async ({ apiUrl, repository, sha, token }) => {
   for (const { head, merged_at: mergedAt } of await api(`commits/${sha}/pulls`)) {
     if (!mergedAt || (await treeOf(head.sha)) !== tree) continue;
     const runs = await api(`actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=${head.sha}`);
-    if (runs.total_count > 0) return { static: false, app: false, rules: false };
+    if (runs.total_count > 0) return { static: false, app: false };
   }
   return all;
 };

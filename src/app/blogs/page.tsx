@@ -1,10 +1,9 @@
 import { IconChevronRight } from '@tabler/icons-react';
 
+import { BlogCard } from '@/features/blog/BlogCard';
+import { contents } from '@/features/blog/contents';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { BlogCard } from './_components/BlogCard';
-import { contents } from './contents';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

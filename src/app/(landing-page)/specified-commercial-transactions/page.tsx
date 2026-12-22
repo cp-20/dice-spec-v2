@@ -1,10 +1,9 @@
 import type { NextPage } from 'next';
 import Link from 'next/link';
 
+import { H1, H2, Li, P, Section, Ul } from '@/shared/components/elements/Markdown';
 import { Footer } from '@/shared/components/Layout/Footer';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { H1, H2, Li, P, Section, Ul } from '../_components/Markdown';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

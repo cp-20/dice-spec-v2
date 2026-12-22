@@ -5,8 +5,10 @@ import {
   runTransaction,
   increment,
   serverTimestamp,
+  Timestamp,
   type Transaction,
   updateDoc,
+  type WithFieldValue,
   writeBatch,
 } from 'firebase/firestore';
 import type { FirebaseStorage } from 'firebase/storage';
@@ -18,6 +20,7 @@ import { getFirebaseStorage } from '@/shared/lib/firebase/storage/client';
 import { useFirebaseAuth } from '@/shared/lib/firebase/useFirebaseAuth';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
+import { generateAnalysisOgImage } from '../ui/generateAnalysisOgImage';
 import {
   deleteAnalysisOgImageFromStorage,
   updateAnalysisOgImageMetadataInStorage,
@@ -30,18 +33,14 @@ import {
 } from './analysisRecordsStorage';
 import { type AnalysisFileIssue, analysisFilesToSync, canReadAnalysisRecords } from './privacy';
 import { useInvalidatePublicAnalysesCache } from './publicAnalyses';
-import {
-  parseAnalysisSnapshot,
-  type AnalysisDocument,
-  type AnalysisVisibilityLevel,
-  type NewAnalysisDocument,
-} from './schema';
+import { parseAnalysisSnapshot, type AnalysisDocument, type AnalysisVisibilityLevel } from './schema';
 
 export type SaveAnalysisPayload = Omit<
-  NewAnalysisDocument,
-  'id' | 'createdAt' | 'updatedAt' | 'characterResults' | 'primaryDeviationScore'
+  AnalysisDocument,
+  'id' | 'createdAt' | 'updatedAt' | 'characterResults' | 'primaryDeviationScore' | 'sessionDate'
 > & {
   characterResults: DiceResultForCharacter[];
+  sessionDate: Date;
 };
 
 type SyncAnalysisOgImageParams = {
@@ -52,11 +51,6 @@ type SyncAnalysisOgImageParams = {
   allCharacterResult?: Pick<DiceResultForCharacter, 'summary'>;
 };
 
-export type GenerateAnalysisOgImage = (
-  result: Pick<DiceResultForCharacter, 'summary'>,
-  title: string,
-) => Promise<string>;
-
 const isMissingAnalysisFile = (error: unknown) =>
   error instanceof FirebaseError && error.code === 'storage/object-not-found';
 
@@ -64,24 +58,16 @@ const ignoreMissingFile = (error: unknown) => {
   if (!isMissingAnalysisFile(error)) throw error;
 };
 
-const createSyncAnalysisOgImage = (generateOgImage: GenerateAnalysisOgImage) => {
+const syncAnalysisOgImage = async (params: SyncAnalysisOgImageParams) => {
   const storage = getFirebaseStorage();
+  const metadata = { ownerUid: params.ownerUid, visibilityLevel: params.visibilityLevel };
+  if (params.allCharacterResult) {
+    const ogImageDataUrl = await generateAnalysisOgImage(params.allCharacterResult, params.title);
+    await uploadAnalysisOgImageToStorage(storage, params.id, ogImageDataUrl, metadata);
+    return;
+  }
 
-  return async (params: SyncAnalysisOgImageParams) => {
-    if (params.allCharacterResult) {
-      const ogImageDataUrl = await generateOgImage(params.allCharacterResult, params.title);
-      await uploadAnalysisOgImageToStorage(storage, params.id, ogImageDataUrl, {
-        ownerUid: params.ownerUid,
-        visibilityLevel: params.visibilityLevel,
-      });
-      return;
-    }
-
-    await updateAnalysisOgImageMetadataInStorage(storage, params.id, {
-      ownerUid: params.ownerUid,
-      visibilityLevel: params.visibilityLevel,
-    }).catch(ignoreMissingFile);
-  };
+  await updateAnalysisOgImageMetadataInStorage(storage, params.id, metadata).catch(ignoreMissingFile);
 };
 
 const closeAnalysisFiles = (storage: FirebaseStorage, ownerUid: string, id: string) =>
@@ -95,10 +81,9 @@ const closeAnalysisFiles = (storage: FirebaseStorage, ownerUid: string, id: stri
     ),
   ]);
 
-export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
+export const useSaveAnalysis = () => {
   const firestore = getFirebaseFirestore();
   const storage = getFirebaseStorage();
-  const syncAnalysisOgImage = createSyncAnalysisOgImage(generateOgImage);
   const invalidatePublicAnalysesCache = useInvalidatePublicAnalysesCache();
 
   return async (payload: SaveAnalysisPayload) => {
@@ -113,8 +98,9 @@ export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
     }
     const primaryDeviationScore = allCharacterResult.summary.deviationScore;
 
-    const newDocData: NewAnalysisDocument = {
+    const newDocData: WithFieldValue<AnalysisDocument> = {
       ...restPayload,
+      sessionDate: Timestamp.fromDate(payload.sessionDate),
       characterResults: characterResults.map((result) => ({
         id: result.id,
         name: result.name,
@@ -185,13 +171,12 @@ export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
 };
 
 export type UpdateAnalysisPayload = Partial<
-  Pick<AnalysisDocument, 'title' | 'visibilityLevel' | 'showRecordDetails' | 'sessionDate'>
+  Pick<AnalysisDocument, 'title' | 'visibilityLevel' | 'showRecordDetails'> & { sessionDate: Date }
 >;
 
-export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
+export const useUpdateAnalysis = () => {
   const firestore = getFirebaseFirestore();
   const storage = getFirebaseStorage();
-  const syncAnalysisOgImage = createSyncAnalysisOgImage(generateOgImage);
   const invalidatePublicAnalysesCache = useInvalidatePublicAnalysesCache();
 
   const syncFiles = async (

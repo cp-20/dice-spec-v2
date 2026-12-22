@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 
+import { BlogBreadCrumb } from '@/features/blog/BlogBreadCrumb';
+import { BlogCard } from '@/features/blog/BlogCard';
+import { contents } from '@/features/blog/contents';
+import { getCategory } from '@/features/blog/routes';
 import { metadataHelper } from '@/shared/lib/metadataGenerator';
-
-import { BlogBreadCrumb } from '../_components/BlogBreadCrumb';
-import { BlogCard } from '../_components/BlogCard';
-import { contents } from '../contents';
-import { getCategory } from '../routes';
 
 type Params = {
   category: string;

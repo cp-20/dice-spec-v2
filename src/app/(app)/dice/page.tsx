@@ -1,15 +1,14 @@
 import { IconDice5 } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
-import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
+import { DiceRollGuide } from '@/features/dice/DiceRollGuide';
+import { DiceRollModeTabs } from '@/features/dice/DiceRollModeTabs';
+import { SimpleDiceInput } from '@/features/dice/SimpleDiceInput';
+import { SimpleDiceOutput } from '@/features/dice/SimpleDiceOutput';
+import { SimpleDiceQuickInput } from '@/features/dice/SimpleDiceQuickInput';
+import { PageDescriptionContainer, PageDescriptionText } from '@/shared/components/elements/PageDescription';
+import { PageTitle } from '@/shared/components/elements/PageTitle';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { DiceRollGuide } from './_components/DiceRollGuide';
-import { DiceRollModeTabs } from './_components/DiceRollModeTabs';
-import { SimpleDiceInput } from './_components/SimpleDiceInput';
-import { SimpleDiceOutput } from './_components/SimpleDiceOutput';
-import { SimpleDiceQuickInput } from './_components/SimpleDiceQuickInput';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

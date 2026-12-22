@@ -4,15 +4,14 @@ import type { NextPage } from 'next';
 import { systemNamesWithEdition } from '@/features/log-analysis/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { JsonLd } from '@/shared/components/elements/JsonLd';
+import { LinkableIconPanel } from '@/shared/components/elements/LinkableIconPanel';
+import { Panel } from '@/shared/components/elements/Panel';
 import { AppIcon, TitleLogo } from '@/shared/components/elements/TitleLogo';
 import { Footer } from '@/shared/components/Layout/Footer';
 import { H2 } from '@/shared/components/Typography/H2';
 import { Text } from '@/shared/components/Typography/Text';
 import { buttonClass } from '@/shared/components/ui/button';
 import { appBaseUrl, type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { LinkableIconPanel } from './_components/LinkableIconPanel';
-import { Panel } from './_components/Panel';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

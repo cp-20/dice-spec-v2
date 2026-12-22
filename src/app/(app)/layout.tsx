@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { AuthWidget } from '@/features/account/ui/AuthWidget';
+import { AuthWidget } from '@/features/account/AuthWidget';
+import { AppFrame } from '@/shared/components/Layout/AppFrame';
 import { Footer } from '@/shared/components/Layout/Footer';
 import { Header } from '@/shared/components/Layout/Header';
-
-import { AppFrame } from './_components/AppFrame';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (

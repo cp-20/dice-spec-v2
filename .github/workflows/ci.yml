@@ -26,7 +26,6 @@ jobs:
     outputs:
       static: ${{ steps.plan.outputs.static }}
       app: ${{ steps.plan.outputs.app }}
-      rules: ${{ steps.plan.outputs.rules }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -93,7 +92,7 @@ jobs:
 
   firebase-rules-test:
     needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.rules != 'false' }}
+    if: ${{ !cancelled() && needs.plan.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

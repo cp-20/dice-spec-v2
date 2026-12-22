@@ -8,6 +8,7 @@ import {
   increment,
   runTransaction,
   serverTimestamp,
+  type WithFieldValue,
   writeBatch,
 } from 'firebase/firestore';
 import * as v from 'valibot';
@@ -22,11 +23,7 @@ import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 
 import { CcfoliaCharacterConflictError, CcfoliaCharacterLimitError, CcfoliaCharacterNotFoundError } from './errors';
-import {
-  type CcfoliaCharacterDocument,
-  type NewCcfoliaCharacterDocument,
-  parseCcfoliaCharacterDocument,
-} from './schema';
+import { type CcfoliaCharacterDocument, parseCcfoliaCharacterDocument } from './schema';
 
 const readAfterPermissionDenied = (ref: DocumentReference, error: unknown) => {
   if (!(error instanceof FirebaseError) || error.code !== 'permission-denied') throw error;
@@ -41,7 +38,7 @@ export const createCcfoliaCharacter = async (uid: string, data: CcfoliaCharacter
     collection(firestore, FIREBASE_COLLECTIONS.users, uid, FIREBASE_COLLECTIONS.ccfoliaCharacters),
   );
   const userRef = doc(firestore, FIREBASE_COLLECTIONS.users, uid);
-  const document: NewCcfoliaCharacterDocument = {
+  const document: WithFieldValue<CcfoliaCharacterDocument> = {
     ...data,
     id: characterRef.id,
     schemaVersion: CCFOLIA_CHARACTER_SCHEMA_VERSION,

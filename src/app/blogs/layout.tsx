@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 
-import { AuthWidget } from '@/features/account/ui/AuthWidget';
+import { AuthWidget } from '@/features/account/AuthWidget';
 import { Header } from '@/shared/components/Layout/Header';
 import { Toaster } from '@/shared/components/ui/toaster';
 

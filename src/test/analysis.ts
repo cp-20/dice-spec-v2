@@ -1,9 +1,9 @@
 import { Timestamp } from 'firebase/firestore';
 import * as v from 'valibot';
 
+import { toPublicUser, userDocumentSchema } from '@/features/account/schema';
 import { analyzeCcfoliaLog } from '@/features/log-analysis/ccfolia';
 import type { SaveAnalysisPayload } from '@/features/log-analysis/firebase/mutations';
-import { toPublicUser, userDocumentSchema } from '@/features/user/firebase/schema';
 
 import type { setupFirebaseIntegration } from './firebase';
 
@@ -35,7 +35,7 @@ export const analysisPayload = async ({
     title: '雨の洋館',
     visibilityLevel: 'public',
     showRecordDetails: false,
-    sessionDate: Timestamp.fromMillis(1700000000000),
+    sessionDate: new Date(1700000000000),
     characterResults: analysisResults(),
   };
 };

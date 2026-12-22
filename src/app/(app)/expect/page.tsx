@@ -1,16 +1,15 @@
 import { IconSearch } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
-import { InlineCommand } from '@/app/(app)/_components/InlineCommand';
-import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
+import { DiceCommandInput } from '@/features/dice-expectation/DiceCommandInput';
+import { ExpectationGuide } from '@/features/dice-expectation/ExpectationGuide';
+import { ExpectResultDistributionChart } from '@/features/dice-expectation/ExpectResultDistributionChart';
+import { ExpectResultStats } from '@/features/dice-expectation/ExpectResultStats';
+import { SystemSpecificExpectations } from '@/features/dice-expectation/SystemSpecificExpectations';
+import { InlineCommand } from '@/shared/components/elements/InlineCommand';
+import { PageDescriptionContainer, PageDescriptionText } from '@/shared/components/elements/PageDescription';
+import { PageTitle } from '@/shared/components/elements/PageTitle';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { DiceCommandInput } from './_components/DiceCommandInput';
-import { ExpectationGuide } from './_components/ExpectationGuide';
-import { ExpectResultDistributionChart } from './_components/ExpectResultDistributionChart';
-import { ExpectResultStats } from './_components/ExpectResultStats';
-import { SystemSpecificExpectations } from './_components/SystemSpecificExpectations';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

@@ -3,8 +3,8 @@
 import { IconLogout, IconUser, IconUserCircle } from '@tabler/icons-react';
 import { type FC, useRef, useTransition } from 'react';
 
-import { useMeStore } from '@/features/account/firebase/accountStore';
-import { formatDisplayName } from '@/features/user/displayName';
+import { useMeStore } from '@/features/account/accountStore';
+import { formatDisplayName } from '@/features/account/displayName';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button, buttonClass } from '@/shared/components/ui/button';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';

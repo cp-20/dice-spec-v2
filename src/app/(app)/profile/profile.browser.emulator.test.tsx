@@ -3,7 +3,9 @@ import { beforeAuthStateChanged, deleteUser, signInAnonymously, updateProfile } 
 import { getBlob, getDownloadURL, getMetadata, ref, uploadBytes } from 'firebase/storage';
 import { commands } from 'vitest/browser';
 
-import { AuthWidget } from '@/features/account/ui/AuthWidget';
+import { AuthWidget } from '@/features/account/AuthWidget';
+import { ProfileSettingsSection } from '@/features/profile/ui/ProfileSettingsSection';
+import { PricingCards } from '@/features/stripe/PricingCards';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { uploadAvatarFromFileToStorage, uploadAvatarFromUrlToStorage } from '@/shared/lib/firebase/storage/avatars';
@@ -15,8 +17,6 @@ import { withRequestsHeld } from '@/test/heldRequests';
 import { withStorageDisconnected } from '@/test/storageNetwork';
 
 import { analysisDoc, userDoc } from '../../../../firebase/test/firestore-fixtures';
-import { PricingCards } from './_components/PricingCards';
-import { ProfileSettingsSection } from './_components/ProfileSettingsSection';
 import ProfilePage, { generateMetadata } from './page';
 
 // ログインボタンの表示時点でSDKの準備が始まるため、前のテストが取得したSDKを使わないようにする。

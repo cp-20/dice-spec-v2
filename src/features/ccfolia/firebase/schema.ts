@@ -1,5 +1,6 @@
-import { type FieldValue, Timestamp } from 'firebase/firestore';
 import * as v from 'valibot';
+
+import { timestampSchema } from '@/shared/lib/firebase/timestampSchema';
 
 import { CCFOLIA_CHARACTER_SCHEMA_VERSION, ccfoliaCharacterDataSchema } from '../model';
 
@@ -8,16 +9,11 @@ const ccfoliaCharacterDocumentSchema = v.object({
   schemaVersion: v.literal(CCFOLIA_CHARACTER_SCHEMA_VERSION),
   revision: v.pipe(v.number(), v.integer(), v.minValue(1)),
   ...ccfoliaCharacterDataSchema.entries,
-  createdAt: v.instance(Timestamp),
-  updatedAt: v.instance(Timestamp),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
 });
 
 export type CcfoliaCharacterDocument = v.InferOutput<typeof ccfoliaCharacterDocumentSchema>;
-
-export type NewCcfoliaCharacterDocument = Omit<CcfoliaCharacterDocument, 'createdAt' | 'updatedAt'> & {
-  createdAt: FieldValue;
-  updatedAt: FieldValue;
-};
 
 export const parseCcfoliaCharacterDocument = (value: unknown, documentId: string): CcfoliaCharacterDocument => {
   const character = v.parse(ccfoliaCharacterDocumentSchema, value);

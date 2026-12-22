@@ -1,9 +1,9 @@
 import { IconList } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
-import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
-import { AnalysisListContainer } from '@/app/(app)/analyze-logs/list/_components/AnalysisListContainer';
+import { AnalysisListContainer } from '@/features/log-analysis/AnalysisListContainer';
+import { PageDescriptionContainer, PageDescriptionText } from '@/shared/components/elements/PageDescription';
+import { PageTitle } from '@/shared/components/elements/PageTitle';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 export const generateMetadata: MetadataGenerator = async () => {
