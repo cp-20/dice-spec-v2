@@ -8,7 +8,7 @@ const enumerateRolls = (bonusPenaltyDice: number) => {
     const tens = Array.from({ length: diceCount }, (_, i) => Math.floor(combination / 10 ** i) % 10);
     for (let ones = 0; ones < 10; ones++) {
       const candidates = tens.map((digit) => digit * 10 + ones || 100);
-      counts[bonusPenaltyDice >= 0 ? Math.min(...candidates) : Math.max(...candidates)]++;
+      counts[bonusPenaltyDice >= 0 ? Math.min(...candidates) : Math.max(...candidates)]!++;
     }
   }
   return { counts, total: combinations * 10 };
@@ -32,13 +32,13 @@ test('全技能値・補正の成功度と平均値が出目の列挙と一致�
       const levels = Array<number>(5).fill(0);
       let sum = 0;
       for (let roll = 1; roll <= 100; roll++) {
-        levels[levelOf(roll, target)] += counts[roll];
-        sum += roll * counts[roll];
+        levels[levelOf(roll, target)]! += counts[roll]!;
+        sum += roll * counts[roll]!;
       }
       const result = calculateCthulhu7thRoll(target, modifier);
       expect(result.rows.map((row) => row.probability)).toEqual(levels.map((n) => n / total));
       expect(result.mean).toBe(sum / total);
-      expect(result.chance).toBe((total - levels[0]) / total);
+      expect(result.chance).toBe((total - levels[0]!) / total);
       expect(result.range).toEqual({ min: 1, max: 100 });
     }
   }
@@ -53,7 +53,7 @@ test('対抗ロールの勝敗と引き分けが全出目の比較と一致す�
     [50, 60],
     [100, 100],
     [99, 100],
-  ]) {
+  ] as const) {
     for (const activeModifier of modifiers) {
       for (const passiveModifier of modifiers) {
         const active = rolls.get(activeModifier)!;
@@ -65,13 +65,12 @@ test('対抗ロールの勝敗と引き分けが全出目の比較と一致す�
             const passiveLevel = levelOf(passiveRoll, passiveTarget);
             let outcome = Math.sign(passiveLevel - activeLevel);
             if (outcome === 0 && activeLevel > 0) outcome = Math.sign(passiveTarget - activeTarget);
-            outcomes[outcome + 1] += active.counts[activeRoll] * passive.counts[passiveRoll];
+            outcomes[outcome + 1]! += active.counts[activeRoll]! * passive.counts[passiveRoll]!;
           }
         }
         const result = calculateCthulhu7thOpposedRoll(activeTarget, passiveTarget, activeModifier, passiveModifier);
         const total = active.total * passive.total;
-        expect(result.rows.map((row) => row.probability)).toEqual(outcomes.map((n) => n / total));
-        expect(result.chance).toBe(outcomes[0] / total);
+        expect([result.win, result.draw, result.lose]).toEqual(outcomes.map((n) => n / total));
       }
     }
   }

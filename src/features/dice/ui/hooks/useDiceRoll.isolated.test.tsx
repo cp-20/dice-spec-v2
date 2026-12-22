@@ -150,7 +150,7 @@ describe('ローカルのダイス操作', () => {
     act(() => {
       result.current.first.diceRoll(command);
     });
-    expect(result.current.logs[0].variant).toBe(variant);
+    expect(result.current.logs[0]!.variant).toBe(variant);
   });
 
   test('クリティカル・成功・失敗・ファンブルの全組合せで成功を優先し、判定なしを区別する', () => {
@@ -171,7 +171,7 @@ describe('ローカルのダイス操作', () => {
     act(() => {
       result.current.first.diceRoll('CCB<=50');
     });
-    const log = result.current.logs[0];
+    const log = result.current.logs[0]!;
     const roll = Number(log.log.split('＞')[1]);
     expect(roll).toBeGreaterThanOrEqual(1);
     expect(roll).toBeLessThanOrEqual(100);

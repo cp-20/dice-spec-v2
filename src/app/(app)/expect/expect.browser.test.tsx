@@ -214,7 +214,7 @@ test('マウスで出目をクリックするとグラフの外に移動して�
   const dots = Array.from(plot.querySelectorAll('circle'), (dot) => dot.getBoundingClientRect()).sort(
     (a, b) => a.x - b.x,
   );
-  const { x, y, width, height } = dots[3];
+  const { x, y, width, height } = dots[3]!;
   await act(async () => userEvent.click(plot, { position: { x: x + width / 2 - left, y: y + height / 2 - top } }));
   const tip = () => screen.queryByRole('status', { name: /出目/ });
   expect(tip()?.textContent).toContain('出目 4');
@@ -243,21 +243,21 @@ test('タッチからマウスのクリックが生成されても選択を切�
       fireEvent.click(dot, point);
     };
     const tip = () => screen.queryByRole('status', { name: /出目/ });
-    tap(dots[1]);
+    tap(dots[1]!);
     expect(tip()?.textContent).toContain('出目 2');
     fireEvent.keyDown(plot, { key: 'ArrowRight' });
     expect(tip()?.textContent).toContain('出目 3');
-    tap(dots[2]);
+    tap(dots[2]!);
     expect(tip()).toBeNull();
-    tap(dots[1]);
-    tap(dots[3]);
+    tap(dots[1]!);
+    tap(dots[3]!);
     expect(tip()?.textContent).toContain('出目 4');
-    tap(dots[3]);
+    tap(dots[3]!);
     expect(tip()).toBeNull();
-    tap(dots[1]);
+    tap(dots[1]!);
     fireEvent.pointerDown(document.body, { pointerType: 'touch' });
     expect(tip()).toBeNull();
-    tap(dots[1]);
+    tap(dots[1]!);
     expect(tip()?.textContent).toContain('出目 2');
   } finally {
     await commands.setReducedMotion(false);

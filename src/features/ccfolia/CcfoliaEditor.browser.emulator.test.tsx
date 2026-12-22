@@ -97,7 +97,7 @@ const mountEditor = async (...names: string[]) => {
     </Provider>,
   );
   await waitForCharacters(store);
-  if (names.length) await screen.findAllByText(names[0]);
+  if (names.length) await screen.findAllByText(names[0]!);
   // Clipboard API はフォーカスされた文書でだけ利用できる。
   field().focus();
   return { ...ui, store };
@@ -296,7 +296,10 @@ test('同名のカードの識別子を表示せず、削除中のカードだ�
   const { store } = await mountEditor('同名', '同名');
   expect(screen.getAllByText('同名')).toHaveLength(2);
   for (const article of screen.getAllByRole('article')) expect(article.textContent).not.toContain('charac');
-  const [first, second] = screen.getAllByRole('button', { name: '削除: 同名' }) as HTMLButtonElement[];
+  const [first, second] = screen.getAllByRole('button', { name: '削除: 同名' }) as [
+    HTMLButtonElement,
+    HTMLButtonElement,
+  ];
   await commands.answerDialog(true);
   await commands.answerDialog(true);
   fireEvent.click(first);
@@ -331,13 +334,13 @@ test('保存後に古い版を削除しても競合表示を戻さず、別の�
   await selectSaved(store, button(/^初版/));
   edit('改訂版');
   await act(async () => save(store));
-  await act(async () => firebase.remove(path(second.id)));
+  await act(async () => firebase.remove(path(second!.id)));
   await waitFor(() => {
-    expect(store.get(savedCharactersAtom).characters).toMatchObject([{ id: first.id, revision: 2 }]);
+    expect(store.get(savedCharactersAtom).characters).toMatchObject([{ id: first!.id, revision: 2 }]);
     expect(store.get(selectedCharacterQueryAtom).character?.revision).toBe(2);
   });
   edit('次の改訂');
-  for (const document of [first, second]) {
+  for (const document of [first!, second!]) {
     await commands.answerDialog(true);
     await act(async () => store.set(deleteCharacterAtom, document));
     expect(await commands.takeDialog()).toContain(document.name);
@@ -348,7 +351,7 @@ test('保存後に古い版を削除しても競合表示を戻さず、別の�
     { reason: 'conflict' },
     { reason: 'not_found' },
   ]);
-  expect(await read(first.id)).toMatchObject({ name: '改訂版', revision: 2 });
+  expect(await read(first!.id)).toMatchObject({ name: '改訂版', revision: 2 });
 });
 
 const clipboardCharacter = stringifyCcfoliaClipboardCharacter({
@@ -754,7 +757,7 @@ test.each(['updated', 'deleted'] as const)(
   '同期待ちの間に別端末が原本を変更したら、上書き・削除を中断し手元の編集を残す (%s)',
   async (conflict) => {
     const { store } = await mountEditor('原本');
-    const [first] = store.get(selectableCharactersAtom);
+    const first = store.get(selectableCharactersAtom)[0]!;
     await selectSaved(store, button(/^原本/));
     edit('手元の変更');
     const latest = conflict === 'deleted' ? null : { ...character(first.id, '別端末'), revision: 2 };
@@ -815,7 +818,7 @@ test.each([
   '%sの完了前にフォームを離れたら、完了通知や選択を次の編集画面に持ち越さない',
   async (operation, confirmation, count) => {
     const { store, unmount } = await mountEditor('既存');
-    const [existing] = store.get(selectableCharactersAtom);
+    const existing = store.get(selectableCharactersAtom)[0]!;
     edit('編集中');
     if (confirmation) await commands.answerDialog(true);
     await act(async () => {
@@ -999,7 +1002,7 @@ test('編集中のカードや一覧から消えたカードを選んでも破�
 test('保存と削除が権限で拒否されても編集中の内容と元の文書を残し、権限の回復後に再試行できる', async () => {
   const { store } = await mountEditor('原本');
   await selectSaved(store, button(/^原本/));
-  const [original] = store.get(selectableCharactersAtom);
+  const original = store.get(selectableCharactersAtom)[0]!;
   edit('権限の回復後に保存');
   await withRestrictedFirestore('readOwnUser', async () => {
     await act(async () => save(store, 'create'));
@@ -1025,7 +1028,7 @@ test('保存と削除が権限で拒否されても編集中の内容と元の�
 
 test('画面を離れてから保存や削除の失敗が届いても、次の編集画面にエラーを表示しない', async () => {
   const { store, unmount } = await mountEditor('原本');
-  const [original] = store.get(selectableCharactersAtom);
+  const original = store.get(selectableCharactersAtom)[0]!;
   edit('古い画面の編集');
   await commands.answerDialog(true);
   await withRestrictedFirestore('readOwnUser', async () => {
@@ -1053,7 +1056,7 @@ test('画面を離れてから保存や削除の失敗が届いても、次の�
 test('上書きと削除の送信中にログアウトしたら失敗通知を破棄し、残った削除操作も受け付けない', async () => {
   const { store } = await mountEditor('原本');
   await selectSaved(store, button(/^原本/));
-  const [original] = store.get(selectableCharactersAtom);
+  const original = store.get(selectableCharactersAtom)[0]!;
   const originalPath = path(original.id);
   edit('手元の変更');
   await commands.answerDialog(true);
@@ -1084,7 +1087,7 @@ test('選択中の文書が読み込めない状態になっても下書きを�
   const { store } = await mountEditor('原本');
   await selectSaved(store, button(/^原本/));
   edit('手元の変更');
-  const [original] = store.get(selectableCharactersAtom);
+  const original = store.get(selectableCharactersAtom)[0]!;
   await act(async () => firebase.seed(path(original.id), { ...original, id: '別の文書' }));
   await screen.findByText('保存済みキャラクターを読み込めませんでした');
   await waitFor(() => expect(store.get(selectedCharacterQueryAtom).error).toBeInstanceOf(Error));

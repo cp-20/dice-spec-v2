@@ -180,7 +180,7 @@ test('次の記事が下書きなら案内に本文と記事リンクを出さ�
 });
 
 test('次の記事の指定が存在しない場合は下書きの案内を出さず、参照先の誤りを示す', () => {
-  const category = contents[0].category;
+  const category = contents[0]!.category;
   expect(() => html(<BlogLink category={category} slug="missing" />)).toThrow(`Article not found: ${category}/missing`);
 });
 
@@ -189,7 +189,7 @@ test('未登録のカテゴリや記事とそのメタデータは404として�
   for (const route of [Category, categoryMetadata, Article, articleMetadata]) {
     await expect(route(unknown)).rejects.toMatchObject({ digest: expect.stringContaining('404') });
   }
-  const absent = params(contents[0].category, 'unknown');
+  const absent = params(contents[0]!.category, 'unknown');
   await expect(Article(absent)).rejects.toMatchObject({ digest: expect.stringContaining('404') });
   await expect(articleMetadata(absent)).rejects.toMatchObject({ digest: expect.stringContaining('404') });
 });

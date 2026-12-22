@@ -48,7 +48,7 @@ describe('parseAnalysisDocument', () => {
 
   test('旧形式の解析に評価対象数がなくても読み込める', () => {
     const analysis = validAnalysis();
-    delete (analysis.characterResults[0].summary as { evaluatedRollCount?: number }).evaluatedRollCount;
+    delete (analysis.characterResults[0]!.summary as { evaluatedRollCount?: number }).evaluatedRollCount;
     expect(parseAnalysisDocument(analysis)).not.toBeNull();
   });
 

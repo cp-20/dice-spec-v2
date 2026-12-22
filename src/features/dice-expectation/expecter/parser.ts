@@ -44,7 +44,7 @@ const parseDiceExpression = (expression: string): Expression => {
 
   if (expectsOperand || operators.includes('(')) throw new ParserError('Invalid expression');
   applyOperators();
-  return stack[0];
+  return stack[0]!;
 };
 
 export const parseDiceCommand = (command: string): DiceAST => {
@@ -53,14 +53,14 @@ export const parseDiceCommand = (command: string): DiceAST => {
   if (parts.length !== 3) throw new ParserError('Invalid comparison');
 
   const [expression, sign, rawTarget] = parts;
-  const target = rawTarget.trim();
+  const target = rawTarget!.trim();
   if (!/^-?\d+(?:\.\d+)?$/.test(target) || !Number.isFinite(Number(target))) {
     throw new ParserError('Invalid target');
   }
 
   return {
     type: 'comparing',
-    expression: parseDiceExpression(expression),
+    expression: parseDiceExpression(expression!),
     target,
     sign: sign === '>=' ? '>=' : '<=',
   };

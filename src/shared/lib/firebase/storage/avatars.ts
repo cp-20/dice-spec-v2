@@ -89,7 +89,7 @@ export const deletePreviousAvatar = async (storage: FirebaseStorage, uid: string
   // 本人のディレクトリ直下で、旧形式の avatar と新形式の avatar-{ID} だけを削除する。
   const prefix = storageObjectUrl(storagePaths.getAvatarPath(uid, ''));
   if (!avatarUrl?.startsWith(prefix)) return;
-  const fileName = avatarUrl.slice(prefix.length).split('?', 1)[0];
+  const fileName = avatarUrl.slice(prefix.length).split('?', 1)[0]!;
   if (!/^avatar(?:-[\w-]+)?$/.test(fileName)) return;
   await deleteObject(ref(storage, avatarUrl));
 };

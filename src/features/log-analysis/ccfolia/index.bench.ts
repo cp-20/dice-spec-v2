@@ -9,12 +9,12 @@ import { parseJsonLog } from './jsonParser';
 import { mergeStructuredLogs } from './structuredLog';
 
 const sample = parseJsonLog(JSON.stringify(log));
-const logs = Array.from({ length: 20_000 }, (_, i) => ({ ...sample[i % sample.length], createdAt: i }));
+const logs = Array.from({ length: 20_000 }, (_, i) => ({ ...sample[i % sample.length]!, createdAt: i }));
 const system = detectSystem(logs);
 assert.equal(system, 'CoC7th');
 const summarize = prepareCcfoliaLog(system, logs);
-assert.equal(summarize()[0].summary.diceRollCount, logs.length);
-assert.equal(summarize(['[main]'])[0].summary.diceRollCount, logs.length / 2);
+assert.equal(summarize()[0]!.summary.diceRollCount, logs.length);
+assert.equal(summarize(['[main]'])[0]!.summary.diceRollCount, logs.length / 2);
 assert.equal(mergeStructuredLogs([logs, logs]).duplicateCount, logs.length);
 
 bench('2万件のゲーム判別', () => void detectSystem(logs));

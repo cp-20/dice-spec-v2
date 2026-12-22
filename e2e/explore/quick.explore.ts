@@ -46,7 +46,7 @@ test('クイック入力の保存順と表示順、ロール件数、編集中�
       await test.step(action, async () => {
         const previous = await saved();
         const positions = await buttons.allTextContents();
-        const command = positions[index];
+        const command = positions[index]!;
         if (action === '星') {
           await activate(stars.nth(index));
           const wasFavorite = previous.find((item) => item.command === command)!.isFavorite;

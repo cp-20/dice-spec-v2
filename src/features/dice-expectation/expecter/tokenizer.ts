@@ -22,7 +22,7 @@ export const tokenize = (command: string): Token[] => {
       });
     } else {
       if (!Number.isFinite(Number(digits))) throw new Error('Invalid number');
-      tokens.push({ type: 'number', value: BigInt(digits) });
+      tokens.push({ type: 'number', value: BigInt(digits!) });
     }
   }
   return tokens;

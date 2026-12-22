@@ -55,7 +55,7 @@ test('駒の入力、行の追加と削除を繰り返しても、画面と出�
           params.push({ label, value: input.text });
         } else {
           const index = input.remove % status.length;
-          await activate(button(status[index].label + 'のステータスを削除'));
+          await activate(button(status[index]!.label + 'のステータスを削除'));
           status.splice(index, 1);
         }
         const rows = [...status, ...params];

@@ -291,7 +291,7 @@ export const useDeleteAnalysis = () => {
       deleteAnalysisOgImageFromStorage(storage, authUser.uid, id).catch(ignoreMissingFile),
     ]);
     const mayRemainPublic = cleanup.some(
-      (result, index) => result.status === 'rejected' && closed[index].status === 'rejected',
+      (result, index) => result.status === 'rejected' && closed[index]!.status === 'rejected',
     );
     return { mayRemainPublic };
   };

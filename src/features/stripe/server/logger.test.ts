@@ -195,7 +195,7 @@ describe('stripeLogMessages', () => {
     );
     expect(audit.content.length).toBeLessThanOrEqual(2000);
     expect(JSON.parse(audit.content.slice(1, -1))).toMatchObject({ eventType: 'webhook', truncated: true });
-    expect(notification?.embeds[0].description).toContain('timeout');
+    expect(notification?.embeds[0]!.description).toContain('timeout');
   });
 
   test('通知タイトルを Discord の文字数制限内に収める', () => {

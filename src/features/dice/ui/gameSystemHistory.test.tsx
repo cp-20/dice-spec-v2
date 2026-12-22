@@ -50,7 +50,7 @@ describe('ゲームシステムの最近使用順', () => {
     localStorage.setItem('game-system-list', JSON.stringify(saved));
     const { result, store, unmount } = setup();
     expect(result.current[0]).toEqual({ id: 'MissingSystem', name: '保存済み' });
-    expect(result.current[1].name).toBe('新クトゥルフ神話TRPG');
+    expect(result.current[1]!.name).toBe('新クトゥルフ神話TRPG');
     expect(JSON.parse(localStorage.getItem('game-system-list')!)).toEqual(saved);
 
     act(() => store.set(selectGameSystemAtom, 'DiceBot'));

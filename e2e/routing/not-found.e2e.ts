@@ -18,7 +18,7 @@ test.describe('未知URLからの復帰', () => {
 
       for (const [name, pathname, catchphrase] of [
         ['トップへ', '/', 'ダイススペックはTRPGのちょっとしたツールを集めたサービスです。'],
-      ]) {
+      ] as const) {
         const link = page.getByRole('link', { name });
         const box = await link.boundingBox();
         expect(box?.height).toBeGreaterThanOrEqual(44);

@@ -11,7 +11,7 @@ export const logTab = (channel: string, name: string) =>
   `[${['main', 'info', 'other'].includes(channel) ? channel : name || channel}]`;
 
 export const mergeStructuredLogs = (sources: StructuredLog[][]) => {
-  if (sources.length === 1) return { logs: sources[0], duplicateCount: 0 };
+  if (sources.length === 1) return { logs: sources[0]!, duplicateCount: 0 };
   const logs: StructuredLog[] = [];
   const seen = new Map<number | string, { first: StructuredLog; file: number; count: number; max: number }>();
   let duplicateCount = 0;

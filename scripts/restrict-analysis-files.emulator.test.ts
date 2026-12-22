@@ -112,7 +112,7 @@ test('全設定の組み合わせで、第三者が設定に反して読める�
 
 test('一覧した後に公開へ変わった解析と削除された解析のファイルは変更しない', async () => {
   const uid = firebase.uid();
-  const [first, reopened, deleted] = ['A', 'B', 'C'].map((key) => key.repeat(20));
+  const [first, reopened, deleted] = ['A'.repeat(20), 'B'.repeat(20), 'C'.repeat(20)];
   for (const id of [first, reopened, deleted]) {
     await firebase.seed('analyses/' + id, { ownerUid: uid, visibilityLevel: 'private', showRecordDetails: true });
     await uploadRecords(storagePaths.getAnalysisRecordsPath(uid, id), published);
@@ -147,7 +147,7 @@ test('公開範囲や原文の表示を読み取れない解析は、公開を�
 
 test('解析がないファイル、別の利用者のファイル、移行前の画像は対象外として数え、変更しない', async () => {
   const uid = firebase.uid();
-  const [saved, missing] = ['A', 'B'].map((key) => key.repeat(20));
+  const [saved, missing] = ['A'.repeat(20), 'B'.repeat(20)];
   await firebase.seed('analyses/' + saved, { ownerUid: uid, visibilityLevel: 'private', showRecordDetails: false });
   await uploadRecords(storagePaths.getAnalysisRecordsPath(uid, missing), published);
   // 一覧の順を固定するため、匿名認証のuidより後に並ぶ名前を使う。

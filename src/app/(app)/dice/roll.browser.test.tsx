@@ -66,7 +66,9 @@ test('シンプルで振るたびに合計と出目だけを読み上げ、モ�
   const spoken = observeAnnouncements();
   await click(button('2D6'));
   await click(button('1D100'));
-  const [single, double] = screen.getAllByText(/ => /).map((result) => result.textContent!.match(/\d+/g)!.slice(2));
+  const [single = [], double = []] = screen
+    .getAllByText(/ => /)
+    .map((result) => result.textContent!.match(/\d+/g)!.slice(2));
   expect(spoken).toEqual([`合計${double[0]}、出目は${double[1]}、${double[2]}`, `出目は${single[0]}`]);
   await click(screen.getByRole('tab', { name: 'アドバンスド' }));
   await screen.findByRole('button', { name: 'DiceBot' });
@@ -98,13 +100,13 @@ test('シンプルのプリセットで個数と面数が変わり、全ロー�
     const [count, faces] = preset.split('D').map(Number);
     expect(screen.getByLabelText('ダイスの個数').textContent).toBe(String(count));
     expect(button('ダイスの面数: ' + faces)).toBeTruthy();
-    const result = screen.getAllByText(/ => /)[0].textContent!;
+    const result = screen.getAllByText(/ => /)[0]!.textContent!;
     const numbers = result
-      .match(/\[(.+?)\]/)![1]
+      .match(/\[(.+?)\]/)![1]!
       .split(', ')
       .map(Number);
-    expect(numbers).toHaveLength(count);
-    expect(numbers.every((n) => n >= 1 && n <= faces)).toBe(true);
+    expect(numbers).toHaveLength(count!);
+    expect(numbers.every((n) => n >= 1 && n <= faces!)).toBe(true);
     const sum = numbers.reduce((a, b) => a + b);
     expect(result).toBe(preset + ' => ' + sum + '[' + numbers.join(', ') + '] => ' + sum);
   }
@@ -159,7 +161,7 @@ test('面数の選択と独自入力で空欄・範囲外・小数を送信で�
     await click(button(/^ダイスの面数/));
     await click(button('D' + faces));
     fireEvent.click(button('振る'));
-    expect(screen.getAllByText(/ => /)[0].textContent).toContain('1D' + faces + ' => ');
+    expect(screen.getAllByText(/ => /)[0]!.textContent).toContain('1D' + faces + ' => ');
   }
   await click(button(/^ダイスの面数/));
   const custom = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'その他の面数' });
@@ -466,13 +468,13 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
   const simpleRows = within(simple.container).getAllByText(/ => /);
   expect(simpleRows).toHaveLength(103);
   expect(simpleRows.at(-1)?.textContent).toMatch(/^1D3 =>/);
-  expect(simpleRows[1].textContent).toMatch(/^1D104 =>/);
+  expect(simpleRows[1]!.textContent).toMatch(/^1D104 =>/);
   const dice = simple.container.querySelectorAll<HTMLElement>('figure > :not(:last-child)');
-  const [a, b, c] = Array.from(dice, (die) => Number(die.textContent));
-  expect(simpleRows[0].textContent).toBe(`2D2 + 1D6 => ${a + b}[${a}, ${b}] + ${c}[${c}] => ${a + b + c}`);
+  const [a, b, c] = Array.from(dice, (die) => Number(die.textContent)) as [number, number, number];
+  expect(simpleRows[0]!.textContent).toBe(`2D2 + 1D6 => ${a + b}[${a}, ${b}] + ${c}[${c}] => ${a + b + c}`);
   const advancedRows = within(advanced.container).getAllByText(/^\(1D1\+.* ＞/);
   expect(advancedRows).toHaveLength(102);
-  expect(advancedRows[0].textContent).toMatch(/^\(1D1\+102\)/);
+  expect(advancedRows[0]!.textContent).toMatch(/^\(1D1\+102\)/);
   expect(advancedRows.at(-1)?.textContent).toMatch(/^\(1D1\+1\)/);
   cleanup();
   await mount();
@@ -533,7 +535,7 @@ test('出目を伴わない計算は無音で入力を消し、出力とクイ�
   for (const [value, message] of [
     ['C(1/0)', 'ゼロ除算が発生したため計算できませんでした'],
     ['x101 1D6', '繰り返し回数は1以上、100以下としてください'],
-  ]) {
+  ] as const) {
     command(value);
     await click(roll());
     expect(input().value).toBe(value);

@@ -38,7 +38,7 @@ test.each([
 ] as const)('BCDice %sの%sの出力を認識し、補正前の出目を復元する', (_, system, message, expected) => {
   const input = [log(message)];
   expect(detectSystem(input)).toBe(system);
-  expect(analyzeCcfoliaLog(system, input)[0].results[0].results).toEqual(expected);
+  expect(analyzeCcfoliaLog(system, input)[0]!.results[0]!.results).toEqual(expected);
 });
 
 const valid = '2DM<=7 調査 (2DM<=7) ＞ [1, 10] ＞ 1 ＞ 成功数1 成功';
@@ -54,12 +54,12 @@ test('タブを切り替えても判定の順序、原文、各キャラの集�
   const summarize = prepareCcfoliaLog('emoklore', messages);
   const all = summarize();
   const sub = summarize(['[info]']);
-  expect(sub.map(({ name }) => name)).toEqual([all[0].name, '乙']);
-  expect(sub[0].results.map(({ results }) => results)).toEqual([[2, 7]]);
-  expect(sub[0].results[0].fullStr).toBe('[情報] ' + messages[3].message);
+  expect(sub.map(({ name }) => name)).toEqual([all[0]!.name, '乙']);
+  expect(sub[0]!.results.map(({ results }) => results)).toEqual([[2, 7]]);
+  expect(sub[0]!.results[0]!.fullStr).toBe('[情報] ' + messages[3]!.message);
   expect(summarize([])).toEqual([]);
-  expect(summarize(['[main]'])[0].summary.diceRollCount).toBe(2);
-  expect(all[0].results.map(({ results }) => results)).toEqual([
+  expect(summarize(['[main]'])[0]!.summary.diceRollCount).toBe(2);
+  expect(all[0]!.results.map(({ results }) => results)).toEqual([
     [1, 10],
     [2, 7],
     [1, 10],
@@ -74,12 +74,12 @@ test('壊れた行は自動判別にも集計にも含めず、同じ繰り返�
   expect(detectSystem([log(broken)])).toBeNull();
   expect(detectSystem(input)).toBe('emoklore');
   const [group, character] = analyzeCcfoliaLog('emoklore', input);
-  expect(group.results.map((result) => result.results)).toEqual([
+  expect(group!.results.map((result) => result.results)).toEqual([
     [1, 10],
     [3, 9],
   ]);
-  expect(group.summary).toMatchObject({ diceRollCount: 2, diceCount: 4, average: 5.75, successRate: 100 });
-  expect(character.summary).toEqual(group.summary);
+  expect(group!.summary).toMatchObject({ diceRollCount: 2, diceCount: 4, average: 5.75, successRate: 100 });
+  expect(character!.summary).toEqual(group!.summary);
   expect(analyzeCcfoliaLog('emoklore', [log(broken)])).toEqual([]);
   expect(analyzeCcfoliaLog('emoklore', input, [])).toEqual([]);
 });
@@ -169,13 +169,13 @@ test('標準タブ名だけを変換し、利用者が付けたタブ名やキ�
     log(valid, 'constructor'),
   ];
   const [all, ...characters] = analyzeCcfoliaLog('emoklore', input);
-  expect(all.results.map((r) => r.fullStr)).toEqual(input.map((item) => formatLogTabName(item.tab) + ' ' + valid));
+  expect(all!.results.map((r) => r.fullStr)).toEqual(input.map((item) => formatLogTabName(item.tab) + ' ' + valid));
   expect(characters.map((c) => [c.name, c.summary.diceRollCount])).toEqual([
     ['__proto__', 2],
     ['[ALL]', 1],
     ['constructor', 1],
   ]);
-  expect(new Set([all, ...characters].map((item) => item.id)).size).toBe(4);
+  expect(new Set([all!, ...characters].map((item) => item.id)).size).toBe(4);
 });
 
 test('連続ロールの開始記号か判定結果がなければ1行のまま扱う', () => {
@@ -195,18 +195,18 @@ test('判定の並びと回数はタブ選択後も維持し、個人別に分�
       ),
       fc.boolean(),
       (entries, allTabs) => {
-        const tabs = allTabs ? undefined : [entries[0].tab];
+        const tabs = allTabs ? undefined : [entries[0]!.tab];
         const expected = entries.filter(({ tab }) => !tabs || tabs.includes(tab));
         const input = entries.map(({ name, tab, value }) =>
           log(`CC<=50 (1D100<=50) ＞ ${value} ＞ ${value <= 50 ? '成功' : '失敗'}`, name, tab),
         );
         const summarize = prepareCcfoliaLog('CoC6th', input);
         const [group, ...people] = summarize(tabs);
-        expect(summarize()[0].summary.diceRollCount).toBe(entries.length);
+        expect(summarize()[0]!.summary.diceRollCount).toBe(entries.length);
         expect(summarize(tabs)[0]).toEqual(group);
-        expect(group.results.flatMap((r) => r.results)).toEqual(expected.map((r) => r.value));
+        expect(group!.results.flatMap((r) => r.results)).toEqual(expected.map((r) => r.value));
         expect(people.map((p) => p.name)).toEqual([...new Set(expected.map((r) => r.name))]);
-        expect(people.reduce((n, p) => n + p.summary.diceCount, 0)).toBe(group.summary.diceCount);
+        expect(people.reduce((n, p) => n + p.summary.diceCount, 0)).toBe(group!.summary.diceCount);
         for (const person of people) {
           const rolls = expected.filter(({ name }) => name === person.name);
           expect(person.results.flatMap((r) => r.results)).toEqual(rolls.map((r) => r.value));

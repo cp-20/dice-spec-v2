@@ -26,7 +26,7 @@ test('サーバーの未処理例外は、発生したルートとスタック�
 
   const events = envelopes.flatMap((envelope) => {
     const [, item, body] = envelope.split('\n');
-    return JSON.parse(item).type === 'event' ? [JSON.parse(body)] : [];
+    return JSON.parse(item!).type === 'event' ? [JSON.parse(body!)] : [];
   });
   expect(events.map(({ exception }) => exception.values[0].value)).toEqual(['1回目の失敗', '2回目の失敗']);
   for (const event of events) {

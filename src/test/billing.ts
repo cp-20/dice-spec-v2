@@ -148,7 +148,7 @@ export const setupBillingIntegration = () => {
   app.post('/sentry/api/1/envelope/', async (c) => {
     const [, ...lines] = (await c.req.text()).split('\n');
     for (let index = 0; index + 1 < lines.length; index += 2) {
-      if (JSON.parse(lines[index]).type === 'event') sentryEvents.push(JSON.parse(lines[index + 1]));
+      if (JSON.parse(lines[index]!).type === 'event') sentryEvents.push(JSON.parse(lines[index + 1]!));
     }
     return c.json({});
   });

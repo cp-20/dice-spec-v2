@@ -13,10 +13,10 @@ test.each([
   [[check, rating], '6.67', '100%/ 1回を評価', '2回/ 3個'],
   [[check], '5', '100%', '1回'],
 ] as const)('混在する威力表を評価回数から除き、画面と共有画像の数値を揃える %j', (messages, mean, rate, dice) => {
-  const [result] = analyzeCcfoliaLog(
+  const result = analyzeCcfoliaLog(
     'SwordWorld2.5',
     messages.map((message) => ({ message, character: '剣士', tab: '[main]', color: null })),
-  );
+  )[0]!;
   const view = render(<LogAnalysisStatsView result={result} />);
   const image = render(<SharingAnalysisResultScreen analysisResult={result} />);
   for (const { container } of [view, image]) {

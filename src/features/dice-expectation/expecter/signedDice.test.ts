@@ -15,7 +15,7 @@ const combine = (left: Expression, sign: '+' | '-', right: Expression): Expressi
 
 function* expressions(dice: number[]): Generator<Expression> {
   if (dice.length === 1) {
-    const faces = dice[0];
+    const faces = dice[0]!;
     yield { input: `1d${faces}`, counts: new Map(Array.from({ length: faces }, (_, i) => [i + 1, 1])) };
     return;
   }

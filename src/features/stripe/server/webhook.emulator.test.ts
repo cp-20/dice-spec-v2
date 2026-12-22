@@ -145,7 +145,7 @@ test.each([
       },
     ]);
     expect(billing.notifications).toHaveLength(1);
-    expect(billing.notifications[0].description.match(/金額: `JPY\s([\d,]+)`/)?.[1]).toBe(
+    expect(billing.notifications[0]!.description.match(/金額: `JPY\s([\d,]+)`/)?.[1]).toBe(
       amount.toLocaleString('ja-JP'),
     );
   },

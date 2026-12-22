@@ -66,7 +66,7 @@ test('システムを切り替えるとコマンドを維持し、実行エラ�
   for (const [previous, next] of [
     ['DiceBot', cthulhu],
     [cthulhu, 'DiceBot'],
-  ]) {
+  ] as const) {
     await selectSystem(page, previous, next);
     await expect(page.getByRole('button', { name: next, exact: true })).toHaveAttribute('aria-busy', 'false');
     await expect(input).toHaveValue('2D6+');

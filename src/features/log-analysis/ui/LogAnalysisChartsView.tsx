@@ -38,8 +38,8 @@ export const LogAnalysisChartsView: FC<LogAnalysisChartsViewProps> = ({ system, 
         tooltip: {
           ...commonChartOption.tooltip,
           content: ([point]) => ({
-            title: `出目 ${point.xValue}`,
-            rows: [{ label: '回数', value: `${point.yValue}回` }],
+            title: `出目 ${point!.xValue}`,
+            rows: [{ label: '回数', value: `${point!.yValue}回` }],
           }),
         },
       }),
@@ -54,8 +54,8 @@ export const LogAnalysisChartsView: FC<LogAnalysisChartsViewProps> = ({ system, 
         tooltip: {
           ...commonChartOption.tooltip,
           content: ([point]) => ({
-            title: String(point.yValue),
-            rows: [{ label: '回数', value: `${point.xValue}回` }],
+            title: String(point!.yValue),
+            rows: [{ label: '回数', value: `${point!.xValue}回` }],
           }),
         },
       }),

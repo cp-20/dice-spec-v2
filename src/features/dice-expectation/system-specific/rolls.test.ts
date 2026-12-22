@@ -15,14 +15,14 @@ test('エモクロアの成功数と成功度は3個の全出目を数えた結�
         dice.filter((x) => x !== 0 && x <= target).length +
         dice.filter((x) => x === 1).length -
         dice.filter((x) => x === 0).length;
-      counts[Math.min(6, Math.max(0, score + 1))]++;
+      counts[Math.min(6, Math.max(0, score + 1))]!++;
       sum += score;
     }
     const result = calculateEmokloreSuccessDistribution(3, target);
     expect(result.rows).toEqual(
-      labels.map((label, i) => ({ label, probability: expect.closeTo(counts[i] / 1000, 12) })),
+      labels.map((label, i) => ({ label, probability: expect.closeTo(counts[i]! / 1000, 12) })),
     );
-    expect(result.chance).toBeCloseTo(1 - (counts[0] + counts[1]) / 1000, 12);
+    expect(result.chance).toBeCloseTo(1 - (counts[0]! + counts[1]!) / 1000, 12);
     expect(result.mean).toBeCloseTo(sum / 1000, 12);
     expect(result.range).toEqual({ min: -3, max: 6 });
   }
@@ -44,7 +44,7 @@ test('エモクロアは1〜20個の全技能値で、各出目の組み合わ�
       let sum = BigInt(0);
       let successes = BigInt(0);
       for (const [score, count] of counts) {
-        levels[score < 0 ? 0 : score >= 5 ? 6 : score + 1] += count;
+        levels[score < 0 ? 0 : score >= 5 ? 6 : score + 1]! += count;
         if (score > 0) successes += count;
         sum += BigInt(score) * count;
       }

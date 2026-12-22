@@ -21,15 +21,15 @@ describe('SW2.5ログ解析', () => {
   test('複数回ロールと威力表の回転を含めて集計する', () => {
     const [allResult, characterResult] = analyzeCcfoliaLog('SwordWorld2.5', parseHtmlLog(htmlLog));
 
-    expect(allResult.results.map((result) => result.results)).toEqual([[8], [8], [10, 5]]);
-    expect(allResult.summary).toMatchObject({
+    expect(allResult!.results.map((result) => result.results)).toEqual([[8], [8], [10, 5]]);
+    expect(allResult!.summary).toMatchObject({
       successRate: 100,
       evaluatedRollCount: 1,
       average: 7.75,
       diceRollCount: 3,
       diceCount: 4,
     });
-    expect(characterResult.name).toBe('テスト君');
-    expect(characterResult.summary).toEqual(allResult.summary);
+    expect(characterResult!.name).toBe('テスト君');
+    expect(characterResult!.summary).toEqual(allResult!.summary);
   });
 });

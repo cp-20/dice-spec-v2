@@ -19,7 +19,7 @@ export const CoC6thParser: SystemMessageParser = (message) => {
 
   const [, target, result, evaluation] = match;
   return {
-    evaluation: normalizeEvaluation(evaluation),
+    evaluation: normalizeEvaluation(evaluation!),
     results: [Number(result)],
     target: Number(target),
     skillName: extractSkillNameFromMessage(normalizedMessage),

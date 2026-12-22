@@ -114,7 +114,7 @@ test('下部ナビは4等分し、ラベルが折り返してもアイコンが�
     );
     for (const item of positions) {
       expect.soft(item.width).toBeCloseTo(width / 4, 0);
-      expect.soft(item.top).toBe(positions[0].top);
+      expect.soft(item.top).toBe(positions[0]!.top);
     }
     const output = nav.getByRole('link', { name: 'ココフォリア出力' });
     expect

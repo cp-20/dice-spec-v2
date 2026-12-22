@@ -11,11 +11,11 @@ export const emokloreParser: SystemMessageParser = (message) => {
   if (match === null) return null;
 
   const [, count, target, rolls, , evaluation] = match;
-  const results = parseDiceList(rolls, Number(count), 10);
+  const results = parseDiceList(rolls!, Number(count), 10);
   if (!results) return null;
 
   return {
-    evaluation,
+    evaluation: evaluation!,
     results,
     target: Number(target),
     skillName: extractSkillNameFromMessage(normalizedMessage),

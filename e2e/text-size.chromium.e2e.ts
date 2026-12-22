@@ -176,7 +176,7 @@ test('文字を2倍にしても編集中の駒の名前と操作が読め、カ�
 for (const [path, summary] of [
   ['/dice', 'ダイスの書き方と使い方'],
   ['/expect', 'ダイス・サイコロの期待値一覧'],
-]) {
+] as const) {
   test(summary + 'は小画面でも本文全体が横にずれず、最後の列まで読める', async ({ page, activate, checkpoint }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(path);
@@ -198,12 +198,12 @@ test('文字を2倍にした横向きの端末でも画面下部の点の説明�
   const markers = chart.locator('circle');
   await expect(markers).toHaveCount(11);
   await markers.evaluateAll((points) => {
-    const last = points.map((point) => point.getBoundingClientRect()).sort((a, b) => b.x - a.x)[0];
-    const panel = points[0].closest('[data-page-scroll]')!;
+    const last = points.map((point) => point.getBoundingClientRect()).sort((a, b) => b.x - a.x)[0]!;
+    const panel = points[0]!.closest('[data-page-scroll]')!;
     panel.scrollTop += last.bottom - panel.getBoundingClientRect().bottom + 16;
   });
   const point = await markers.evaluateAll((points) => {
-    const last = points.map((point) => point.getBoundingClientRect()).sort((a, b) => b.x - a.x)[0];
+    const last = points.map((point) => point.getBoundingClientRect()).sort((a, b) => b.x - a.x)[0]!;
     return { x: last.x + last.width / 2, y: last.y + last.height / 2 };
   });
   await page.touchscreen.tap(point.x, point.y);

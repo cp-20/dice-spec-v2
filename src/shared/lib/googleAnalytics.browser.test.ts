@@ -29,11 +29,11 @@ test('SDKの送信完了と制限時間が両方来ても、遷移は1回だけ�
   expect(destinations).toEqual([]);
   const [first, second] = events().map((event) => event[2] as { event_callback: () => void });
   expect(first).toMatchObject({ transport_type: 'beacon', target: 'complete', event_timeout: 2000 });
-  first.event_callback();
-  first.event_callback();
+  first!.event_callback();
+  first!.event_callback();
   expect(destinations).toEqual(['complete']);
   await vi.waitFor(() => expect(destinations).toEqual(['complete', 'timeout']), { timeout: 4000 });
-  second.event_callback();
+  second!.event_callback();
   expect(destinations).toEqual(['complete', 'timeout']);
 });
 

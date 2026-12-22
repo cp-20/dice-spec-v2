@@ -23,7 +23,7 @@ const countSuccessLevels = (target: number, bonusPenaltyDice: number) => {
     const choices = bonusPenaltyDice >= 0 ? 10 - rank : rank + 1;
     const ways = choices ** diceCount - (choices - 1) ** diceCount;
     for (let roll = rank * 10 + 1; roll <= (rank + 1) * 10; roll++) {
-      counts[getCthulhu7thSuccessLevel(roll, target)] += ways;
+      counts[getCthulhu7thSuccessLevel(roll, target)]! += ways;
       sum += roll * ways;
     }
   }
@@ -33,8 +33,8 @@ const countSuccessLevels = (target: number, bonusPenaltyDice: number) => {
 export const calculateCthulhu7thRoll = (target: number, bonusPenaltyDice: number) => {
   const { counts, sum, total } = countSuccessLevels(target, bonusPenaltyDice);
   return {
-    rows: cthulhu7thLabels.map((label, level) => ({ label, probability: counts[level] / total })),
-    chance: (total - counts[0]) / total,
+    rows: cthulhu7thLabels.map((label, level) => ({ label, probability: counts[level]! / total })),
+    chance: (total - counts[0]!) / total,
     mean: sum / total,
     range: { min: 1, max: 100 },
   };
@@ -64,12 +64,5 @@ export const calculateCthulhu7thOpposedRoll = (
     }
   }
 
-  return {
-    rows: [
-      { label: '能動側の勝利', probability: win / total },
-      { label: '引き分け', probability: draw / total },
-      { label: '受動側の勝利', probability: lose / total },
-    ],
-    chance: win / total,
-  };
+  return { win: win / total, draw: draw / total, lose: lose / total };
 };

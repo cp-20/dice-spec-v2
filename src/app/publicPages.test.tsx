@@ -53,9 +53,9 @@ test('ブログのどのページも最初の画像だけをほかの読み込�
     await Article({ params: Promise.resolve({ category, slug: '3-practical-calc-first' }) }),
   ]) {
     const [first, ...images] = html(page).querySelectorAll('img');
-    expect(first.getAttribute('src')).toContain('/assets/blog-images/og/');
-    expect(first.getAttribute('loading')).toBeNull();
-    expect(first.getAttribute('fetchpriority')).toBe('high');
+    expect(first!.getAttribute('src')).toContain('/assets/blog-images/og/');
+    expect(first!.getAttribute('loading')).toBeNull();
+    expect(first!.getAttribute('fetchpriority')).toBe('high');
     expect(images.length).toBeGreaterThan(0);
     for (const image of images) {
       expect(image.getAttribute('loading')).toBe('lazy');

@@ -26,7 +26,7 @@ const measureAction = async (page: Page, path: string) => {
   if (path === '/analyze-logs') {
     const messages = Array.from({ length: 2000 }, (_, i) => ({
       ...log.messages[i % log.messages.length],
-      createdAt: log.messages[0].createdAt + i,
+      createdAt: log.messages[0]!.createdAt + i,
     }));
     const buffer = Buffer.from(JSON.stringify({ messages }));
     const start = await page.evaluate(() => performance.now());

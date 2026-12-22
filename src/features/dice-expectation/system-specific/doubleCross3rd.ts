@@ -37,7 +37,7 @@ export const calculateDoubleCross3rdExplodingDice = (diceCount: number, critical
   return {
     rows,
     mean: mean + modifier,
-    range: { min: Number(rows[0].label), max: Number(rows[rows.length - 1].label) },
+    range: { min: Number(rows[0]!.label), max: Number(rows.at(-1)!.label) },
     chanceAtLeast: (target: number) => survival(Math.max(1, Math.ceil(target - modifier))),
   };
 };

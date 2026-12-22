@@ -19,7 +19,7 @@ const collapseSmallTail = (result: DistributionResult): DistributionResult => {
   let tailStartIndex = result.rows.length;
 
   for (let i = result.rows.length - 1; i >= 0; i--) {
-    const nextTailProbability = tailProbability + result.rows[i].probability;
+    const nextTailProbability = tailProbability + result.rows[i]!.probability;
     if (nextTailProbability >= threshold) break;
 
     tailProbability = nextTailProbability;
@@ -28,7 +28,7 @@ const collapseSmallTail = (result: DistributionResult): DistributionResult => {
 
   if (result.rows.length - tailStartIndex < 2) return result;
 
-  const label = `${result.rows[tailStartIndex].label}以上`;
+  const label = `${result.rows[tailStartIndex]!.label}以上`;
 
   return {
     ...result,

@@ -37,8 +37,8 @@ export const ExpectResultDistributionChartView: FC<{ result: SuccessExpectResult
 
     const segments: { points: typeof points; color: typeof target }[] = [];
     for (let i = 1; i < points.length; i++) {
-      const left = points[i - 1];
-      const right = points[i];
+      const left = points[i - 1]!;
+      const right = points[i]!;
       const segmentColor = color(Number(left.value), Number(right.value));
       const previous = segments.at(-1);
       if (previous?.color === segmentColor) previous.points.push(right);
@@ -96,8 +96,8 @@ export const ExpectResultDistributionChartView: FC<{ result: SuccessExpectResult
       tooltip: {
         ...commonChartOption.tooltip,
         content: ([point]) => ({
-          title: `出目 ${point.xValue}`,
-          rows: [{ label: '確率', value: probabilityFormat.format(Number(point.yValue)) }],
+          title: `出目 ${point!.xValue}`,
+          rows: [{ label: '確率', value: probabilityFormat.format(Number(point!.yValue)) }],
         }),
       },
     });

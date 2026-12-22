@@ -11,16 +11,18 @@ test('主要機能を行き来しても、選択と結果が一致し、ペー�
   chooseFiles,
   checkpoint,
 }) => {
-  const [tour] = await fc.sample(
-    fc.record({
-      order: fc.shuffledSubarray(paths, { minLength: paths.length }),
-      dice: fc.constantFrom('1D6', '2D6', '3D6', '1D100', '2D10', '2D3'),
-      target: fc.integer({ min: 1, max: 99 }),
-      name: fc.constantFrom('冒険者🎲', '長い名前'.repeat(20), 'Storm'.repeat(15)),
-      log: fc.constantFrom('new.html', 'new.json'),
-    }),
-    { seed, numRuns: 1 },
-  );
+  const tour = (
+    await fc.sample(
+      fc.record({
+        order: fc.shuffledSubarray(paths, { minLength: paths.length }),
+        dice: fc.constantFrom('1D6', '2D6', '3D6', '1D100', '2D10', '2D3'),
+        target: fc.integer({ min: 1, max: 99 }),
+        name: fc.constantFrom('冒険者🎲', '長い名前'.repeat(20), 'Storm'.repeat(15)),
+        log: fc.constantFrom('new.html', 'new.json'),
+      }),
+      { seed, numRuns: 1 },
+    )
+  )[0]!;
 
   for (const [index, path] of tour.order.entries()) {
     await test.step(path, async () => {
@@ -38,7 +40,7 @@ test('主要機能を行き来しても、選択と結果が一致し、ペー�
         const result = (await output.innerText()).match(/\d+/g)!.map(Number);
         const rolls = result.slice(3, -1);
         expect(rolls.length).toBe(count);
-        expect(rolls.every((v) => v >= 1 && v <= faces)).toBe(true);
+        expect(rolls.every((v) => v >= 1 && v <= faces!)).toBe(true);
         const sum = rolls.reduce((a, b) => a + b);
         expect(result).toEqual([count, faces, sum, ...rolls, sum]);
         await checkpoint('ロール結果');

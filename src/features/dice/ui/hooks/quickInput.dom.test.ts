@@ -111,14 +111,14 @@ test('旧データを読むだけでは書き換えず、次のロールでお�
 test('お気に入り解除を契機に移行し、解除したコマンドを履歴の先頭に戻す', () => {
   localStorage.setItem(historyKey, JSON.stringify([...favorites, ...history]));
   const { result } = openQuickInput();
-  const removed = item(favorites[0].command);
+  const removed = item(favorites[0]!.command);
   act(() => result.current.toggle(removed.command));
   expect(JSON.parse(localStorage.getItem(historyKey)!)).toEqual([
     ...favorites.slice(1),
     removed,
     ...history.slice(0, 99),
   ]);
-  act(() => result.current.toggle(history[0].command));
+  act(() => result.current.toggle(history[0]!.command));
   expect(result.current.items).toEqual([
     { ...history[0], isFavorite: true },
     ...favorites.slice(1),
@@ -159,7 +159,7 @@ test.each(['{', 'null', '{}'])(
 test('移行時に最初にお気に入りを登録すると、空いた履歴の枠に101件目が入る', () => {
   localStorage.setItem(historyKey, JSON.stringify([...favorites, ...history]));
   const { result } = openQuickInput();
-  const favorite = item(history[0].command, true);
+  const favorite = item(history[0]!.command, true);
   act(() => result.current.toggle(favorite.command));
   const migrated = [favorite, ...favorites, ...history.slice(1, 101)];
   expect(result.current.items).toEqual(migrated);
