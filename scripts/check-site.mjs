@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 
 // 静的なページはビルド時のHTMLが返るため、Worker での描画は解析の詳細ページで確かめる。
-const pages = [
+export const pages = [
   '/',
   '/dice',
   '/expect',

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, test } from 'vitest';
 
-import { checkSite } from './check-site.mjs';
+import { checkSite, pages } from './check-site.mjs';
 import { retentionModuleName } from './retain-client-assets.mjs';
 
 const oldId = '00000000-0000-4000-8000-000000000000';
@@ -38,8 +38,9 @@ const listenSite = (context, versionId, intercept = () => false) =>
     } else if (request.url.startsWith('/_next/static/')) {
       response.writeHead(request.url === script ? 200 : 404).end();
     } else {
+      const page = pages.find((path) => path === request.url);
       response.end(
-        `<link rel="canonical" href="https://site.test${request.url}"/><script>SENTRY_RELEASE={id:"${id}"}</script><script src="${script}"></script>`,
+        `<link rel="canonical" href="https://site.test${page}"/><script>SENTRY_RELEASE={id:"${id}"}</script><script src="${script}"></script>`,
       );
     }
   });
