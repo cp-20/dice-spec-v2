@@ -5,7 +5,8 @@ import { GoogleAuth } from 'google-auth-library';
 import development from '../firebase/firebase-dev.json' with { type: 'json' };
 import integration from '../firebase/firebase-integration.json' with { type: 'json' };
 import production from '../firebase/firebase.json' with { type: 'json' };
-import { integrationProjectId } from '../src/test/firebaseConfig';
+import { clientEnv } from '../src/shared/lib/env';
+import { FIREBASE_COLLECTIONS } from '../src/shared/lib/firebase/collections';
 
 export type Options = { target: 'dev' | 'prod' | 'emulator'; apply: boolean };
 export type FileMetadata = {
@@ -16,7 +17,16 @@ export type FileMetadata = {
   size: string;
   contentType: string;
   md5Hash?: string;
-  metadata?: { ownerUid?: string; visibilityLevel?: string };
+  metadata?: { ownerUid?: string; visibilityLevel?: string; showRecordDetails?: string };
+};
+export type SavedSettings = { ownerUid?: string; visibilityLevel?: string; showRecordDetails?: boolean };
+type FoundAnalysis = {
+  name: string;
+  fields?: {
+    ownerUid?: { stringValue?: string };
+    visibilityLevel?: { stringValue?: string };
+    showRecordDetails?: { booleanValue?: boolean };
+  };
 };
 
 // 解析の保存に使うFirestoreの自動IDだけを保守対象にする。
@@ -33,11 +43,10 @@ export const parseArguments = ([target, flag, ...rest]: string[]): Options => {
 const connection = (target: Options['target']) => {
   if (target === 'emulator') {
     const { firestore, storage } = integration.emulators;
-    const project = integrationProjectId;
     return {
-      project,
+      project: clientEnv.firebaseProjectId,
       database: '(default)',
-      bucket: project + '.appspot.com',
+      bucket: clientEnv.firebaseStorageBucket,
       firestore: 'http://' + firestore.host + ':' + firestore.port,
       storage: 'http://' + storage.host + ':' + storage.port,
       headers: () => new Headers({ Authorization: 'Bearer owner' }),
@@ -86,7 +95,7 @@ export const openAnalysisFiles = (target: Options['target']) => {
         prefix,
         maxResults: String(pageSize),
         fields:
-          'items(name,generation,metageneration,updated,size,contentType,md5Hash,metadata/ownerUid,metadata/visibilityLevel),nextPageToken',
+          'items(name,generation,metageneration,updated,size,contentType,md5Hash,metadata/ownerUid,metadata/visibilityLevel,metadata/showRecordDetails),nextPageToken',
       });
       if (pageToken) query.set('pageToken', pageToken);
       const page: { items?: FileMetadata[]; nextPageToken?: string } = await (
@@ -96,13 +105,51 @@ export const openAnalysisFiles = (target: Options['target']) => {
       yield page.items ?? [];
     } while (pageToken);
   }
-  const remove = async (file: FileMetadata) => {
-    // 走査中に内容や公開範囲が変わったオブジェクトは削除しない。
-    const conditions = new URLSearchParams({
-      ifGenerationMatch: file.generation,
-      ifMetagenerationMatch: file.metageneration,
+  const readAnalyses = async (ids: string[]) => {
+    const nameOf = (id: string) => `${documents}/${FIREBASE_COLLECTIONS.analyses}/${id}`;
+    const response = await request(`${firestore}/v1/${documents}:batchGet`, {
+      method: 'POST',
+      body: JSON.stringify({
+        documents: ids.map(nameOf),
+        mask: { fieldPaths: ['ownerUid', 'visibilityLevel', 'showRecordDetails'] },
+      }),
     });
-    await request(objects + '/' + encodeURIComponent(file.name) + '?' + conditions, { method: 'DELETE' });
+    const results: { found?: FoundAnalysis; missing?: string }[] = await response.json();
+    const settings = new Map<string | undefined, SavedSettings | null>(
+      results.map(({ found, missing }) => [
+        found?.name ?? missing,
+        found
+          ? {
+              ownerUid: found.fields?.ownerUid?.stringValue,
+              visibilityLevel: found.fields?.visibilityLevel?.stringValue,
+              showRecordDetails: found.fields?.showRecordDetails?.booleanValue,
+            }
+          : null,
+      ]),
+    );
+    return new Map(
+      ids.map((id) => {
+        const saved = settings.get(nameOf(id));
+        // 取得失敗や応答の欠落を「存在しない」と解釈しない。応答順もリクエスト順とは限らない。
+        if (saved === undefined) throw new Error('解析の一部を取得できませんでした');
+        return [id, saved];
+      }),
+    );
   };
-  return { firestore, documents, bucket, objects, request, pages, remove };
+  // 走査中に内容や公開範囲が変わったオブジェクトは変更しない。
+  const unchanged = (file: FileMetadata) =>
+    objects +
+    '/' +
+    encodeURIComponent(file.name) +
+    '?' +
+    new URLSearchParams({ ifGenerationMatch: file.generation, ifMetagenerationMatch: file.metageneration });
+  const remove = (file: FileMetadata) => request(unchanged(file), { method: 'DELETE' });
+  const makePrivate = async (file: FileMetadata) => {
+    // 保存済みの値を書くと、照合後に設定が変わった場合に公開を広げてしまう。
+    const body = JSON.stringify({ metadata: { visibilityLevel: 'private' } });
+    const response = await request(unchanged(file), { method: 'PATCH', body });
+    // 応答を読み切らないと、変更した件数だけ接続が残る。
+    await response.arrayBuffer();
+  };
+  return { firestore, documents, bucket, objects, request, pages, readAnalyses, remove, makePrivate };
 };

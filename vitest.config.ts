@@ -146,7 +146,7 @@ export default defineConfig({
         // 管理用 CLI はブラウザのキャッシュや DOM を使わず、Node.js の HTTP 実装で実行する。
         test: {
           ...suites.maintenance,
-          env: clientTestEnv,
+          setupFiles: ['./src/test/firebaseProject.ts'],
           ...timeouts,
         },
       },
