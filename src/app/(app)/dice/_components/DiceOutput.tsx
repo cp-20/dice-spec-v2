@@ -7,6 +7,7 @@ import { memo } from 'react';
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 
 import { type DiceLog, diceLogsAtom } from './hooks/diceLogs';
+import { RollAnnouncement } from './RollAnnouncement';
 
 const DiceLogRow = memo(function DiceLogRow({ log }: { log: DiceLog }) {
   return (
@@ -21,11 +22,16 @@ const DiceLogRow = memo(function DiceLogRow({ log }: { log: DiceLog }) {
 
 export const DiceOutput = memo(function DiceOutput() {
   const logs = useAtomValue(diceLogsAtom);
+  const latest = logs.at(0);
   return (
-    <ContainerSection ref={(output) => output?.scrollTo({ top: 0 })} label="出力" scrollable className="h-40">
-      {logs.map((log) => (
-        <DiceLogRow key={log.key} log={log} />
-      ))}
-    </ContainerSection>
+    <>
+      <ContainerSection ref={(output) => output?.scrollTo({ top: 0 })} label="出力" scrollable className="h-40">
+        {logs.map((log) => (
+          <DiceLogRow key={log.key} log={log} />
+        ))}
+      </ContainerSection>
+      {/* 「＞」は「大なり」と読まれ、目標値との比較と区別できない。 */}
+      <RollAnnouncement roll={latest && { key: latest.key, text: latest.log.replaceAll(' ＞ ', '、') }} />
+    </>
   );
 });
