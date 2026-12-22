@@ -1,23 +1,23 @@
+import * as v from 'valibot';
+
 import { runtimeEnv, testEnv } from '@/shared/lib/env';
 
 import { scheduleStripeLog } from './logger';
 
-type FirebaseUser = {
-  localId?: string;
-  email?: string;
-  displayName?: string;
-};
+const firebaseUserSchema = v.object({
+  localId: v.optional(v.string()),
+  email: v.optional(v.string()),
+  displayName: v.optional(v.string()),
+});
+type FirebaseUser = v.InferOutput<typeof firebaseUserSchema>;
+const lookupSchema = v.object({ users: v.optional(v.array(firebaseUserSchema), []) });
+const userErrorSchema = v.pipe(
+  v.string(),
+  v.parseJson(),
+  v.object({ error: v.object({ message: v.picklist(['INVALID_ID_TOKEN', 'USER_NOT_FOUND']) }) }),
+);
 
 export class FirebaseUserError extends Error {}
-
-const isFirebaseUserError = (body: string): boolean => {
-  try {
-    const payload = JSON.parse(body) as { error?: { message?: unknown } };
-    return payload.error?.message === 'INVALID_ID_TOKEN' || payload.error?.message === 'USER_NOT_FOUND';
-  } catch {
-    return false;
-  }
-};
 
 export const getBearerToken = (authorizationHeader: string | undefined) => {
   return authorizationHeader?.match(/^Bearer (\S+)$/i)?.[1] ?? null;
@@ -45,11 +45,11 @@ export const readFirebaseUser = async (response: Response) => {
   if (!response.ok) {
     const body = await response.text();
     const message = `Firebase ID token verification failed with status ${response.status}: ${body}`;
-    throw isFirebaseUserError(body) ? new FirebaseUserError(message) : new Error(message);
+    throw v.is(userErrorSchema, body) ? new FirebaseUserError(message) : new Error(message);
   }
 
-  const payload = (await response.json()) as { users?: FirebaseUser[] };
-  return payload.users?.[0] ?? null;
+  const { users } = v.parse(lookupSchema, await response.json());
+  return users.at(0) ?? null;
 };
 
 export const getBillingIdentity = (user: FirebaseUser | null) => {

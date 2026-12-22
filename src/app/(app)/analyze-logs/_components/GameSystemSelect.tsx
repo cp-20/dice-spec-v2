@@ -2,8 +2,9 @@
 
 import { IconMessageReply } from '@tabler/icons-react';
 import { type FC, useRef, useState } from 'react';
+import * as v from 'valibot';
 
-import { type System, systemIds, systemNames } from '@/features/log-analysis/model';
+import { systemIds, systemNames } from '@/features/log-analysis/model';
 import { GameSystemRequestForm } from '@/shared/components/elements/GameSystemRequestForm';
 import { Dialog, DialogContent } from '@/shared/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
@@ -24,7 +25,7 @@ export const GameSystemSelect: FC = () => {
         value={system ?? ''}
         onValueChange={(value) => {
           if (value === 'request') setRequestOpen(true);
-          else changeSystem(value as System);
+          else changeSystem(v.parse(v.picklist(systemIds), value));
         }}
       >
         <SelectTrigger ref={trigger} className="w-full font-bold" id="gamesystem-select">

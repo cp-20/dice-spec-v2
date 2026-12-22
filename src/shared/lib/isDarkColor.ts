@@ -9,7 +9,7 @@ export const checkIsDarkColor = (color: string): boolean => {
 
 const hexToRgb = (hex: string): [number, number, number] => {
   // ショートバンド (e.g. #03F) をフルバンド (e.g. #0033FF) に変換
-  const hexValue = hex.replace(/^#?([a-f\d])([a-f\d])([a-f\d])$/i, (_m, r, g, b) => r + r + g + g + b + b);
+  const hexValue = hex.replace(/^#?([a-f\d])([a-f\d])([a-f\d])$/i, '$1$1$2$2$3$3');
 
   const rgb = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hexValue);
 

@@ -13,11 +13,12 @@ import { Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import type { FC, MouseEventHandler } from 'react';
 import { startTransition, useActionState, useState } from 'react';
+import * as v from 'valibot';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { useMeStore } from '@/features/account/firebase/accountStore';
 import { type SaveAnalysisPayload, useSaveAnalysis } from '@/features/log-analysis/firebase/mutations';
-import type { AnalysisVisibilityLevel } from '@/features/log-analysis/firebase/schema';
+import { type AnalysisVisibilityLevel, analysisVisibilityLevelSchema } from '@/features/log-analysis/firebase/schema';
 import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
 import { toPublicUser } from '@/features/user/firebase/schema';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
@@ -180,7 +181,10 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
               <label htmlFor="analysis-visibility" className="block text-xs font-semibold text-slate-500">
                 公開範囲
               </label>
-              <Select value={visibility} onValueChange={(value) => setVisibility(value as AnalysisVisibilityLevel)}>
+              <Select
+                value={visibility}
+                onValueChange={(value) => setVisibility(v.parse(analysisVisibilityLevelSchema, value))}
+              >
                 <SelectTrigger id="analysis-visibility">
                   <SelectValue placeholder="公開範囲" />
                 </SelectTrigger>

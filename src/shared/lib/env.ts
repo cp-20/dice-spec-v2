@@ -46,8 +46,8 @@ type EnvKeyMap = {
 };
 
 const optionalEnv = <S extends EnvScope>(key: EnvKeyMap[S], scope: S): string | undefined => {
-  const scopedReaders = envReaders[scope] as Record<EnvKeyMap[S], () => string | undefined>;
-  return scopedReaders[key]();
+  const readers: { [scope in EnvScope]: Record<EnvKeyMap[scope], () => string | undefined> } = envReaders;
+  return readers[scope][key]();
 };
 
 const requiredEnv = <S extends EnvScope>(key: EnvKeyMap[S], scope: S): string => {

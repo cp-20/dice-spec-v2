@@ -4,15 +4,12 @@ import type { SubscriptionPayload } from './handlers/types';
 export const planForSubscriptionStatus = (status: SubscriptionPayload['status']) =>
   status === 'active' || status === 'trialing' || status === 'past_due' ? 'pro' : 'free';
 
-const currentSubscriptionIdOf = (userDoc: Record<string, unknown> | null) => {
-  const value = userDoc?.stripeSubscriptionId;
-  return typeof value === 'string' && value.length > 0 ? value : null;
-};
+export const isStaleSubscription = async (
+  { stripeSubscriptionId }: { stripeSubscriptionId?: string },
+  candidate: SubscriptionPayload,
+) => {
+  if (!stripeSubscriptionId || stripeSubscriptionId === candidate.id) return false;
 
-export const isStaleSubscription = async (userDoc: Record<string, unknown> | null, candidate: SubscriptionPayload) => {
-  const currentSubscriptionId = currentSubscriptionIdOf(userDoc);
-  if (!currentSubscriptionId || currentSubscriptionId === candidate.id) return false;
-
-  const currentSubscription = await getSubscriptionById(currentSubscriptionId);
+  const currentSubscription = await getSubscriptionById(stripeSubscriptionId);
   return candidate.created <= currentSubscription.created;
 };

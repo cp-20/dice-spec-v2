@@ -1,15 +1,15 @@
 import { IconUser } from '@tabler/icons-react';
 import { useAtom, useAtomValue } from 'jotai';
 import type { FC } from 'react';
+import * as v from 'valibot';
 
+import { analysisSortSchema, analysisSystemFilterSchema } from '@/features/log-analysis/query';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
 
 import {
   ALL_SYSTEM_ID,
   activeTabAtom,
   allCharactersAtom,
-  type SortOption,
-  type SystemFilterOption,
   selectedCharacterIdAtom,
   selectedSystemAtom,
   sortOptionAtom,
@@ -29,7 +29,10 @@ export const AnalysisFilters: FC = () => {
   return (
     <div className="@container">
       <div className="flex @max-2xl:flex-col flex-row gap-3">
-        <Select value={selectedSystem} onValueChange={(v) => setSelectedSystem(v as SystemFilterOption)}>
+        <Select
+          value={selectedSystem}
+          onValueChange={(value) => setSelectedSystem(v.parse(analysisSystemFilterSchema, value))}
+        >
           <SelectTrigger aria-label="ゲームシステム" className="flex-1 @max-2xl:w-full">
             <SelectValue placeholder="ゲームシステム" />
           </SelectTrigger>
@@ -60,7 +63,7 @@ export const AnalysisFilters: FC = () => {
           </Select>
         )}
 
-        <Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}>
+        <Select value={sortOption} onValueChange={(value) => setSortOption(v.parse(analysisSortSchema, value))}>
           <SelectTrigger aria-label="並び替え" className="w-48 @max-2xl:w-full">
             <div className="flex items-center gap-2">
               <SelectValue placeholder="並び替え" />

@@ -1,3 +1,5 @@
+import * as v from 'valibot';
+
 import { mixedEnv } from '@/shared/lib/env';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
@@ -5,6 +7,8 @@ import { storageObjectUrl } from '@/shared/lib/firebase/storage/publicUrl';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 import AnalyzeLogDetailPageClient from './_components/AnalyzeLogDetailPageClient';
+
+const analysisSchema = v.object({ fields: v.object({ ownerUid: v.object({ stringValue: v.string() }) }) });
 
 const getAnalysisOgpUrl = async (analysisId: string) => {
   try {
@@ -17,11 +21,9 @@ const getAnalysisOgpUrl = async (analysisId: string) => {
       await analysis.body?.cancel();
       return undefined;
     }
-    const { fields } = (await analysis.json()) as { fields?: { ownerUid?: { stringValue?: string } } };
-    const ownerUid = fields?.ownerUid?.stringValue;
-    if (!ownerUid) return undefined;
+    const { fields } = v.parse(analysisSchema, await analysis.json());
 
-    const url = storageObjectUrl(storagePaths.getAnalysisOgImagePath(ownerUid, analysisId));
+    const url = storageObjectUrl(storagePaths.getAnalysisOgImagePath(fields.ownerUid.stringValue, analysisId));
     const response = await fetch(url, options);
     await response.body?.cancel();
     return response.ok ? `${url}?alt=media` : undefined;

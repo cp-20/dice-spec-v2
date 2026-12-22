@@ -594,6 +594,19 @@ test('請求日や前回値が欠ける更新、旧プラン、年契約を区�
   expect(billing.notifications.at(-1)?.title).toContain('不明');
 });
 
+test.each([{}, { plan: 1, stripeSubscriptionId: 2 }])(
+  'ユーザーに保存された項目が %j でも、契約を反映する',
+  async (fields) => {
+    const sub = subscribe();
+    await billing.seed(`users/${billing.uid()}`, fields);
+    expect((await deliver('customer.subscription.updated', sub)).status).toBe(200);
+    expect(await user()).toMatchObject({ plan: 'pro', stripeSubscriptionId: sub.id });
+    expect(billing.audit.at(-1)).toMatchObject({
+      details: { changes: { plan: { before: 'unknown', after: 'pro' } } },
+    });
+  },
+);
+
 test('同時に届いた同じイベントは1回だけ反映し、確定済みの再配信では契約の再取得も通知も行わない', async () => {
   const sub = subscribe();
   const session = {
