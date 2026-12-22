@@ -28,6 +28,7 @@ export default defineConfig({
       IMAGES: bindings.images(),
     },
     observability: { enabled: true },
-    cache: { enabled: true },
+    // 有効にすると、公開の切り替え中に前の版のHTMLが保存され、次のデプロイまで返り続けることがある。
+    cache: { enabled: false },
   }),
 });
