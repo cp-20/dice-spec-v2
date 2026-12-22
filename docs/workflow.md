@@ -23,6 +23,7 @@
 ## デプロイ
 
 アプリが必要とする権限を [Firestore Rules](../firebase/firestore.rules) と [Storage Rules](../firebase/storage.rules) で確認し、旧クライアントと互換のあるルールを先に反映する。
+本番のルールは `main` のCIがテストの成功後に反映する。アプリの公開はCIを待たないため、ルールの変更を先に別のPRでマージする。
 互換性を保てない変更は、旧形式を読み取れる期間と移行手順を決めてから公開する。
 
 StripeのWebhookの送信先は `/api/stripe/webhook` とする。

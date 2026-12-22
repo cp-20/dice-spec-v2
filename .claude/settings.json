@@ -3,8 +3,6 @@
     "ask": [
       "Bash(pnpm deploy *)",
       "Bash(pnpm run deploy *)",
-      "Bash(pnpm upload *)",
-      "Bash(pnpm run upload *)",
       "Bash(pnpm firebase:deploy*)",
       "Bash(pnpm run firebase:deploy*)",
       "Bash(node scripts/deploy.mjs *)",
