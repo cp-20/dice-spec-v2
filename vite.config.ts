@@ -6,11 +6,11 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import mdx from '@mdx-js/rollup';
 import transformImports from '@rolldown/plugin-transform-imports';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
+import tailwindcss from '@tailwindcss/vite';
 import { staticAssetsAdapter } from '@vinext/cloudflare/cache/static-assets-adapter';
 import { imagesOptimizer } from '@vinext/cloudflare/images/images-optimizer';
 import vinext from 'vinext';
 import { defineConfig } from 'vite';
-import { patchCssModules } from 'vite-css-modules';
 import { imagetools } from 'vite-imagetools';
 import svgr from 'vite-plugin-svgr';
 
@@ -41,7 +41,7 @@ export default defineConfig({
     rolldownOptions: { plugins: bcdicePlugins() },
   },
   plugins: [
-    patchCssModules({ exportMode: 'default' }),
+    tailwindcss(),
     imagetools({ include: /\/assets\/blog-images\/.*\.png\?/, exclude: [] }),
     // vinext が自動登録する MDX プラグインは mdx-components.tsx を読まないため、明示的に登録する。
     { enforce: 'pre', ...mdx({ providerImportSource: '@/mdx-components' }) },
