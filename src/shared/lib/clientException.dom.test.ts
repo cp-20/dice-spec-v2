@@ -1,8 +1,6 @@
-import {
-  clearChunkReloadGuard,
-  clearChunkReloadGuardWhenDisplayed,
-  reloadOnceOnChunkLoadError,
-} from './chunkLoadRecovery';
+import { createRequire } from 'node:module';
+
+import { reloadOnceOnChunkLoadError } from './chunkLoadRecovery';
 import {
   asError,
   clientExceptionFingerprint,
@@ -39,17 +37,46 @@ test('発生位置がアプリの配信物にない例外だけを注入され�
   expect(injected({ filename: 'app:///dice', lineno: 0 })).toBe(false);
 });
 
-test('LINE 内ブラウザの Invalid hook call だけ送らない', () => {
-  const hook = new Error('Invalid hook call. Hooks can only be called inside of the body of a function component.');
+// 開発版と本番版で文言が違うため、本番版の React から実際の例外を得る。
+const productionInvalidHookCall = () => {
+  const load = createRequire(import.meta.url);
+  const environment = process.env.NODE_ENV;
+  try {
+    Object.assign(process.env, { NODE_ENV: 'production' });
+    const { useState } = load('react') as typeof import('react');
+    const { createRoot } = load('react-dom/client') as typeof import('react-dom/client');
+    const { flushSync } = load('react-dom') as typeof import('react-dom');
+    const root = createRoot(document.createElement('div'));
+    flushSync(() => root.render('表示'));
+    try {
+      return useState();
+    } catch (error) {
+      return error;
+    } finally {
+      flushSync(() => root.unmount());
+    }
+  } finally {
+    Object.assign(process.env, { NODE_ENV: environment });
+  }
+};
+
+test('LINE 内ブラウザの Invalid hook call だけ送らず、一度だけ読み直す', async () => {
+  const hook = productionInvalidHookCall();
+  expect(hook).toMatchObject({ message: expect.stringContaining('#321') });
   expect(shouldReportClientException(hook)).toBe(true);
+  expect(reloadOnceOnChunkLoadError(hook)).toBe(false);
   const settings = (window as unknown as import('happy-dom').Window).happyDOM.settings;
   const previous = settings.navigator.userAgent;
   try {
     settings.navigator.userAgent = 'Line/26.16.1';
     expect(shouldReportClientException(hook)).toBe(false);
-    expect(shouldReportClientException(new Error('別の例外'))).toBe(true);
+    expect(shouldReportClientException(new Error('Minified React error #310; visit'))).toBe(true);
+    expect(reloadOnceOnChunkLoadError(hook)).toBe(true);
+    expect(sessionStorage.getItem('dicespec-chunk-reload')).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
     settings.navigator.userAgent = previous;
+    sessionStorage.clear();
   }
 });
 
@@ -59,41 +86,4 @@ test('名前やスタックを持たない例外でも分類できる', () => {
   expect(clientExceptionFingerprint({ name: 3, message: 42 })).toEqual(['{{ default }}', '[object Object]']);
   expect(shouldReportClientException('Loading chunk main-a failed')).toBe(false);
   expect(shouldReportClientException('Loading application failed')).toBe(true);
-});
-
-test('同じURLでは再読込の記録を残し、表示の完了後だけ次の失敗から復旧できる', async () => {
-  const key = 'dicespec-chunk-reload';
-  const current = location.pathname + location.search;
-  const view = window as Window & { __NEXT_HYDRATED?: boolean; __NEXT_HYDRATED_CB?: () => void };
-  const error = new TypeError('Importing a module script failed.');
-  try {
-    expect(reloadOnceOnChunkLoadError(new Error('評価失敗'))).toBe(false);
-    expect(sessionStorage.getItem(key)).toBeNull();
-    sessionStorage.setItem(key, '/dice?before=1');
-    clearChunkReloadGuardWhenDisplayed();
-    expect(reloadOnceOnChunkLoadError(error)).toBe(true);
-    expect(sessionStorage.getItem(key)).toBe(current);
-    expect(reloadOnceOnChunkLoadError(error)).toBe(true);
-    view.__NEXT_HYDRATED_CB?.();
-    clearChunkReloadGuard();
-    expect(sessionStorage.getItem(key)).toBe(current);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    // 新しい読み込みでも水和完了までは記録を消さない。
-    clearChunkReloadGuardWhenDisplayed();
-    expect(sessionStorage.getItem(key)).toBe(current);
-    view.__NEXT_HYDRATED_CB?.();
-    expect(sessionStorage.getItem(key)).toBeNull();
-    sessionStorage.setItem(key, current);
-    view.__NEXT_HYDRATED = true;
-    clearChunkReloadGuardWhenDisplayed();
-    expect(sessionStorage.getItem(key)).toBeNull();
-    expect(reloadOnceOnChunkLoadError(error)).toBe(true);
-    expect(sessionStorage.getItem(key)).toBe(current);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  } finally {
-    delete view.__NEXT_HYDRATED;
-    delete view.__NEXT_HYDRATED_CB;
-    sessionStorage.clear();
-  }
 });

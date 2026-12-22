@@ -1,24 +1,18 @@
 'use client';
 
 import { SentryRelease } from '@/shared/components/SentryRelease';
-import { reloadOnceOnChunkLoadError, reloadPage } from '@/shared/lib/chunkLoadRecovery';
-import { captureClientException } from '@/shared/lib/sentryClient';
+import { reloadPage } from '@/shared/lib/chunkLoadRecovery';
+import { recoverOrReport } from '@/shared/lib/renderError';
 
-const reported = new WeakSet<object>();
-
-export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
-  // モジュール束縛が壊れるとフック自体が失敗するため、復旧画面ではフックを使わない。
-  if (typeof window !== 'undefined' && !reported.has(error)) {
-    reported.add(error);
-    if (!reloadOnceOnChunkLoadError(error)) captureClientException(error);
-  }
-
+export default function GlobalError({ error }: { error: unknown }) {
   return (
     <html lang="ja">
       <body style={{ margin: 0, color: '#334155', background: '#fff', fontFamily: 'system-ui, sans-serif' }}>
         <SentryRelease />
         {/* レイアウトやCSSの取得失敗でも復旧操作を表示できるよう、共有UIやスタイルシートに依存しない。 */}
         <main
+          // モジュール束縛が壊れるとフック自体が失敗するため、Effectではなくrefを使う。
+          ref={() => recoverOrReport(error)}
           style={{
             boxSizing: 'border-box',
             minHeight: '100vh',

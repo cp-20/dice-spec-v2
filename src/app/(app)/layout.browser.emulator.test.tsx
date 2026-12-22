@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { ErrorBoundary } from 'vinext/shims/error-boundary';
 
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { navLinks } from '@/shared/lib/navigation';
@@ -20,13 +21,11 @@ const navigate = (path: string) =>
   act(() => {
     window.history.replaceState(null, '', path);
   });
-const layouts = (path: string) => {
+const layouts = (path: string, body: ReactNode = <p>本文</p>) => {
   navigate(path);
   return render(
     <BrowserRouter>
-      <AppLayout>
-        <p>本文</p>
-      </AppLayout>
+      <AppLayout>{body}</AppLayout>
     </BrowserRouter>,
   );
 };
@@ -125,15 +124,20 @@ test('ログインが必要な解析一覧は検索対象外で、キャラク�
   expect(screen.queryByRole('button', { name: 'アカウントに新規保存' })).toBeNull();
 });
 
-test('部分的な読み込み失敗では内部情報を表示せず、再試行で本文に戻せる', async () => {
+test('画面の不具合では操作できるナビゲーションを残してエラー画面を出し、Sentryに報告する', async () => {
   const error = new Error('internal');
-  const Retry = () => {
-    const [ready, setReady] = useState(false);
-    return ready ? <p>復帰しました</p> : <ErrorPage error={error} reset={() => setReady(true)} />;
+  // テスト環境では送信しないため、報告時に補われるスタックで確認する。
+  error.stack = '';
+  const Broken = () => {
+    throw error;
   };
-  render(<Retry />);
-  expect(screen.getByText('予期せぬエラーが発生しました')).toBeTruthy();
-  expect(screen.queryByText(error.message)).toBeNull();
-  await click(screen.getByRole('button', { name: '再読み込み' }));
-  expect(screen.getByText('復帰しました')).toBeTruthy();
+  layouts(
+    '/expect',
+    <ErrorBoundary fallback={ErrorPage}>
+      <Broken />
+    </ErrorBoundary>,
+  );
+  expect(await screen.findByText('予期せぬエラーが発生しました')).toBeTruthy();
+  expect(screen.getByRole('navigation', { name: '全機能' })).toBeTruthy();
+  expect(error.stack).toContain('captureClientException');
 });

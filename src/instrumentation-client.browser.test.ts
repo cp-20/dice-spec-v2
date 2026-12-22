@@ -42,14 +42,15 @@ test('未処理の拒否のうち、復旧や案内の対象になるものだ�
   expect(rejection(new DOMException('Clipboard unavailable', 'NotAllowedError'))).toBe(false);
   expect(rejection(new Error('非同期処理失敗'))).toBe(true);
   const key = 'dicespec-chunk-reload';
-  sessionStorage.setItem(key, location.pathname + location.search);
+  const reloadedAt = String(Date.now());
+  sessionStorage.setItem(key, reloadedAt);
   try {
     const chunk = new Error('Loading chunk abc failed');
     expect(rejection(chunk)).toBe(false);
     for (const init of [{ error: chunk }, { message: chunk.message }, { error: new Error('スクリプト失敗') }]) {
       window.dispatchEvent(new ErrorEvent('error', init));
     }
-    expect(sessionStorage.getItem(key)).toBe(location.pathname + location.search);
+    expect(sessionStorage.getItem(key)).toBe(reloadedAt);
   } finally {
     sessionStorage.removeItem(key);
   }
