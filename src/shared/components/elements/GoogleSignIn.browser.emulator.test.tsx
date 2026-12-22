@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'jotai';
 import { commands } from 'vitest/browser';
 
+import { Toaster } from '@/shared/components/ui/toaster';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
@@ -10,14 +11,15 @@ import { GoogleSignIn } from './GoogleSignIn';
 setupFirebaseIntegration();
 const events = () => window.dataLayer.map((event) => Array.from(event as ArrayLike<unknown>));
 
-test('Googleの認証画面を閉じたら再試行でき、認証後のアカウントと通知は1件だけになる', async () => {
+test('Googleのスクリプトの取得に失敗しても認証画面を閉じても再試行でき、認証後のアカウントと通知は1件だけになる', async () => {
   const auth = getFirebaseAuth();
   await auth.signOut();
-  await commands.restrictAuthNetwork(true);
+  await commands.restrictAuthNetwork(false);
   window.dataLayer = [];
   render(
     <Provider>
       <GoogleSignIn />
+      <Toaster />
     </Provider>,
   );
   const login = screen.getByRole<HTMLButtonElement>('button', { name: 'Google でログイン' });
@@ -26,6 +28,10 @@ test('Googleの認証画面を閉じたら再試行でき、認証後のアカ�
   expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'プライバシーポリシー' }).pathname).toBe(
     '/privacy-policy',
   );
+  act(() => login.click());
+  expect(await screen.findByText('ログインに失敗しました')).toBeTruthy();
+  await waitFor(() => expect(login.disabled).toBe(false));
+  await commands.restrictAuthNetwork(true);
   const other = window.open('about:blank', '_blank');
   expect(other).not.toBeNull();
   try {
