@@ -1,4 +1,4 @@
-import { captureServerException } from '@/shared/lib/sentryServer';
+import { captureServerException } from '@/shared/lib/server/sentry';
 
 export const onRequestError = (
   error: unknown,

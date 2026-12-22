@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 
 import { runtimeEnv, testEnv } from '@/shared/lib/env';
-import { captureServerException } from '@/shared/lib/sentryServer';
+import { captureServerException } from '@/shared/lib/server/sentry';
 
 type StripeLogLevel = 'info' | 'success' | 'error' | 'warning';
 
