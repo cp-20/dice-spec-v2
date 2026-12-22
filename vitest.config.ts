@@ -100,7 +100,7 @@ export default defineConfig({
       {
         // ブラウザでは Node の環境変数を公開せず、ビルドと同じ静的置換でテスト用の値だけを渡す。
         plugins: [...vinextClient, sentryEmulator()],
-        define: { 'process.env': { NODE_ENV: 'test' } },
+        define: { 'process.env': { NODE_ENV: 'test', SENTRY_RELEASE: 'test-release' } },
         optimizeDeps: {
           entries: suites.browser.include,
           exclude: clientShims,

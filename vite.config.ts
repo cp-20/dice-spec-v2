@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -17,8 +18,8 @@ import svgr from 'vite-plugin-svgr';
 import { bcdicePlugins } from './scripts/bcdice-vite.ts';
 import { buildEnv, clientEnv, testEnv } from './src/shared/lib/env.ts';
 
-const emulatorBuild = Boolean(testEnv?.emulators);
-const sentryAuthToken = emulatorBuild ? undefined : buildEnv.sentryAuthToken;
+const sentryAuthToken = testEnv?.emulators ? undefined : buildEnv.sentryAuthToken;
+const release = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 // Workers の nodejs_compat で gRPC 版が選ばれないよう、アプリのバンドルにだけ Web 版を指定する。
 // Node.js のテストや管理ツールでは標準の Node 版を利用する。
@@ -31,10 +32,11 @@ const firestoreBrowser = path.resolve(
 
 // vinext が各環境で探索するアプリのファイルから、隣に置いたテストを除く。
 const appSources = { optimizeDeps: { entries: ['!src/**/*.test.*'] } };
+const serverSources = { ...appSources, define: { 'process.env.SENTRY_RELEASE': JSON.stringify(release) } };
 
 export default defineConfig({
   resolve: { alias: [{ find: /^@firebase\/firestore$/, replacement: firestoreBrowser }] },
-  environments: { client: appSources, rsc: appSources, ssr: appSources },
+  environments: { client: appSources, rsc: serverSources, ssr: serverSources },
   optimizeDeps: {
     // 個別のアイコンを新しい依存と判定して初回操作中に画面を再読み込みさせない。
     exclude: ['@tabler/icons-react'],
@@ -47,6 +49,21 @@ export default defineConfig({
       apply: 'build',
       configResolved() {
         Object.values(clientEnv);
+      },
+    },
+    {
+      // 1つのファイルに入るだけで、それを参照するほぼすべてのJSの名前がデプロイのたびに変わる。
+      name: 'keep-release-out-of-client',
+      applyToEnvironment: ({ name }) => name === 'client',
+      generateBundle: {
+        order: 'post',
+        handler(_, bundle) {
+          for (const output of Object.values(bundle)) {
+            if (output.type === 'chunk' && output.code.includes(release)) {
+              this.error(`${output.fileName} にコミットSHAが含まれています。`);
+            }
+          }
+        },
       },
     },
     tailwindcss(),
@@ -69,16 +86,16 @@ export default defineConfig({
         childEnvironments: ['ssr'],
       },
     }),
-    !emulatorBuild &&
-      sentryVitePlugin({
-        org: 'cp20',
-        project: 'javascript-nextjs',
-        authToken: sentryAuthToken,
-        telemetry: false,
-        silent: !buildEnv.ci,
-        sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map', '.cloudflare/output/**/*.map'] },
-        bundleSizeOptimizations: { excludeDebugStatements: true },
-      }),
+    sentryVitePlugin({
+      org: 'cp20',
+      project: 'javascript-nextjs',
+      authToken: sentryAuthToken,
+      release: { name: release, inject: false },
+      telemetry: false,
+      silent: !buildEnv.ci,
+      sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map', '.cloudflare/output/**/*.map'] },
+      bundleSizeOptimizations: { excludeDebugStatements: true },
+    }),
   ],
   build: {
     // Safari 16.4未満でも依存コードのstatic初期化ブロックを解析できるように変換する。

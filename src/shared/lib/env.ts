@@ -9,6 +9,7 @@ const envReaders = {
   build: {
     NODE_ENV: () => process.env.NODE_ENV,
     SENTRY_AUTH_TOKEN: () => process.env.SENTRY_AUTH_TOKEN,
+    SENTRY_RELEASE: () => process.env.SENTRY_RELEASE,
     CI: () => process.env.CI,
   },
   runtime: {
@@ -63,6 +64,10 @@ export const buildEnv = {
   },
   get sentryAuthToken(): string | undefined {
     return optionalEnv('SENTRY_AUTH_TOKEN', 'build');
+  },
+  /** ブラウザでは undefined になる。 */
+  get sentryRelease(): string | undefined {
+    return optionalEnv('SENTRY_RELEASE', 'build');
   },
   get ci(): string | undefined {
     return optionalEnv('CI', 'build');
