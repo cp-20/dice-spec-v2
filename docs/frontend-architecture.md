@@ -12,6 +12,7 @@
 - 操作に伴う処理はイベントハンドラやActionで開始する。非同期操作の進行状況は`useTransition`や`useActionState`から取得する。再マウントや複数の呼び出し元をまたぐ排他は操作境界のatomに置く。
 - Effectはブラウザや外部ライブラリとの同期に限る。購読やタイマーは所有者の破棄時に解除する。atomが所有する購読は`onMount`や`withAtomEffect`に置く。ReactのEffectが必要な箇所は対象と理由を直前のLint例外に書く。
 - 永続化では省略による削除を反映し、文書全体の置換はtransactionまたはrevision照合で並行更新を検出する。
+- Firestoreの最新の内容で判断する読み取りには`runTransaction`を使う。購読中の文書では`getDocFromServer`も古い内容を返すことがあり、[Lint](../scripts/oxlint.mjs) が検出する。Storageなど別の保存先への反映も同じトランザクションで行い、途中で文書が変わったら最新の内容でやり直す。
 
 ## サーバーとクライアントの境界
 

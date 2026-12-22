@@ -115,6 +115,29 @@ export const setupFirebaseIntegration = () => {
       environment.withSecurityRulesDisabled(async (context) => {
         await context.firestore().doc(path).delete();
       }),
+    // 同期通信で画面の処理を止め、別の接続の変更が確定しても購読にはまだ届いていない状態を作る。
+    updateUnnoticed: (path: string, fields: Record<string, string | boolean>) => {
+      const { host, port } = config.emulators.firestore;
+      const mask = Object.keys(fields).map((name) => 'updateMask.fieldPaths=' + name);
+      const request = new XMLHttpRequest();
+      request.open(
+        'PATCH',
+        `http://${host}:${port}/v1/projects/${clientEnv.firebaseProjectId}/databases/(default)/documents/${path}?${mask.join('&')}`,
+        false,
+      );
+      request.setRequestHeader('Authorization', 'Bearer owner');
+      request.send(
+        JSON.stringify({
+          fields: Object.fromEntries(
+            Object.entries(fields).map(([name, value]) => [
+              name,
+              typeof value === 'string' ? { stringValue: value } : { booleanValue: value },
+            ]),
+          ),
+        }),
+      );
+      expect(request.status).toBe(200);
+    },
     // 多数の文書を別々の Firebase アプリから書くとブラウザの同時接続数を使い切るため、一括で確定する。
     seedMany: (documents: { path: string; data: Record<string, unknown> }[]) =>
       environment.withSecurityRulesDisabled(async (context) => {

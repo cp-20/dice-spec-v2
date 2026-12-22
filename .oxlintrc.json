@@ -45,8 +45,7 @@
         "dice/no-state-copy": "error",
         "dice/explicit-transition": "error",
         "dice/app-router": "error",
-        "dice/guard-sign-out": "error",
-        "dice/explain-ignore": "error"
+        "dice/guard-sign-out": "error"
       }
     },
     {
@@ -88,7 +87,7 @@
       }
     },
     {
-      "files": ["src/**/*.test.{ts,tsx}", "src/test/**"],
+      "files": ["src/**/*.{ts,tsx}"],
       "rules": {
         "dice/read-saved": "error",
         "dice/explain-ignore": "error"

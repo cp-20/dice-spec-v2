@@ -5,7 +5,6 @@ import {
   type DocumentReference,
   type DocumentSnapshot,
   type Transaction,
-  getDocFromServer,
   increment,
   runTransaction,
   serverTimestamp,
@@ -31,7 +30,7 @@ import {
 
 const readAfterPermissionDenied = (ref: DocumentReference, error: unknown) => {
   if (!(error instanceof FirebaseError) || error.code !== 'permission-denied') throw error;
-  return getDocFromServer(ref).catch(() => {
+  return runTransaction(ref.firestore, (transaction) => transaction.get(ref)).catch(() => {
     throw error;
   });
 };

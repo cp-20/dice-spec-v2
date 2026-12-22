@@ -2,13 +2,14 @@ import { FirebaseError } from 'firebase/app';
 import {
   collection,
   doc,
-  getDocFromServer,
   runTransaction,
   increment,
   serverTimestamp,
+  type Transaction,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
+import type { FirebaseStorage } from 'firebase/storage';
 
 import { ALL_CHARACTER_ID, type DiceResultForCharacter } from '@/features/log-analysis/model';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
@@ -81,6 +82,17 @@ const createSyncAnalysisOgImage = (generateOgImage: GenerateAnalysisOgImage) => 
     }).catch(ignoreMissingFile);
   };
 };
+
+const closeAnalysisFiles = (storage: FirebaseStorage, ownerUid: string, id: string) =>
+  Promise.allSettled([
+    updateAnalysisRecordsMetadataInStorage(storage, ownerUid, id, {
+      visibilityLevel: 'private',
+      showRecordDetails: false,
+    }).catch(ignoreMissingFile),
+    updateAnalysisOgImageMetadataInStorage(storage, id, { visibilityLevel: 'private', ownerUid }).catch(
+      ignoreMissingFile,
+    ),
+  ]);
 
 export const useSaveAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
   const firestore = getFirebaseFirestore();
@@ -181,32 +193,16 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
   const syncAnalysisOgImage = createSyncAnalysisOgImage(generateOgImage);
   const invalidatePublicAnalysesCache = useInvalidatePublicAnalysesCache();
 
-  return async (
-    id: string,
-    changes: UpdateAnalysisPayload | 'retryFiles',
-    pending?: readonly AnalysisFileIssue[],
+  const syncFiles = async (
+    saved: AnalysisDocument,
+    files: ReturnType<typeof analysisFilesToSync>,
   ): Promise<AnalysisFileIssue[]> => {
-    const analysisRef = doc(firestore, FIREBASE_COLLECTIONS.analyses, id);
-    // Firestoreを正とする。再試行では編集中の値を書き戻さず、別の端末での変更も含む最新の設定を読む。
-    const { previous, saved } =
-      changes === 'retryFiles'
-        ? { previous: undefined, saved: parseAnalysisSnapshot(await getDocFromServer(analysisRef)) }
-        : await runTransaction(firestore, async (transaction) => {
-            const before = parseAnalysisSnapshot(await transaction.get(analysisRef));
-            if (!before) throw new Error('Invalid or missing analysis');
-            transaction.update(analysisRef, { ...changes, updatedAt: serverTimestamp() });
-            return { previous: before, saved: { ...before, ...changes } };
-          });
-    if (!saved) throw new Error('Invalid or missing analysis');
-    if (previous) invalidatePublicAnalysesCache();
-
-    const files = analysisFilesToSync(previous, saved, pending);
     // 片方の失敗でももう一方を更新し、保存済みの設定を巻き戻さない。
     const [records, image] = await Promise.allSettled([
-      files.records && updateAnalysisRecordsMetadataInStorage(storage, saved.ownerUid, id, saved),
+      files.records && updateAnalysisRecordsMetadataInStorage(storage, saved.ownerUid, saved.id, saved),
       files.image &&
         syncAnalysisOgImage({
-          id,
+          id: saved.id,
           title: saved.title,
           ownerUid: saved.ownerUid,
           visibilityLevel: saved.visibilityLevel,
@@ -228,6 +224,47 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
     }
     return issues;
   };
+
+  return async (
+    id: string,
+    changes: UpdateAnalysisPayload | 'retryFiles',
+    pending?: readonly AnalysisFileIssue[],
+  ): Promise<AnalysisFileIssue[]> => {
+    const analysisRef = doc(firestore, FIREBASE_COLLECTIONS.analyses, id);
+    const read = async (transaction: Transaction) => {
+      const analysis = parseAnalysisSnapshot(await transaction.get(analysisRef));
+      if (!analysis) throw new Error('Invalid or missing analysis');
+      return analysis;
+    };
+    let previous: AnalysisDocument | undefined;
+    if (changes !== 'retryFiles') {
+      previous = await runTransaction(firestore, async (transaction) => {
+        const before = await read(transaction);
+        transaction.update(analysisRef, { ...changes, updatedAt: serverTimestamp() });
+        return before;
+      });
+      invalidatePublicAnalysesCache();
+    }
+
+    let ownerUid = previous?.ownerUid;
+    try {
+      // Firestoreを正とする。ファイルの更新中に文書が変わると確定に失敗し、最新の設定を読んでやり直す。
+      return await runTransaction(firestore, async (transaction) => {
+        const saved = await read(transaction);
+        const files = analysisFilesToSync(previous, saved, pending);
+        // やり直すときは、直前に書いた古い設定が両方のファイルに残っている可能性がある。
+        previous = undefined;
+        ownerUid = saved.ownerUid;
+        return syncFiles(saved, files);
+      });
+    } catch (error) {
+      if (!ownerUid) throw error;
+      // 最新の設定を確認できないまま、保存済みの設定より広く公開し続けない。
+      console.error('Failed to confirm analysis file settings', error);
+      await closeAnalysisFiles(storage, ownerUid, id);
+      return ['records', 'image'];
+    }
+  };
 };
 
 export const useDeleteAnalysis = () => {
@@ -248,16 +285,7 @@ export const useDeleteAnalysis = () => {
     });
     invalidatePublicAnalysesCache();
 
-    const closed = await Promise.allSettled([
-      updateAnalysisRecordsMetadataInStorage(storage, authUser.uid, id, {
-        visibilityLevel: 'private',
-        showRecordDetails: false,
-      }).catch(ignoreMissingFile),
-      updateAnalysisOgImageMetadataInStorage(storage, id, {
-        visibilityLevel: 'private',
-        ownerUid: authUser.uid,
-      }).catch(ignoreMissingFile),
-    ]);
+    const closed = await closeAnalysisFiles(storage, authUser.uid, id);
     const batch = writeBatch(firestore);
     batch.delete(analysisRef);
 
