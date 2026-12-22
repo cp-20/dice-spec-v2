@@ -1,7 +1,7 @@
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { IconX } from '@tabler/icons-react';
 import * as React from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -54,7 +54,7 @@ const DialogContent: React.FC<DialogContentProps> = ({ title, description, ref, 
         aria-label="閉じる"
         className="absolute right-[8px] top-[10px] grid size-10 max-h-[44px] max-w-[44px] place-items-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none"
       >
-        <X className="size-4" aria-hidden="true" />
+        <IconX className="size-4" aria-hidden="true" />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>

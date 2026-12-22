@@ -37,7 +37,7 @@ export default defineConfig({
   environments: { client: appSources, rsc: appSources, ssr: appSources },
   optimizeDeps: {
     // 個別のアイコンを新しい依存と判定して初回操作中に画面を再読み込みさせない。
-    exclude: ['@tabler/icons-react', 'lucide-react'],
+    exclude: ['@tabler/icons-react'],
     rolldownOptions: { plugins: bcdicePlugins() },
   },
   plugins: [
@@ -57,7 +57,6 @@ export default defineConfig({
     // アイコンの再エクスポートをすべて変換しないよう、使用するファイルだけを読み込む。
     transformImports({
       '@tabler/icons-react': { transform: '@tabler/icons-react/dist/esm/icons/{{member}}.mjs' },
-      'lucide-react': { transform: 'lucide-react/icons/{{kebabCase member}}' },
     }),
     vinext({
       cache: { cdn: staticAssetsAdapter() },

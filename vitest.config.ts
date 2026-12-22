@@ -32,7 +32,6 @@ const browserDeps = [
   'react-dom',
   'react/jsx-runtime',
   'react/jsx-dev-runtime',
-  'lucide-react',
   'nanoid',
   '@tabler/icons-react',
   'class-variance-authority',

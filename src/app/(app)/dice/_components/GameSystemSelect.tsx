@@ -1,7 +1,7 @@
 'use client';
 
+import { IconCheck, IconLoader2, IconSelector } from '@tabler/icons-react';
 import { useAtomValue } from 'jotai';
-import { Check, ChevronsUpDown, LoaderCircle } from 'lucide-react';
 import type { FC } from 'react';
 import { useState } from 'react';
 
@@ -36,11 +36,11 @@ export const GameSystemSelect: FC = () => {
             {gameSystemsById.get(system)?.name ?? 'ゲームシステムを選択'}
             {status === 'loading' ? (
               <output className="ml-2 shrink-0">
-                <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                <IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
                 <span className="sr-only">読み込み中…</span>
               </output>
             ) : (
-              <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
+              <IconSelector className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
             )}
           </Button>
         </PopoverTrigger>
@@ -59,7 +59,7 @@ export const GameSystemSelect: FC = () => {
                     setOpen(false);
                   }}
                 >
-                  <Check className={cn('mr-2 size-4', system !== s.id && 'invisible')} />
+                  <IconCheck className={cn('mr-2 size-4', system !== s.id && 'invisible')} aria-hidden="true" />
                   {s.name}
                   {!gameSystemsById.has(s.id) && ` (${'このバージョンでは利用できません'})`}
                 </CommandItem>

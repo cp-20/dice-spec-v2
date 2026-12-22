@@ -1,7 +1,7 @@
 'use client';
 
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { IconCheck, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import * as React from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -26,7 +26,7 @@ const SelectTrigger: React.FC<React.ComponentPropsWithRef<typeof SelectPrimitive
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="size-4 opacity-50" />
+      <IconChevronDown className="size-4 opacity-50" aria-hidden="true" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 );
@@ -42,7 +42,7 @@ const SelectScrollUpButton: React.FC<React.ComponentPropsWithRef<typeof SelectPr
     className={cn('flex cursor-default items-center justify-center py-1', className)}
     {...props}
   >
-    <ChevronUp className="size-4" />
+    <IconChevronUp className="size-4" aria-hidden="true" />
   </SelectPrimitive.ScrollUpButton>
 );
 SelectScrollUpButton.displayName = SelectPrimitive.ScrollUpButton.displayName;
@@ -57,7 +57,7 @@ const SelectScrollDownButton: React.FC<React.ComponentPropsWithRef<typeof Select
     className={cn('flex cursor-default items-center justify-center py-1', className)}
     {...props}
   >
-    <ChevronDown className="size-4" />
+    <IconChevronDown className="size-4" aria-hidden="true" />
   </SelectPrimitive.ScrollDownButton>
 );
 SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
@@ -115,7 +115,7 @@ const SelectItem: React.FC<React.ComponentPropsWithRef<typeof SelectPrimitive.It
   >
     <span className="absolute left-2 flex size-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="size-4" />
+        <IconCheck className="size-4" aria-hidden="true" />
       </SelectPrimitive.ItemIndicator>
     </span>
 
