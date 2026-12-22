@@ -31,6 +31,7 @@ export const discordEmulator = (): Plugin => ({
       messages.push({ payload, attachment });
       return c.body(null, 204);
     });
-    server.middlewares.use(webhookPath, getRequestListener(webhook.fetch, { overrideGlobalObjects: false }));
+    const listener = getRequestListener(webhook.fetch, { overrideGlobalObjects: false });
+    server.middlewares.use(webhookPath, (request, response) => void listener(request, response));
   },
 });

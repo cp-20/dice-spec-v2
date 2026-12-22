@@ -19,7 +19,10 @@ export const test = base.extend<{
       if (offline) for (const client of clients) client.destroy();
     };
     const server = createServer((client) => {
-      if (blocked) return client.destroy();
+      if (blocked) {
+        client.destroy();
+        return;
+      }
       clients.add(client);
       const app = connect(Number(target.port), target.hostname);
       client.on('close', () => {

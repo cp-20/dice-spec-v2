@@ -24,7 +24,7 @@ const getAnalysisOgpUrl = async (analysisId: string) => {
     const url = storageObjectUrl(storagePaths.getAnalysisOgImagePath(ownerUid, analysisId));
     const response = await fetch(url, options);
     await response.body?.cancel();
-    if (response.ok) return `${url}?alt=media`;
+    return response.ok ? `${url}?alt=media` : undefined;
   } catch (error) {
     console.error(error);
     return undefined;

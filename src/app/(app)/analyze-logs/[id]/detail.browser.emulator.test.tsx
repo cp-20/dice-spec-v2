@@ -193,8 +193,8 @@ test('権限のない非公開文書と存在しない文書を同じ表示に�
   expect(screen.getByRole('link', { name: '解析一覧に戻る' }).getAttribute('href')).toBe('/analyze-logs/list');
 });
 
-const metadata = async (params: { id?: string | string[] }) =>
-  await generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
+const metadata = (params: { id?: string | string[] }) =>
+  generateMetadata({ params: Promise.resolve(params), searchParams: Promise.resolve({}) });
 const fallback = 'https://dicespec.app/ogp.png';
 
 test('共有ページは公開中の解析の所有者の画像だけを参照する', async () => {

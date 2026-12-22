@@ -31,10 +31,68 @@ export const subscribeToAccount = (
     if (isCurrent()) fail(error);
   };
 
+  const createAccount = async () => {
+    try {
+      let avatarUrl: string | undefined;
+      if (authUser.photoURL) {
+        try {
+          avatarUrl = await uploadAvatarFromUrlToStorage(getFirebaseStorage(), authUser.uid, authUser.photoURL);
+        } catch (err) {
+          console.error('Failed to upload Google avatar to Storage:', err);
+          // 取得できない外部アイコンは初期アイコンへ戻し、アカウント作成は続ける。
+          if (!(err instanceof AvatarPreparationError && err.code === 'INVALID_IMAGE')) captureClientException(err);
+        }
+      }
+
+      // 画像を待つ間に別画面での登録を購読済みなら、初期化用のトランザクションは不要。
+      if (!isCurrent() || !creating) return;
+      const newUserDocument: NewUserDocument = {
+        id: authUser.uid,
+        name: normalizeDisplayName(authUser.displayName ?? '') ?? DEFAULT_DISPLAY_NAME,
+        ...(avatarUrl === undefined ? {} : { avatarUrl }),
+        plan: 'free',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        stripeCustomerId: '',
+        stripeSubscriptionId: '',
+        analysisCount: 0,
+        analysisCountSyncAnalysisId: null,
+        ccfoliaCharacterCount: 0,
+        ccfoliaCharacterCountSyncCharacterId: null,
+      };
+      // 別のタブが先に登録したときは既存のプロフィールを使い、登録の計測も作成したタブだけで行う。
+      const created = await runTransaction(firestore, async (transaction) => {
+        const current = await transaction.get(userRef);
+        if (current.exists() || !isCurrent()) return false;
+        transaction.set(userRef, newUserDocument);
+        return true;
+      });
+      if (created && isCurrent()) sendGoogleAnalyticsEvent('sign_up', { method: 'Google' });
+    } catch (error) {
+      if (!isCurrent()) return;
+      console.error('Failed to create user document:', error);
+      captureClientException(error);
+      toast({
+        title: 'ログインに失敗しました',
+        description: 'アカウントの初期化に失敗しました。時間をおいて再度お試しください。',
+        variant: 'destructive',
+      });
+
+      try {
+        await signOutWithGuard(auth);
+      } catch (signOutError) {
+        console.error('Failed to sign out after user document creation failure:', signOutError);
+        captureClientException(signOutError);
+      }
+
+      if (isCurrent()) publish(null);
+    }
+  };
+
   const unsubscribe = onSnapshot(
     userRef,
     { includeMetadataChanges: true },
-    async (snap) => {
+    (snap) => {
       // 未確定のローカル更新ではアカウントや顧客を作らない。
       if (!isCurrent() || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
 
@@ -42,64 +100,7 @@ export const subscribeToAccount = (
         // 書き込みのロールバックによる再通知で作成やログアウトを繰り返さない。
         if (creating) return;
         creating = true;
-        try {
-          let avatarUrl: string | undefined;
-          if (authUser.photoURL) {
-            try {
-              avatarUrl = await uploadAvatarFromUrlToStorage(getFirebaseStorage(), authUser.uid, authUser.photoURL);
-            } catch (err) {
-              console.error('Failed to upload Google avatar to Storage:', err);
-              // 取得できない外部アイコンは初期アイコンへ戻し、アカウント作成は続ける。
-              if (!(err instanceof AvatarPreparationError && err.code === 'INVALID_IMAGE')) captureClientException(err);
-            }
-          }
-
-          // 画像を待つ間に別画面での登録を購読済みなら、初期化用のトランザクションは不要。
-          if (!isCurrent() || !creating) return;
-          const newUserDocument: NewUserDocument = {
-            id: authUser.uid,
-            name: normalizeDisplayName(authUser.displayName ?? '') ?? DEFAULT_DISPLAY_NAME,
-            ...(avatarUrl === undefined ? {} : { avatarUrl }),
-            plan: 'free',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-            stripeCustomerId: '',
-            stripeSubscriptionId: '',
-            analysisCount: 0,
-            analysisCountSyncAnalysisId: null,
-            ccfoliaCharacterCount: 0,
-            ccfoliaCharacterCountSyncCharacterId: null,
-          };
-          // 別のタブが先に登録したときは既存のプロフィールを使い、登録の計測も作成したタブだけで行う。
-          const created = await runTransaction(firestore, async (transaction) => {
-            const current = await transaction.get(userRef);
-            if (current.exists() || !isCurrent()) return false;
-            transaction.set(userRef, newUserDocument);
-            return true;
-          });
-          if (created && isCurrent()) sendGoogleAnalyticsEvent('sign_up', { method: 'Google' });
-        } catch (error) {
-          if (!isCurrent()) return;
-          console.error('Failed to create user document:', error);
-          captureClientException(error);
-          toast({
-            title: 'ログインに失敗しました',
-            description: 'アカウントの初期化に失敗しました。時間をおいて再度お試しください。',
-            variant: 'destructive',
-          });
-
-          try {
-            await signOutWithGuard(auth);
-          } catch (signOutError) {
-            console.error('Failed to sign out after user document creation failure:', signOutError);
-            captureClientException(signOutError);
-          }
-
-          if (!isCurrent()) return;
-          publish(null);
-          return;
-        }
-
+        void createAccount();
         return;
       }
 
