@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'jotai';
 import { commands } from 'vitest/browser';
 
+import { Toaster } from '@/shared/components/ui/toaster';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
@@ -48,4 +49,28 @@ test('Googleの認証画面を閉じたら再試行でき、認証後のアカ�
   expect(auth.currentUser?.providerData[0].providerId).toBe('google.com');
   expect(auth.currentUser?.displayName).toBe('探索者');
   expect(events().slice(1)).toEqual([['event', 'login', { method: 'Google' }]]);
+}, 35000);
+
+test('Googleのスクリプトを読み込めないときは失敗を伝え、通信が戻れば同じ画面からログインできる', async () => {
+  const auth = getFirebaseAuth();
+  await auth.signOut();
+  await commands.restrictAuthNetwork(false);
+  window.dataLayer = [];
+  render(
+    <Provider>
+      <GoogleSignIn />
+      <Toaster />
+    </Provider>,
+  );
+  const login = screen.getByRole<HTMLButtonElement>('button', { name: 'Google でログイン' });
+  await waitFor(() => expect(login.disabled).toBe(false));
+  login.click();
+  expect(await screen.findByText('ログインに失敗しました')).toBeTruthy();
+  expect(events()).toEqual([['event', 'login_error', { method: 'Google', reason: 'network' }]]);
+
+  await commands.restrictAuthNetwork(true);
+  await waitFor(() => expect(login.disabled).toBe(false));
+  const email = 'dice-' + crypto.randomUUID() + '@dicespec.test';
+  await act(async () => commands.useAuthPopup(email));
+  await waitFor(() => expect(auth.currentUser?.email).toBe(email));
 }, 35000);
