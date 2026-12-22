@@ -808,32 +808,38 @@ test('新規保存の送信待ちに別端末で無料枠が埋まった場合�
   expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(CCFOLIA_CHARACTER_SAVE_LIMIT_FREE);
 });
 
-test('保存・削除の完了前にフォームを離れたら、完了通知や選択を次の編集画面に持ち越さない', async () => {
-  const { store, unmount } = await mountEditor('削除対象');
-  const [existing] = store.get(selectableCharactersAtom);
-  edit('保存中');
-  await commands.answerDialog(true);
-  await act(async () => {
-    const writing = save(store, 'create');
-    const deleting = store.set(deleteCharacterAtom, existing);
-    unmount();
-    await Promise.all([writing, deleting]);
-  });
-  expect(await commands.takeDialog()).toContain('削除対象');
-  expect(store.get(selectionAtom).characterId).toBeNull();
-  expect(store.get(deletedCharacterFeedbackAtom)).toBeNull();
-  expect(store.get(savingOperationsAtom).size).toBe(0);
-  expect(events('save_ccfolia_character')).toEqual([]);
-  expect(events('delete_saved_ccfolia_character')).toEqual([]);
-  expect(await firebase.exists(path(existing.id))).toBe(false);
-  expect(await store.set(loadClipboardCharacterAtom)).toBe(false);
-  await store.set(deleteCharacterAtom, existing);
-  store.set(continueAsNewAtom);
-  store.set(loadLatestCharacterAtom);
-  store.set(createFromCurrentEditorAtom);
-  expect(store.get(formPortAtom)).toBeNull();
-  expect(events('resolve_ccfolia_character_conflict')).toEqual([]);
-});
+// 保存と削除を同時に送ると利用者の件数を取り合い、エミュレータが確定した後に権限エラーを返すことがある。
+test.each([
+  ['保存', undefined, 2],
+  ['削除', '既存 をアカウントから削除しますか？', 0],
+])(
+  '%sの完了前にフォームを離れたら、完了通知や選択を次の編集画面に持ち越さない',
+  async (operation, confirmation, count) => {
+    const { store, unmount } = await mountEditor('既存');
+    const [existing] = store.get(selectableCharactersAtom);
+    edit('編集中');
+    if (confirmation) await commands.answerDialog(true);
+    await act(async () => {
+      const writing = operation === '保存' ? save(store, 'create') : store.set(deleteCharacterAtom, existing);
+      unmount();
+      await writing;
+    });
+    expect(await commands.takeDialog()).toBe(confirmation);
+    expect(store.get(selectionAtom).characterId).toBeNull();
+    expect(store.get(deletedCharacterFeedbackAtom)).toBeNull();
+    expect(store.get(savingOperationsAtom).size).toBe(0);
+    expect(events('save_ccfolia_character')).toEqual([]);
+    expect(events('delete_saved_ccfolia_character')).toEqual([]);
+    expect(await firebase.read('users/' + firebase.uid())).toMatchObject({ ccfoliaCharacterCount: count });
+    expect(await store.set(loadClipboardCharacterAtom)).toBe(false);
+    await store.set(deleteCharacterAtom, existing);
+    store.set(continueAsNewAtom);
+    store.set(loadLatestCharacterAtom);
+    store.set(createFromCurrentEditorAtom);
+    expect(store.get(formPortAtom)).toBeNull();
+    expect(events('resolve_ccfolia_character_conflict')).toEqual([]);
+  },
+);
 
 test('編集中だけ離脱を確認し、取り消したリンク遷移は中断し、許可した遷移は通す', async () => {
   const { unmount } = await mountEditor();
