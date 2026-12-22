@@ -4,8 +4,8 @@ import {
   isThrownByInjectedScript,
   shouldReportClientException,
 } from './clientException';
-import { testEnv } from './env';
 import { scheduleIdleTask } from './scheduleIdleTask';
+import { sentryDsn } from './sentryDsn';
 
 type ReportedException = {
   type?: string;
@@ -37,6 +37,8 @@ const initializeSentry = async (dsn: string, appScripts: string) => {
     await import('@sentry/nextjs');
   init({
     dsn,
+    // 影響した件数だけを数え、利用者を識別しないよう、画面を読み込むたびに変わる値を使う。
+    initialScope: { user: { id: Math.random().toString(36).slice(2) } },
     tracesSampleRate: 1,
     // SDK の既定値が変わっても収集範囲が広がらないようにする。
     dataCollection: {
@@ -128,9 +130,4 @@ export const createSentryClient = (dsn: string | undefined, appScripts = '/_next
   return { getSentry, captureClientException, captureUncaughtException };
 };
 
-// Emulator を使う本番ビルドでも本番の監視・リプレイを起動しない。
-export const { getSentry, captureClientException, captureUncaughtException } = createSentryClient(
-  testEnv
-    ? undefined
-    : 'https://d386299f61f671f59b628106b52774ba@o4510084181131264.ingest.us.sentry.io/4510084182245376',
-);
+export const { getSentry, captureClientException, captureUncaughtException } = createSentryClient(sentryDsn);

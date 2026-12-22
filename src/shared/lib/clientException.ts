@@ -35,7 +35,7 @@ export const isExpectedClipboardFailure = (error: unknown) => {
 };
 
 // Chromium 系が IndexedDB を閉じる・削除できないときのブラウザ内部エラー。
-export const isEnvironmentalIndexedDbError = (error: unknown) => {
+const isEnvironmentalIndexedDbError = (error: unknown) => {
   const { name, message } = named(error);
   if (name === 'AbortError' && message === 'AbortError') return true;
   if (name !== 'UnknownError') return false;
