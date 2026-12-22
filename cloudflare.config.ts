@@ -28,6 +28,7 @@ export default defineConfig({
       IMAGES: bindings.images(),
     },
     observability: { enabled: true },
-    cache: { enabled: true },
+    // 60秒の期限を付けた版が公開される前に有効にすると、切り替え中の画面が1年の期限で保存される。
+    cache: { enabled: false },
   }),
 });
