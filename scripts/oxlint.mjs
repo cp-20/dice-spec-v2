@@ -29,7 +29,8 @@ const callOf = (module, names, check) => ({
 const noEffect = callOf('react', ['useEffect', 'useLayoutEffect', 'useInsertionEffect'], (context, node) => {
   context.report({
     node,
-    message: '計算は描画時、操作はイベントやActionで行います。外部同期だけは対象と理由を明記してください。',
+    message:
+      '計算は描画時、操作はイベントやActionで行い、atomが持つ購読はonMountやwithAtomEffectに置いてください。ブラウザや外部ライブラリとの同期だけは、対象と理由を書いて例外にし、破棄時に解除してください。',
   });
 });
 
