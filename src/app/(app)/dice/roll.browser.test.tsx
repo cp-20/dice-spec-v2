@@ -44,6 +44,51 @@ afterEach(() => {
   localStorage.clear();
 });
 
+// 変わった内容だけでなく、中身のある領域が画面に加わったときも読み上げる環境があるため、両方を数える。
+const observeAnnouncements = () => {
+  const spoken: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const { target, addedNodes } of records) {
+      for (const node of addedNodes) {
+        const inside = (target as Element).closest('[aria-live]');
+        const added = inside ? [node] : (node as Element).querySelectorAll('[aria-live]');
+        for (const { textContent } of added) if (textContent) spoken.push(textContent);
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  onTestFinished(() => observer.disconnect());
+  return spoken;
+};
+
+test('シンプルで振るたびに合計と出目だけを読み上げ、モードを往復しても前の結果は読み直さない', async () => {
+  await mount();
+  const spoken = observeAnnouncements();
+  await click(button('2D6'));
+  await click(button('1D100'));
+  const [single, double] = screen.getAllByText(/ => /).map((result) => result.textContent!.match(/\d+/g)!.slice(2));
+  expect(spoken).toEqual([`合計${double[0]}、出目は${double[1]}、${double[2]}`, `出目は${single[0]}`]);
+  await click(screen.getByRole('tab', { name: 'アドバンスド' }));
+  await screen.findByRole('button', { name: 'DiceBot' });
+  await click(screen.getByRole('tab', { name: 'シンプル' }));
+  expect(screen.getAllByText(/ => /)).toHaveLength(2);
+  expect(spoken).toHaveLength(2);
+});
+
+test('アドバンスドでは同じ結果が続いても1回ずつ読み上げ、開き直したときに履歴を読み上げない', async () => {
+  const store = createStore();
+  await advanced(store);
+  const spoken = observeAnnouncements();
+  command('1D1>=1');
+  await click(roll());
+  await click(button('1D1>=1'));
+  expect(spoken).toEqual(['(1D1>=1)、1、成功', '(1D1>=1)、1、成功']);
+  cleanup();
+  await advanced(store);
+  expect(screen.getAllByText('(1D1>=1) ＞ 1 ＞ 成功')).toHaveLength(2);
+  expect(spoken).toHaveLength(2);
+});
+
 test('シンプルのプリセットで個数と面数が変わり、全ロールの内訳と合計を新しい順に表示する', async () => {
   await mount();
   expect(screen.getByText('ここに結果が表示されます')).toBeTruthy();
@@ -176,17 +221,17 @@ test('失敗時は入力を残し、履歴を更新せず、効果音は判定�
   command('1D1>=2');
   await click(roll());
   expect(input().value).toBe('');
-  expect(screen.getByText(/^\(1D1>=2\)/).className).toContain('text-red');
+  expect(screen.getByText(/^\(1D1>=2\) ＞/).className).toContain('text-red');
   await waitFor(() => expect(started).toEqual([0.15]));
   audio.pause();
   expect(JSON.parse(localStorage.getItem('quick-input-items')!)).toHaveLength(100);
   command('1D1>=1');
   fireEvent.click(roll());
-  expect(screen.getByText(/^\(1D1>=1\)/).className).toContain('text-blue');
+  expect(screen.getByText(/^\(1D1>=1\) ＞/).className).toContain('text-blue');
   await waitFor(() => expect(started).toEqual([0.15, 0.15]));
   await click(button('1D1>=1をお気に入りに登録'));
   await click(button('1D1>=1'));
-  expect(screen.getAllByText(/^\(1D1>=1\)/)).toHaveLength(2);
+  expect(screen.getAllByText(/^\(1D1>=1\) ＞/)).toHaveLength(2);
   await click(button('1D1>=1をお気に入りから削除'));
   expect(button('1D1>=1をお気に入りに登録')).toBeTruthy();
 }, 15000);
@@ -245,11 +290,11 @@ test('未収録の履歴は選択不可。名前で検索して変更すると�
   await waitFor(() => expect(roll().disabled).toBe(false));
   expect(input().value).toBe('CC<=60');
   await click(roll());
-  expect(screen.getByText(/^\(1D100<=60\)/)).toBeTruthy();
+  expect(screen.getByText(/^\(1D100<=60\).*＞/)).toBeTruthy();
   expect(screen.getByText('「新クトゥルフ神話TRPG」の使い方')).toBeTruthy();
   await click(screen.getByRole('tab', { name: 'シンプル' }));
   await click(screen.getByRole('tab', { name: 'アドバンスド' }));
-  expect(await screen.findByText(/^\(1D100<=60\)/)).toBeTruthy();
+  expect(await screen.findByText(/^\(1D100<=60\).*＞/)).toBeTruthy();
 });
 
 test('エンジンの読込中・読込失敗では操作を止め、選択を変えると復旧する', async () => {
@@ -392,7 +437,7 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
   const dice = simple.container.querySelectorAll<HTMLElement>('figure > :not(:last-child)');
   const [a, b, c] = Array.from(dice, (die) => Number(die.textContent));
   expect(simpleRows[0].textContent).toBe(`2D2 + 1D6 => ${a + b}[${a}, ${b}] + ${c}[${c}] => ${a + b + c}`);
-  const advancedRows = within(advanced.container).getAllByText(/^\(1D1\+/);
+  const advancedRows = within(advanced.container).getAllByText(/^\(1D1\+.* ＞/);
   expect(advancedRows).toHaveLength(102);
   expect(advancedRows[0].textContent).toMatch(/^\(1D1\+102\)/);
   expect(advancedRows.at(-1)?.textContent).toMatch(/^\(1D1\+1\)/);
@@ -402,7 +447,7 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
   await click(screen.getByRole('tab', { name: 'アドバンスド' }));
   await screen.findByRole('button', { name: '1D1+102' });
   expect(screen.queryByRole('button', { name: '1D1+2' })).toBeNull();
-  expect(screen.queryByText(/^\(1D1\+/)).toBeNull();
+  expect(screen.queryByText(/^\(1D1\+.* ＞/)).toBeNull();
 });
 
 test('設定を開いたまま別タブで変更すると音量も追随し、その続きから操作できる', async () => {

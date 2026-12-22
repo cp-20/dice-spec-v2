@@ -16,11 +16,27 @@ import {
   type DiceProps,
 } from '@/shared/components/elements/Dice';
 
-import { useSimpleDiceOutput } from './hooks/useSimpleDiceOutput';
+import { type SimpleRoll, useSimpleDiceOutput } from './hooks/useSimpleDiceOutput';
+import { RollAnnouncement } from './RollAnnouncement';
 
 import styles from './roll.module.css';
 
 export const SimpleDiceOutput: FC = () => {
+  const { latestOutput } = useSimpleDiceOutput();
+  return (
+    <div>
+      <SimpleDiceResult />
+      <RollAnnouncement roll={latestOutput ? { key: latestOutput.key, text: announce(latestOutput) } : undefined} />
+    </div>
+  );
+};
+
+const announce = ({ result, sum }: SimpleRoll) => {
+  const counts = result.flatMap((roll) => roll.result);
+  return counts.length === 1 ? `出目は${sum}` : `合計${sum}、出目は${counts.join('、')}`;
+};
+
+const SimpleDiceResult: FC = () => {
   const { latestOutput, history } = useSimpleDiceOutput();
   // oxlint-disable-next-line dice/no-state-copy -- 開いた瞬間のキーを記録し、過去のロールのアニメーションを再生しない。
   const [initialKey] = useState(latestOutput?.key);
