@@ -31,7 +31,10 @@ pnpm dev
 テストの実行には、対象に応じて [指定バージョンのJava](.java-version) とChromiumが必要です。
 [テストガイド](docs/testing.md) でセットアップ手順と変更箇所に応じたコマンドを確認できます。
 
-### 依存パッケージの監査
+### 依存パッケージの更新と監査
+
+[Renovate](renovate.json) が更新のPRを作り、必須チェックを通ると自動でマージします。
+メジャー更新はDependency DashboardのIssueで選ぶとPRが作られます。互換性を確認してから手動でマージします。
 
 既知の依存関係の脆弱性は `pnpm audit` で確認します。
 原則として依存元の互換範囲内で修正版へ更新し、修正版が範囲外でのみ提供される場合は `pnpm-workspace.yaml` の `overrides` で対象範囲を限定します。
