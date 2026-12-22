@@ -69,7 +69,7 @@ for (const prefix of ['', '/en']) {
   test(`${prefix}/analyze-logs の ID は実行時に解決する`, async ({ page }) => {
     const response = await page.goto(`${prefix}/analyze-logs/routing-test-${Date.now()}`, { waitUntil: 'commit' });
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole('link', { name: /解析一覧に戻る|Back to analysis list/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: '解析一覧に戻る' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('ページが見つかりません');
   });
 }

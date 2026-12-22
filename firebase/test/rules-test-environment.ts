@@ -20,7 +20,7 @@ const STORAGE_EMULATOR = {
   port: Number(process.env.TEST_FIREBASE_STORAGE_EMULATOR_PORT ?? emulators.storage.port),
 } as const;
 
-export const STORAGE_BUCKET = `gs://${testBucket}`;
+const STORAGE_BUCKET = `gs://${testBucket}`;
 
 export type TestFirestore = ReturnType<ReturnType<RulesTestEnvironment['authenticatedContext']>['firestore']>;
 export type SeedDocument = { path: string; data: Record<string, unknown> };
@@ -216,5 +216,3 @@ export const setupRulesTestEnvironment = () => {
     },
   };
 };
-
-export type RulesTestHarness = ReturnType<typeof setupRulesTestEnvironment>;

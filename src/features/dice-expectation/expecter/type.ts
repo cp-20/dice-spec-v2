@@ -16,12 +16,12 @@ export type DiceExpression = {
   faces: number;
 };
 
-export type NumberExpression = {
+type NumberExpression = {
   type: 'number';
   value: bigint;
 };
 
-export type OperationExpression = {
+type OperationExpression = {
   type: 'operation';
   operator: Operator;
   left: Expression;

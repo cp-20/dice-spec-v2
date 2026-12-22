@@ -2,7 +2,7 @@ import { doc, increment, serverTimestamp, Timestamp, writeBatch } from 'firebase
 
 import type { SeedDocument, TestFirestore } from './rules-test-environment';
 
-export const now = Timestamp.fromDate(new Date('2026-03-18T00:00:00.000Z'));
+const now = Timestamp.fromDate(new Date('2026-03-18T00:00:00.000Z'));
 
 export const userDoc = (overrides: Record<string, unknown> = {}) => ({
   id: 'user_1',

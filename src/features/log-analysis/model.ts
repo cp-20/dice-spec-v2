@@ -20,7 +20,7 @@ export const systemNamesWithEdition = Object.values({
   CoC7th: `${systemNames.CoC7th} (7版)`,
 });
 
-export type SystemMessageParserResult = {
+type SystemMessageParserResult = {
   evaluation: string;
   results: number[];
   target: number;

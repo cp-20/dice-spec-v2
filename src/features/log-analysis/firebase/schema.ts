@@ -33,7 +33,7 @@ const characterResultSchema = v.object({
   summaryRecords: v.array(characterResultSummaryRecordSchema),
 });
 
-export const analysisDocumentSchema = v.pipe(
+const analysisDocumentSchema = v.pipe(
   v.object({
     id: v.string(),
     title: v.string(),
