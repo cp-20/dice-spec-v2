@@ -29,7 +29,8 @@ StripeのWebhookの送信先は `/api/stripe/webhook` とする。
 購読するイベントは [受信処理](../src/features/stripe/server/webhook.ts) と照合する。遅延決済を利用する場合は、決済の成否が後から確定するイベントも含める。
 再配信の確認には [同時配信と失敗時のテスト](../src/features/stripe/server/webhook.emulator.test.ts) を使う。
 
-`pnpm deploy` は、稼働中の本番シークレットを新バージョンへ継承し、検証後にトラフィックを切り替える。
+`pnpm deploy` は、稼働中の本番シークレットを新バージョンへ継承し、固定バージョンURLで画面とAPIを確認してからトラフィックを切り替える。
+切り替え後の本番を確認できなければ直前のバージョンへ戻し、デプロイを失敗させる。確認する内容と切り戻す条件は [デプロイのテスト](../scripts/deploy.test.mjs) で確認できる。
 
 開いたままの画面から遅延読み込みできるよう、旧ファイルの一覧と保持期限をWorkerのテキストモジュールに保存し、次のデプロイで引き継ぐ。[保持するファイルと期限のテスト](../scripts/retain-client-assets.test.mjs) で対象を確認できる。HTMLやService Workerなど、同じURLで内容が変わる公開ファイルには最新版を使う。
 

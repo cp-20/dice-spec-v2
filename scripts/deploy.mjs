@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
+import { checkSite } from './check-site.mjs';
 import {
   describeAsset,
   fetchPreviousAsset,
@@ -14,16 +16,16 @@ const cf = fileURLToPath(new URL('./bin/cf', import.meta.resolve('cf/package.jso
 const args = process.argv.slice(2);
 const run = (command, capture = false) => {
   const result = spawnSync(process.execPath, command, {
-    stdio: ['ignore', capture ? 'pipe' : 'inherit', capture === 'all' ? 'pipe' : 'inherit'],
+    stdio: ['ignore', capture ? 'pipe' : 'inherit', capture ? 'pipe' : 'inherit'],
     encoding: 'utf8',
   });
-  if (capture === 'all') {
+  if (capture) {
     process.stdout.write(result.stdout ?? '');
     process.stderr.write(result.stderr ?? '');
   }
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`コマンドが失敗しました: ${command[0]} (${result.status})`);
-  return capture === 'all' ? result.stdout + result.stderr : result.stdout;
+  return capture ? result.stdout + result.stderr : '';
 };
 
 if (!args.includes('--prebuilt')) {
@@ -31,22 +33,12 @@ if (!args.includes('--prebuilt')) {
   run([vite, 'build']);
 }
 
-const { workerName, manifest } = await readWorkerAssets();
-const deployments = JSON.parse(run([cf, 'workers', 'deployments', 'list', '--worker', workerName], true));
-const versions = deployments.deployments[0]?.versions;
-if (versions?.length !== 1 || versions[0].percentage !== 100) {
-  throw new Error('シークレットの継承元には、トラフィックが100%の本番バージョンが必要です。');
-}
-const versionId = process.env.CLOUDFLARE_SECRETS_VERSION_ID ?? versions[0].version_id;
-const version = JSON.parse(run([cf, 'workers', 'versions', 'get', versionId, '--worker-id', workerName], true));
-const secrets = version.bindings.filter((binding) => binding.type === 'secret_text' || binding.type === 'secret_key');
-if (secrets.length === 0) throw new Error('本番シークレットが見つからないため、デプロイを中止しました。');
-
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!token || !account) throw new Error('CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID を設定してください。');
+const apiUrl = process.env.CLOUDFLARE_API_BASE_URL ?? 'https://api.cloudflare.com/client/v4';
 const api = async (path, body) => {
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
+  const response = await fetch(`${apiUrl}/accounts/${account}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -54,6 +46,7 @@ const api = async (path, body) => {
       'User-Agent': `cf-cli/${JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('cf/package.json')), 'utf8')).version}`,
     },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(60_000),
   });
   const result = await response.json();
   if (!response.ok || !result.success) {
@@ -62,6 +55,62 @@ const api = async (path, body) => {
     );
   }
   return result.result;
+};
+
+const { workerName, manifest } = await readWorkerAssets();
+const liveDeployment = async () => (await api(`/workers/scripts/${workerName}/deployments`)).deployments[0];
+const deployment = await liveDeployment();
+const versions = deployment?.versions;
+if (versions?.length !== 1 || versions[0].percentage !== 100) {
+  throw new Error('シークレットの継承元には、トラフィックが100%の本番バージョンが必要です。');
+}
+const versionId = process.env.CLOUDFLARE_SECRETS_VERSION_ID ?? versions[0].version_id;
+const version = await api(`/workers/workers/${workerName}/versions/${versionId}`);
+const secrets = version.bindings.filter((binding) => binding.type === 'secret_text' || binding.type === 'secret_key');
+if (secrets.length === 0) throw new Error('本番シークレットが見つからないため、デプロイを中止しました。');
+
+const productionUrl = process.env.DEPLOY_PRODUCTION_URL ?? 'https://dicespec.app';
+const timeoutMs = Number(process.env.DEPLOY_CHECK_TIMEOUT_MS ?? 60_000);
+const deployVersion = (id, query = '') =>
+  api(`/workers/scripts/${workerName}/deployments${query}`, {
+    strategy: 'percentage',
+    versions: [{ version_id: id, percentage: 100 }],
+  });
+
+const rollBack = async (failedId, retries = 2) => {
+  try {
+    if ((await liveDeployment()).versions.some(({ version_id: id }) => id !== failedId)) {
+      throw new Error('公開中のバージョンが変わったため、切り戻しませんでした。');
+    }
+    // シークレットの変更を検出した場合など、force なしでは前のバージョンへ戻す操作が拒否されることがある。
+    await deployVersion(versions[0].version_id, '?force=true');
+  } catch (error) {
+    if (retries === 0) throw error;
+    await sleep(2_000);
+    await rollBack(failedId, retries - 1);
+  }
+};
+
+const promote = async (id, expected) => {
+  let wasHealthy = true;
+  await checkSite(productionUrl, { timeoutMs }).catch((error) => {
+    wasHealthy = false;
+    console.warn(`公開前の本番: ${error.message}`);
+  });
+  if ((await liveDeployment())?.id !== deployment.id) {
+    throw new Error('本番デプロイが変更されたため、公開を中止しました。');
+  }
+  await deployVersion(id);
+  try {
+    await checkSite(productionUrl, { timeoutMs, expected });
+  } catch (error) {
+    console.error(`公開後の本番: ${error.message}`);
+    // 公開前から確認できない本番は切り戻しても直らず、復旧のためのデプロイまで取り消してしまう。
+    if (!wasHealthy) throw new Error('公開前から本番を確認できないため、切り戻しませんでした。', { cause: error });
+    await rollBack(id);
+    throw new Error(`本番を確認できないため、バージョン ${versions[0].version_id} へ戻しました。`, { cause: error });
+  }
+  console.log('公開後の本番の画面と API を確認しました。');
 };
 
 // アセットのアップロードを CLI に任せ、シークレットを検証するまで本番へ切り替えない。
@@ -77,7 +126,7 @@ const uploadOutput = run(
     '--prebuilt',
     ...args.filter((arg) => !['--prebuilt', '--no-promote'].includes(arg)),
   ],
-  'all',
+  true,
 );
 if (!args.includes('--dry-run')) {
   const stagedId = uploadOutput.match(/Version ID:\s*([a-f0-9-]{36})/)?.[1];
@@ -103,14 +152,11 @@ if (!args.includes('--dry-run')) {
         assetHash,
       );
     }
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${account}/workers/assets/upload?base64=true`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${assets.jwt}` },
-        body: form,
-      },
-    );
+    const response = await fetch(`${apiUrl}/accounts/${account}/workers/assets/upload?base64=true`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${assets.jwt}` },
+      body: form,
+    });
     const result = await response.json();
     if (!response.ok || !result.success)
       throw new Error(`旧アセットのアップロードに失敗しました (${response.status})。`);
@@ -138,22 +184,9 @@ if (!args.includes('--dry-run')) {
   }
   console.log(`本番シークレット${secrets.length}個の継承を確認しました。Version ID: ${uploaded.id}`);
   console.log(`旧クライアントアセット${retained.count}個を30日間保持します。`);
-  if (!args.includes('--no-promote')) {
-    const current = JSON.parse(run([cf, 'workers', 'deployments', 'list', '--worker', workerName], true));
-    if (current.deployments[0]?.id !== deployments.deployments[0].id) {
-      throw new Error('本番デプロイが変更されたため、公開を中止しました。');
-    }
-    run([
-      cf,
-      'workers',
-      'deployments',
-      'create',
-      '--worker',
-      workerName,
-      '--strategy',
-      'percentage',
-      '--versions',
-      JSON.stringify([{ version_id: uploaded.id, percentage: 100 }]),
-    ]);
-  }
+  const { urls } = await api(`/workers/workers/${workerName}/versions/${uploaded.id}`);
+  if (!urls?.[0]) throw new Error('バージョンURLがなく、画面と API を確認できないため、公開を中止しました。');
+  const expected = await checkSite(urls[0], { timeoutMs });
+  console.log('新しいバージョンの画面と API を確認しました。');
+  if (!args.includes('--no-promote')) await promote(uploaded.id, expected);
 }
