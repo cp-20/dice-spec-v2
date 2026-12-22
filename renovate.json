@@ -1,0 +1,80 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "PRのビルドは本番のデプロイと同じ列に並ぶため、開いているPRの rebase も時間帯の中だけで行う。",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
+  "timezone": "Asia/Tokyo",
+  "schedule": ["* 3-8 * * 1"],
+  "updateNotScheduled": false,
+  "minimumReleaseAge": "3 days",
+  "toolSettings": {
+    "minimumReleaseAgeExcludeSecurityUpdates": true
+  },
+  "pinDigest": {
+    "automerge": true
+  },
+  "lockFileMaintenance": {
+    "description": "公開日時を持たず、待機期間を付けると保留され続ける。間接依存の待機期間は pnpm-workspace.yaml で指定する。",
+    "enabled": true,
+    "automerge": true,
+    "minimumReleaseAge": null,
+    "schedule": ["* 3-8 * * 3"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [".github/workflows/*.yml"],
+      "matchStrings": [
+        "v(?<currentValue>\\d+\\.\\d+\\.\\d+) --repo stripe/stripe-cli",
+        "stripe_(?<currentValue>\\d+\\.\\d+\\.\\d+)_linux_x86_64"
+      ],
+      "depNameTemplate": "stripe/stripe-cli",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "マージのたびに残りのPRのCIがやり直しになるため、分割せずにまとめ、組ごとに曜日もずらす。",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "libraries",
+      "automerge": true
+    },
+    {
+      "matchPackageNames": [
+        "vinext",
+        "@vinext/**",
+        "react",
+        "react-dom",
+        "react-server-dom-webpack",
+        "@types/react",
+        "@types/react-dom",
+        "vite",
+        "vite-*",
+        "@vitejs/**",
+        "rolldown",
+        "@rolldown/**",
+        "cf",
+        "@cloudflare/**"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "framework",
+      "schedule": ["* 3-8 * * 2"]
+    },
+    {
+      "description": "パッチが当たらないとインストールが失敗するため、libraries に含めない。",
+      "matchPackageNames": ["bcdice", "firebase-tools"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": null,
+      "schedule": ["* 3-8 * * 4"]
+    },
+    {
+      "matchUpdateTypes": ["major", "replacement"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "依存元が求める版の範囲に合わせた値なので、最新版へ上げない。",
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "enabled": false
+    }
+  ]
+}
