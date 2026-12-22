@@ -4,6 +4,7 @@ import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupBillingIntegration } from '@/test/billing';
 
 import { createCheckoutSession, createCustomer, createPortalSession, getCheckoutStatus } from '../api';
+import { stripeApp } from './app';
 import { commitWebhookEvent, getSubscriptionUser, hasProcessedEvent, updateUserById } from './billingStore';
 
 const billing = setupBillingIntegration();
@@ -19,25 +20,27 @@ test('ログアウト後は処理中の顧客IDを受け取れない', async () 
   ]);
 });
 
-test('認証ヘッダーのないリクエストは、すべての顧客用APIで拒否する', async () => {
-  for (const route of ['create-customer', 'create-checkout-session', 'create-portal-session', 'checkout-status']) {
-    const body =
-      route === 'create-checkout-session'
-        ? { type: 'subscription.pro', interval: 'monthly' }
-        : route === 'checkout-status'
-          ? { sessionId: 'cs_test_token' }
-          : {};
-    const response = await fetch(`${location.origin}/api/stripe/${route}`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-      headers: { 'content-type': 'application/json' },
-    });
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: 'Unauthorized' });
-    expect(billing.audit.at(-1)).toMatchObject({ eventType: route, level: 'warning' });
+test('認証ヘッダーのないリクエストは、署名で検証するWebhookを除くすべてのAPIで拒否する', async () => {
+  const paths = new Set(stripeApp.routes.map(({ path }) => path));
+  expect(paths.delete('/api/stripe/webhook')).toBe(true);
+  for (const path of paths) {
+    const response = await fetch(location.origin + path, { method: 'POST' });
+    expect([path, response.status, await response.json()]).toEqual([path, 401, { error: 'Unauthorized' }]);
+    expect(billing.audit.at(-1)).toMatchObject({ eventType: path.split('/').at(-1), level: 'warning' });
   }
   expect(billing.customers.size).toBe(0);
   expect(billing.sessions.size).toBe(0);
+});
+
+test('JSONとして読めない本文は400で断り、障害として通知しない', async () => {
+  const token = await getFirebaseAuth().currentUser!.getIdToken();
+  const response = await fetch(`${location.origin}/api/stripe/create-portal-session`, {
+    method: 'POST',
+    body: '{',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+  });
+  expect(response.status).toBe(400);
+  expect(billing.notifications).toHaveLength(0);
 });
 
 test('無効なトークンは認証失敗、APIキーの欠落はサービス障害として記録する', async () => {

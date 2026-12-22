@@ -10,7 +10,7 @@ import { click, expectNotice } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
 
 const webhook = (method: string) => fetch(clientEnv.discordWebhookUrl, { method });
-const messages = async () => await (await webhook('GET')).json();
+const messages = async () => (await webhook('GET')).json();
 const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: '送信' });
 const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });

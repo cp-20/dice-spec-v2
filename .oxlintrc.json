@@ -18,7 +18,24 @@
   "rules": {
     "import/namespace": "off",
     "import/no-cycle": "error",
+    "no-empty": "error",
     "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false
+        }
+      }
+    ],
+    "typescript/only-throw-error": "error",
+    "typescript/return-await": ["error", "in-try-catch"],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "considerDefaultExhaustiveForUnions": true
+      }
+    ],
     "vitest/valid-expect": [
       "error",
       {
@@ -41,6 +58,7 @@
         "react/hooks": "error",
         "react/no-deriving-state-in-effects": "error",
         "react/no-unstable-nested-components": "error",
+        "react/button-has-type": "error",
         "dice/no-effect": "error",
         "dice/no-state-copy": "error",
         "dice/explicit-transition": "error",
@@ -123,6 +141,12 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["src/instrumentation-client.ts", "src/test/sentry.ts"],
+      "rules": {
+        "typescript/no-misused-promises": "off"
       }
     }
   ],

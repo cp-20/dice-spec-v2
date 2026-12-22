@@ -63,7 +63,7 @@ export const setupBillingIntegration = () => {
   app.use('/v1/*', async (c, next) => {
     if (!activeKeys.has(apiKey) || c.req.header('authorization') !== `Bearer ${apiKey}`)
       return c.json({ error: { message: 'Invalid key' } }, 401);
-    await next();
+    return next();
   });
   app.post('/v1/customers', async (c) => {
     const form = new URLSearchParams(await c.req.text());

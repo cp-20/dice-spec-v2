@@ -18,6 +18,7 @@ export async function* migrateAnalysisImages({ target, apply }: Options, pageSiz
     const response = await request(url, {}, true);
     if (response.ok) return (await response.json()) as T;
     await response.body?.cancel();
+    return undefined;
   };
 
   const migrate = async (file: FileMetadata, id: string) => {

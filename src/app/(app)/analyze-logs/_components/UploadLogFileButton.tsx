@@ -1,7 +1,7 @@
 'use client';
 
 import { IconUpload, IconX } from '@tabler/icons-react';
-import { type FC, useCallback, useRef } from 'react';
+import { type FC, useRef } from 'react';
 
 import { MAX_LOG_FILE_BYTES, type LogImportErrorCode } from '@/features/log-analysis/ccfolia/importLogFile';
 import { Button } from '@/shared/components/ui/button';
@@ -24,23 +24,20 @@ export const UploadLogFileButton: FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const { logFiles, isImporting, importFiles, clearLogs } = useLogFiles();
 
-  const dropHandler = useCallback(
-    async (files: File[]) => {
-      const failures = await importFiles(files);
-      if (failures === null) return;
-      if (failures.length > 0) {
-        toast({
-          title: '読み込めなかったログがあります',
-          description: failures.map(({ name, code }) => `${name}: ${uploadErrors[code]}`).join('\n'),
-          variant: 'destructive',
-        });
-      }
-      sendGoogleAnalyticsEvent('upload_log', { file_count: files.length - failures.length });
-    },
-    [importFiles],
-  );
+  const dropHandler = async (files: File[]) => {
+    const failures = await importFiles(files);
+    if (failures === null) return;
+    if (failures.length > 0) {
+      toast({
+        title: '読み込めなかったログがあります',
+        description: failures.map(({ name, code }) => `${name}: ${uploadErrors[code]}`).join('\n'),
+        variant: 'destructive',
+      });
+    }
+    sendGoogleAnalyticsEvent('upload_log', { file_count: files.length - failures.length });
+  };
 
-  const { containerProps, inputProps, isDraggedOver } = useDropzone(dropHandler);
+  const { containerProps, inputProps, isDraggedOver } = useDropzone((files) => void dropHandler(files));
 
   const openFilePicker = () => inputRef.current?.click();
   return (

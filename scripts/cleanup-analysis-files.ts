@@ -7,7 +7,7 @@ const minAge = 24 * 60 * 60 * 1000;
 // 保存時と同じパスを再現できるファイルだけを点検する。
 const getAnalysisId = (path: string) => {
   const id = path.slice(path.lastIndexOf('/') + 1);
-  if (!isAnalysisId(id)) return;
+  if (!isAnalysisId(id)) return undefined;
   if (path === analysisFilePrefixes.ogImages + id) return id;
   const ownerUid = path.split('/')[1];
   if (
@@ -16,6 +16,7 @@ const getAnalysisId = (path: string) => {
       path === storagePaths.getAnalysisOgImagePath(ownerUid, id))
   )
     return id;
+  return undefined;
 };
 
 export async function* cleanupAnalysisFiles({ target, apply }: Options, now = Date.now(), pageSize = 100) {
