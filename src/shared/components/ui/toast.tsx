@@ -1,6 +1,5 @@
 import * as ToastPrimitives from '@radix-ui/react-toast';
 import { IconX } from '@tabler/icons-react';
-import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
@@ -23,26 +22,24 @@ const ToastViewport: React.FC<React.ComponentPropsWithRef<typeof ToastPrimitives
 );
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
-const toastVariants = cva(
-  'group pointer-events-auto relative flex min-h-0 w-full overflow-hidden rounded-md border p-[min(1.5rem,4vw)] pr-8 shadow-lg motion-safe:data-[swipe=cancel]:transition-transform data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none overlay-fade',
-  {
-    variants: {
-      variant: {
-        default: 'border bg-background text-foreground',
-        destructive: 'destructive group border-destructive bg-destructive text-destructive-foreground',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-    },
-  },
-);
+const toastVariants = {
+  default: 'border bg-background text-foreground',
+  destructive: 'destructive group border-destructive bg-destructive text-destructive-foreground',
+};
 
 const Toast: React.FC<
-  React.ComponentPropsWithRef<typeof ToastPrimitives.Root> & VariantProps<typeof toastVariants>
-> = ({ ref, className, variant, ...props }) => {
-  return <ToastPrimitives.Root ref={ref} className={cn(toastVariants({ variant }), className)} {...props} />;
-};
+  React.ComponentPropsWithRef<typeof ToastPrimitives.Root> & { variant?: keyof typeof toastVariants }
+> = ({ ref, className, variant = 'default', ...props }) => (
+  <ToastPrimitives.Root
+    ref={ref}
+    className={cn(
+      'group pointer-events-auto relative flex min-h-0 w-full overflow-hidden rounded-md border p-[min(1.5rem,4vw)] pr-8 shadow-lg motion-safe:data-[swipe=cancel]:transition-transform data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none overlay-fade',
+      toastVariants[variant],
+      className,
+    )}
+    {...props}
+  />
+);
 Toast.displayName = ToastPrimitives.Root.displayName;
 
 const ToastClose: React.FC<React.ComponentPropsWithRef<typeof ToastPrimitives.Close>> = ({

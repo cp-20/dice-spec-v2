@@ -9,7 +9,7 @@ import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { canReadAnalysisRecords } from '@/features/log-analysis/firebase/privacy';
 import { analysisAtomFamily } from '@/features/log-analysis/firebase/singleAnalysis';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { Button } from '@/shared/components/ui/button';
+import { buttonClass } from '@/shared/components/ui/button';
 import { authUserAtom } from '@/shared/lib/firebase/useFirebaseAuth';
 
 import { createCharacterSelection } from '../../_components/characterSelection';
@@ -57,9 +57,9 @@ const AnalyzeLogDetailPageClient = () => {
               <p className="text-lg font-medium text-slate-700">この解析は見つかりませんでした</p>
               <p className="text-sm text-slate-500">指定された解析が存在しないか、削除された可能性があります</p>
             </div>
-            <Button asChild variant="outline">
-              <CustomLink href="/analyze-logs/list">解析一覧に戻る</CustomLink>
-            </Button>
+            <CustomLink href="/analyze-logs/list" className={buttonClass({ variant: 'outline' })}>
+              解析一覧に戻る
+            </CustomLink>
           </div>
         </ContainerSection>
       </div>

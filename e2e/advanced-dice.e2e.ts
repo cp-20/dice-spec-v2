@@ -387,20 +387,20 @@ test('旧設定のヘルプ・音量を読み込み、設定変更を再読み�
   });
   await openAdvanced(page);
   await expect(page.getByText('「DiceBot」の使い方', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '高度な設定', exact: true }).click();
-  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '25');
+  await page.getByText('高度な設定', { exact: true }).click();
+  await expect(page.getByRole('slider')).toHaveValue('25');
   await page.getByRole('switch', { name: 'ヘルプを表示する' }).click();
   await expect(page.getByText('「DiceBot」の使い方', { exact: true })).toHaveCount(0);
   await page.getByRole('switch', { name: 'サウンドを再生する' }).click();
   await page.getByRole('slider').focus();
   await page.getByRole('slider').press('ArrowRight');
-  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '26');
+  await expect(page.getByRole('slider')).toHaveValue('26');
   await page.reload();
   await page.getByRole('tab', { name: 'アドバンスド' }).click();
-  await page.getByRole('button', { name: '高度な設定', exact: true }).click();
+  await page.getByText('高度な設定', { exact: true }).click();
   await expect(page.getByRole('switch', { name: 'ヘルプを表示する' })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'サウンドを再生する' })).toBeChecked();
-  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '26');
+  await expect(page.getByRole('slider')).toHaveValue('26');
 });
 
 test('別タブで追加したお気に入りと履歴を保持し、同じ端末の変更を次のロールで上書きしない', async ({

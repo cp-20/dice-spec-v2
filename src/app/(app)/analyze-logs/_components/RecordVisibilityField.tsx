@@ -17,7 +17,7 @@ export const RecordVisibilityField = ({ checked, onChange }: Props) => {
           id={id}
           checked={checked}
           aria-describedby={`${id}-description`}
-          onCheckedChange={(value) => onChange(value === true)}
+          onChange={(event) => onChange(event.target.checked)}
         />
         <Label htmlFor={id} className="cursor-pointer">
           ダイスログの原文を公開する

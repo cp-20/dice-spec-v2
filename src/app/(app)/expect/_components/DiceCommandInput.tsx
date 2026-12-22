@@ -6,6 +6,7 @@ import { MAX_OUTCOMES, MAX_PAIRS } from '@/features/dice-expectation/expecter';
 import { Button } from '@/shared/components/ui/button';
 import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Input } from '@/shared/components/ui/input';
+import { Label } from '@/shared/components/ui/label';
 
 import { useDiceCommandInput } from './hooks/useDiceExpecter';
 
@@ -53,14 +54,9 @@ export const DiceCommandInput: FC = () => {
         <Checkbox
           id="autoRecalculation"
           checked={autoRecalculation}
-          onCheckedChange={(checked) => setAutoRecalculation(checked === true)}
+          onChange={(event) => setAutoRecalculation(event.target.checked)}
         />
-        <label
-          htmlFor="autoRecalculation"
-          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-        >
-          変更時に自動で再計算
-        </label>
+        <Label htmlFor="autoRecalculation">変更時に自動で再計算</Label>
       </div>
     </div>
   );

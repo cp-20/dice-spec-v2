@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import type { ComponentProps, FC } from 'react';
 import { twMerge } from 'tailwind-merge';
 
@@ -24,7 +23,7 @@ export const BottomNavigation: FC<ComponentProps<'nav'> & BottomNavigationProps>
           href={href}
           aria-label={label.join('')}
           aria-current={href === active ? 'page' : undefined}
-          className={clsx(
+          className={twMerge(
             'flex min-w-0 flex-col items-center gap-0.5 px-px py-1.5 transition-colors duration-100 active:duration-0 hover:bg-slate-50 active:bg-slate-100',
             href === active && 'bg-slate-100 hover:bg-slate-100',
           )}

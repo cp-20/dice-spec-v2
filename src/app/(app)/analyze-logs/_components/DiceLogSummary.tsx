@@ -8,7 +8,7 @@ import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { meAtom } from '@/features/account/firebase/accountStore';
 import { SKILL_SUMMARY_PREVIEW_COUNT_FREE, type MessageParserResult } from '@/features/log-analysis/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { Button } from '@/shared/components/ui/button';
+import { buttonClass } from '@/shared/components/ui/button';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { round } from '@/shared/lib/round';
 
@@ -143,25 +143,23 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
                       </span>
                     </p>
                   </div>
-                  <Button
-                    asChild
-                    variant="default"
-                    className="w-full border border-blue-400 bg-blue-100 text-blue-700 hover:border-blue-500 hover:bg-blue-200 hover:text-blue-800"
+                  <CustomLink
+                    href="/pricing"
+                    className={buttonClass({
+                      className:
+                        'w-full border border-blue-400 bg-blue-100 text-blue-700 hover:border-blue-500 hover:bg-blue-200 hover:text-blue-800',
+                    })}
+                    onClick={() =>
+                      sendGoogleAnalyticsEvent('select_promotion', {
+                        promotion_id: 'pro',
+                        creative_slot: 'skill_summary',
+                      })
+                    }
                   >
-                    <CustomLink
-                      href="/pricing"
-                      onClick={() =>
-                        sendGoogleAnalyticsEvent('select_promotion', {
-                          promotion_id: 'pro',
-                          creative_slot: 'skill_summary',
-                        })
-                      }
-                    >
-                      <IconSparkles className="size-4" aria-hidden="true" />
-                      <span>PROプランをはじめる</span>
-                      <IconChevronRight className="size-4" aria-hidden="true" />
-                    </CustomLink>
-                  </Button>
+                    <IconSparkles className="size-4" aria-hidden="true" />
+                    <span>PROプランをはじめる</span>
+                    <IconChevronRight className="size-4" aria-hidden="true" />
+                  </CustomLink>
                 </div>
               </div>
             )}

@@ -6,7 +6,7 @@ import { type FC, useRef, useTransition } from 'react';
 import { useMeStore } from '@/features/account/firebase/accountStore';
 import { formatDisplayName } from '@/features/user/displayName';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
-import { Button } from '@/shared/components/ui/button';
+import { Button, buttonClass } from '@/shared/components/ui/button';
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover';
 import { Skeleton } from '@/shared/components/ui/skeleton';
 import { toast } from '@/shared/components/ui/use-toast';
@@ -83,12 +83,14 @@ export const AuthenticatedUserMenu: FC<AuthenticatedUserMenuProps> = ({ email, s
           </div>
 
           <PopoverClose asChild>
-            <Button asChild variant="ghost" size="sm" className="w-full justify-start">
-              <CustomLink ref={profileLink} href="/profile">
-                <IconUser className="size-4" />
-                <span>プロフィール</span>
-              </CustomLink>
-            </Button>
+            <CustomLink
+              ref={profileLink}
+              href="/profile"
+              className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-full justify-start' })}
+            >
+              <IconUser className="size-4" />
+              <span>プロフィール</span>
+            </CustomLink>
           </PopoverClose>
 
           <Button

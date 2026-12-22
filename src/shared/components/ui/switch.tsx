@@ -1,26 +1,17 @@
-'use client';
-
-import * as SwitchPrimitives from '@radix-ui/react-switch';
-import * as React from 'react';
+import type { ComponentPropsWithRef, FC } from 'react';
 
 import { cn } from '@/shared/lib/shadcn-utils';
 
-const Switch: React.FC<React.ComponentPropsWithRef<typeof SwitchPrimitives.Root>> = ({ ref, className, ...props }) => (
-  <SwitchPrimitives.Root
+export const Switch: FC<Omit<ComponentPropsWithRef<'input'>, 'type' | 'role'>> = ({ className, ...props }) => (
+  <input
+    {...props}
+    type="checkbox"
+    // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- チェックボックスの状態はブラウザが伝える。aria-checkedの併用は禁止されている。
+    role="switch"
     className={cn(
-      'peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors ease-out-quint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input',
+      'h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-transparent bg-input transition-colors ease-out-quint checked:bg-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+      'before:block before:size-5 before:rounded-full before:bg-background before:shadow-lg before:ease-out-quint checked:before:translate-x-5 motion-safe:before:transition-transform forced-colors:before:bg-[CanvasText]',
       className,
     )}
-    {...props}
-    ref={ref}
-  >
-    <SwitchPrimitives.Thumb
-      className={cn(
-        'pointer-events-none block size-5 rounded-full bg-background shadow-lg ring-0 motion-safe:transition-transform ease-out-quint data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0',
-      )}
-    />
-  </SwitchPrimitives.Root>
+  />
 );
-Switch.displayName = SwitchPrimitives.Root.displayName;
-
-export { Switch };

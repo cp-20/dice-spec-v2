@@ -3,7 +3,6 @@
 import { type FC, useId } from 'react';
 
 import { Label } from '@/shared/components/ui/label';
-import { Slider } from '@/shared/components/ui/slider';
 import { Switch } from '@/shared/components/ui/switch';
 
 import { useAdvancedSettings } from './hooks/useAdvancedSettings';
@@ -20,7 +19,10 @@ export const AdvancedSettingsContent: FC = () => {
           <Switch
             id={helpId}
             checked={advancedSettings.showHelp}
-            onCheckedChange={(showHelp) => setAdvancedSettings((prev) => ({ ...prev, showHelp }))}
+            onChange={(event) => {
+              const showHelp = event.target.checked;
+              setAdvancedSettings((prev) => ({ ...prev, showHelp }));
+            }}
           />
           <Label htmlFor={helpId}>ヘルプを表示する</Label>
         </div>
@@ -28,22 +30,27 @@ export const AdvancedSettingsContent: FC = () => {
           <Switch
             id={soundId}
             checked={advancedSettings.playSound}
-            onCheckedChange={(playSound) => setAdvancedSettings((prev) => ({ ...prev, playSound }))}
+            onChange={(event) => {
+              const playSound = event.target.checked;
+              setAdvancedSettings((prev) => ({ ...prev, playSound }));
+            }}
           />
           <Label htmlFor={soundId}>サウンドを再生する</Label>
         </div>
       </div>
       <div className="space-y-2">
-        <p id={volumeId} className="text-sm font-medium">
-          音量
-        </p>
-        <Slider
-          aria-labelledby={volumeId}
+        <Label htmlFor={volumeId}>音量</Label>
+        <input
+          id={volumeId}
+          type="range"
           min={0}
           max={100}
-          step={1}
-          value={[advancedSettings.volume]}
-          onValueChange={([volume]) => setAdvancedSettings((prev) => ({ ...prev, volume }))}
+          className="block h-6 w-full cursor-pointer accent-primary"
+          value={advancedSettings.volume}
+          onChange={(event) => {
+            const volume = event.target.valueAsNumber;
+            setAdvancedSettings((prev) => ({ ...prev, volume }));
+          }}
         />
       </div>
     </div>

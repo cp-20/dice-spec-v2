@@ -26,7 +26,7 @@ export const LogTabSelect: FC = () => {
               <Checkbox
                 id={allId}
                 checked={allSelected}
-                onCheckedChange={(checked) => setAllTabsSelected(checked === true)}
+                onChange={(event) => setAllTabsSelected(event.target.checked)}
                 aria-label="すべて"
               />
               <span>すべて</span>
@@ -38,7 +38,7 @@ export const LogTabSelect: FC = () => {
               >
                 <Checkbox
                   checked={enabledTabs.includes(tab)}
-                  onCheckedChange={() => toggleTab(tab)}
+                  onChange={() => toggleTab(tab)}
                   aria-label={formatLogTabName(tab)}
                 />
                 <span className="wrap-anywhere">{formatLogTabName(tab)}</span>

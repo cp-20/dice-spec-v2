@@ -1,10 +1,10 @@
 'use client';
 
-import clsx from 'clsx';
 import { type FC, memo, useState, useTransition } from 'react';
 
 import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
 import { Button } from '@/shared/components/ui/button';
+import { cn } from '@/shared/lib/shadcn-utils';
 
 const PAGE_SIZE = 100;
 
@@ -58,5 +58,5 @@ const DiceLog = memo(function DiceLog({ log }: { log: LogResult }) {
       : log.evaluationStatus === 'failure'
         ? 'text-red-600'
         : 'text-slate-500';
-  return <div className={clsx('wrap-anywhere text-sm', color)}>{log.fullStr}</div>;
+  return <div className={cn('wrap-anywhere text-sm', color)}>{log.fullStr}</div>;
 });

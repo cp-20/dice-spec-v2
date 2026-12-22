@@ -1,7 +1,6 @@
 'use client';
 
-import { Slot } from '@radix-ui/react-slot';
-import { type ReactElement, useId } from 'react';
+import { cloneElement, type HTMLAttributes, type ReactElement, useId } from 'react';
 import {
   type Control,
   type ControllerRenderProps,
@@ -21,7 +20,7 @@ type FieldProps<T extends FieldValues, Name extends FieldPath<T>> = UseControlle
   descriptionPosition?: 'before' | 'after';
   errorMessage?: string;
   'aria-describedby'?: string;
-  render: (field: ControllerRenderProps<T, Name>) => ReactElement;
+  render: (field: ControllerRenderProps<T, Name>) => ReactElement<HTMLAttributes<HTMLElement>>;
 };
 
 export const FormField = <T extends FieldValues, Name extends FieldPath<T>>({
@@ -53,13 +52,11 @@ export const FormField = <T extends FieldValues, Name extends FieldPath<T>>({
         {label}
       </Label>
       {descriptionPosition === 'before' && hint}
-      <Slot
-        id={id}
-        aria-invalid={!!error}
-        aria-describedby={[external, descriptionId, messageId].filter(Boolean).join(' ') || undefined}
-      >
-        {render(field)}
-      </Slot>
+      {cloneElement(render(field), {
+        id,
+        'aria-invalid': !!error,
+        'aria-describedby': [external, descriptionId, messageId].filter(Boolean).join(' ') || undefined,
+      })}
       {descriptionPosition === 'after' && hint}
       {message && (
         <p id={messageId} role="alert" className="text-sm font-medium text-destructive">

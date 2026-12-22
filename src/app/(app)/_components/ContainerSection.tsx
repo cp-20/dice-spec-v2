@@ -1,5 +1,6 @@
-import clsx from 'clsx';
 import { type ComponentProps, type FC, type ReactNode, useId } from 'react';
+
+import { cn } from '@/shared/lib/shadcn-utils';
 
 type ContainerSectionProps = {
   label?: ReactNode;
@@ -17,7 +18,7 @@ export const ContainerSection: FC<ComponentProps<'section'> & ContainerSectionPr
   return (
     <section
       aria-labelledby={label ? labelId : undefined}
-      className={clsx('rounded-md border p-4', scrollable && 'max-h-40 overflow-y-auto pretty-scrollbar', className)}
+      className={cn('rounded-md border p-4', scrollable && 'max-h-40 overflow-y-auto pretty-scrollbar', className)}
       {...props}
     >
       {label && (

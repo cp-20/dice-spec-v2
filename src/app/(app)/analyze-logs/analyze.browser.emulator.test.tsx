@@ -52,7 +52,7 @@ const upload = async (...files: File[]) => {
   await screen.findByText(files[0].name);
 };
 const stat = (label: string) => screen.getByText(label, { selector: 'p' }).parentElement!.textContent;
-const checkbox = (name: string) => screen.getByRole('checkbox', { name });
+const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const select = (name: string) => screen.getByRole<HTMLButtonElement>('combobox', { name });
 const title = () => screen.getByLabelText<HTMLInputElement>('タイトル');
@@ -188,9 +188,9 @@ test('自動タイトルは最初のログから補完し、追加入力で編�
   expect(title().value).toBe('シナリオ');
   expect(select('公開範囲').textContent).toBe('非公開');
   const original = checkbox('ダイスログの原文を公開する');
-  expect(original.getAttribute('aria-checked')).toBe('true');
+  expect(original.checked).toBe(true);
   fireEvent.click(original);
-  expect(original.getAttribute('aria-checked')).toBe('false');
+  expect(original.checked).toBe(false);
   fireEvent.change(title(), { target: { value: '  ' } });
   expect(saving().disabled).toBe(true);
   fireEvent.change(title(), { target: { value: '入力済み' } });
