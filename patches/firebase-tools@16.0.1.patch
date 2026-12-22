@@ -1,0 +1,13 @@
+diff --git a/lib/emulator/storage/metadata.js b/lib/emulator/storage/metadata.js
+index 369dee17d87948f3ce50dbcb396bf2ff8ece2e2b..ef1a2675ed5c9fb28152f231e4604fdb0b09069e 100644
+--- a/lib/emulator/storage/metadata.js
++++ b/lib/emulator/storage/metadata.js
+@@ -98,7 +98,7 @@ class StoredFileMetadata {
+             contentDisposition: proposedMetadata.contentDisposition,
+             contentEncoding: proposedMetadata.contentEncoding,
+             contentType: proposedMetadata.contentType,
+-            metadata: proposedMetadata.customMetadata || {},
++            metadata: Object.keys(proposedMetadata.customMetadata || {}).length ? proposedMetadata.customMetadata : null,
+         };
+     }
+     setDownloadTokensFromCustomMetadata() {
