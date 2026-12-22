@@ -5,16 +5,18 @@ import { resolveExpression } from './resolveExpression';
 type Outcome = { key: bigint; value: number; probability: number };
 
 const statistics = (outcomes: Outcome[]) => {
-  const min = outcomes[0].value;
-  const max = outcomes[outcomes.length - 1].value;
+  const min = outcomes[0]!.value;
+  const max = outcomes.at(-1)!.value;
   // 両端を組にして中心からの差を足すと、対称な分布では正負の丸め誤差も打ち消せる。
   const center = min / 2 + max / 2;
   let offset = 0;
   let total = 0;
   const contribution = ({ value, probability }: Outcome) => (value - center) * probability;
   for (let i = 0, j = outcomes.length - 1; i <= j; i++, j--) {
-    offset += contribution(outcomes[i]) + (i === j ? 0 : contribution(outcomes[j]));
-    total += outcomes[i].probability + (i === j ? 0 : outcomes[j].probability);
+    const left = outcomes[i]!;
+    const right = outcomes[j]!;
+    offset += contribution(left) + (i === j ? 0 : contribution(right));
+    total += left.probability + (i === j ? 0 : right.probability);
   }
   const mean = center + offset / total;
   const variance = outcomes.reduce((sum, { value, probability }) => sum + (value - mean) ** 2 * probability, 0) / total;
@@ -23,8 +25,9 @@ const statistics = (outcomes: Outcome[]) => {
   const edge = (start: number, step: number) => {
     let probability = 0;
     for (let i = start; ; i += step) {
-      probability += outcomes[i].probability;
-      if (probability + Number.EPSILON >= 0.025) return outcomes[i].value;
+      const outcome = outcomes[i]!;
+      probability += outcome.probability;
+      if (probability + Number.EPSILON >= 0.025) return outcome.value;
     }
   };
   return {

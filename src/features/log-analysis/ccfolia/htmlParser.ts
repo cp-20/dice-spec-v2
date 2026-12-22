@@ -15,14 +15,10 @@ export const parseHtmlLog = (html: string): StructuredLog[] => {
   for (const br of doc.querySelectorAll('br')) br.replaceWith('\n');
 
   const logs = logElements.map((el) => {
-    const spanElements = Array.from(el.querySelectorAll<HTMLElement>(':scope > span'));
-    const textContents = spanElements.map((el) => el.textContent);
-    if (textContents.length < 3) {
-      throw new Error('Invalid log format');
-    }
-    const [tab, character] = textContents;
+    const [tab, character, ...rest] = Array.from(el.querySelectorAll(':scope > span'), (span) => span.textContent);
     // 秘匿ログには宛先のspanが挟まるため、本文は最後のspanから読む。
-    const message = textContents.at(-1)!;
+    const message = rest.at(-1);
+    if (tab === undefined || character === undefined || message === undefined) throw new Error('Invalid log format');
     const color = el.style.color || null;
 
     return { color, tab: canonicalLogTab(tab), character, message: message.trim() };

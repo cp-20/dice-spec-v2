@@ -56,7 +56,7 @@ export const updateProfile = async (firestore: Firestore, uid: string, changes: 
     // Rules はバージョンの競合より先に users と owner を照合する。両方に同じ値を書き、競合は再試行させる。
     const avatarUrl = owner.avatarUrl ?? (snapshot.get('avatarUrl') === null ? null : deleteField());
     transaction.update(userRef, { name: owner.name, avatarUrl, updatedAt: owner.updatedAt });
-    for (const analysis of first) transaction.update(analysis.ref, { owner });
+    for (const analysis of first!) transaction.update(analysis.ref, { owner });
     return { remaining, owner, previousAvatarUrl: me.avatarUrl };
   });
 

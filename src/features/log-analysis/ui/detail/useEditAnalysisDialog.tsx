@@ -46,7 +46,7 @@ export const useEditAnalysisDialog = (analysis: AnalysisDocument) => {
   const title = draft.title ?? analysis.title;
   const visibility = draft.visibilityLevel ?? analysis.visibilityLevel;
   const showRecordDetails = draft.showRecordDetails ?? analysis.showRecordDetails;
-  const analysisSessionDate = analysis.sessionDate.toDate().toISOString().split('T')[0];
+  const analysisSessionDate = analysis.sessionDate.toDate().toISOString().slice(0, 10);
   const sessionDate = draft.sessionDate ?? analysisSessionDate;
   const sessionDateValue = new Date(sessionDate);
   const validDate = !Number.isNaN(sessionDateValue.getTime());

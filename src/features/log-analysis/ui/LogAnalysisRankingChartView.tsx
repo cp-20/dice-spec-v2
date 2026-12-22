@@ -36,14 +36,7 @@ const scaleY = (y: number) => baselineY - (y / maxY) * (height - padding * 7);
 
 const curvePath = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${fixed(scaleX(x))} ${fixed(scaleY(pdf(x)))}`).join(' ');
 
-const makeAreaPath = (segment: number[]) => {
-  const top = segment.map((x) => `${fixed(scaleX(x))},${fixed(scaleY(pdf(x)))}`).join(' ');
-  const last = segment[segment.length - 1];
-  const first = segment[0];
-  return `M ${top} L ${fixed(scaleX(last))},${fixed(baselineY)} L ${fixed(scaleX(first))},${fixed(baselineY)} Z`;
-};
-
-const areaAll = makeAreaPath(xs);
+const areaPath = `${curvePath} L ${fixed(scaleX(domainMax))} ${fixed(baselineY)} L ${fixed(scaleX(domainMin))} ${fixed(baselineY)} Z`;
 
 export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> = ({ score, className }) => {
   const clipId = useId();
@@ -62,7 +55,7 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
       >
         <defs>
           <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
-            <path d={areaAll} />
+            <path d={areaPath} />
           </clipPath>
         </defs>
 

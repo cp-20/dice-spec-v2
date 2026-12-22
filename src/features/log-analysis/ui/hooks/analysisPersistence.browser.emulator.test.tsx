@@ -60,7 +60,7 @@ test('原文を閉じた公開解析では、第三者は各出目の集計用�
     showRecordDetails: 'false',
   });
   const records = await downloadAnalysisRecordsFromStorage(getFirebaseStorage(), uid, id);
-  expect(records.characterRecords[0].records.map(({ fullStr }) => fullStr)).toEqual(
+  expect(records.characterRecords[0]!.records.map(({ fullStr }) => fullStr)).toEqual(
     messages.map((message) => '[メイン] ' + message),
   );
   await act(async () => {
@@ -70,7 +70,7 @@ test('原文を閉じた公開解析では、第三者は各出目の集計用�
   // oxlint-disable-next-line dice/read-saved -- 第三者の権限で読める内容を確かめる。
   const publicDoc = (await getDocFromServer(doc(getFirebaseFirestore(), 'analyses', id))).data();
   const parsed = parseAnalysisDocument(publicDoc);
-  expect(parsed?.characterResults[0].summaryRecords).toMatchObject([
+  expect(parsed?.characterResults[0]!.summaryRecords).toMatchObject([
     { results: [45], evaluationStatus: 'success', skillName: '聞き耳', target: 60 },
     { results: [95], evaluationStatus: 'failure', skillName: '目星', target: 30 },
   ]);
@@ -252,7 +252,7 @@ test('本体の保存と原文の後片付けがともに失敗した場合、�
   expect(await count()).toBe(3);
   const paths = await firebase.storagePaths(prefix);
   expect(paths).toHaveLength(1);
-  const id = paths[0].split('/').at(-1)!;
+  const id = paths[0]!.split('/').at(-1)!;
   expect(id).toMatch(/^[a-zA-Z0-9]{20}$/);
   expect(await firebase.exists('analyses/' + id)).toBe(false);
   const storage = getFirebaseStorage();
@@ -260,7 +260,7 @@ test('本体の保存と原文の後片付けがともに失敗した場合、�
   await act(async () => signOutWithGuard(getFirebaseAuth()));
   await expect(listAll(ref(storage, prefix))).rejects.toMatchObject({ code: 'storage/unauthorized' });
   const original = await downloadAnalysisRecordsFromStorage(storage, owner, id);
-  expect(original.characterRecords[0].records[0].fullStr).toContain(messages[0]);
+  expect(original.characterRecords[0]!.records[0]!.fullStr).toContain(messages[0]);
 });
 
 test('本体削除後にファイルの削除だけが失敗しても件数と本体は確定し、原文・画像は非公開のままになる', async () => {

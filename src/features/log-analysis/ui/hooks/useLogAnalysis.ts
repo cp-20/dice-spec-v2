@@ -100,7 +100,7 @@ const logAnalysisResultAtom = withAtomEffect(analyzedResultAtom, (get, set) => {
     results: [allResult],
   } = result;
 
-  const { average, deviationScore, successRate, diceRollCount } = allResult.summary;
+  const { average, deviationScore, successRate, diceRollCount } = allResult!.summary;
   sendGoogleAnalyticsEvent('analyzeLogs', [
     system,
     `${round(average, 3)}`,

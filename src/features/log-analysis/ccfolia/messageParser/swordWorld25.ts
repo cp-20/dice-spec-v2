@@ -10,7 +10,7 @@ const parseDicePairs = (segment: string, expectedGroups: number): number[] | nul
   for (const [, sum, dice] of segment.matchAll(/(\d+)((?:\[[1-6],[1-6]\])+)/gu)) {
     groups++;
     let total = 0;
-    for (const [, a, b] of dice.matchAll(/\[(\d),(\d)\]/gu)) {
+    for (const [, a, b] of dice!.matchAll(/\[(\d),(\d)\]/gu)) {
       const value = Number(a) + Number(b);
       pairs.push(value);
       total += value;
@@ -34,17 +34,15 @@ const parseRatingDicePairs = (segment: string): number[] | null => {
 
 const parseTarget = (commandSegment: string) => {
   const match = commandSegment.match(/(?:>=|<=|<>|>|<|=)(-?\d+)\)\s*$/u);
-  return match === null ? undefined : Number.parseInt(match[1], 10);
+  return match === null ? undefined : Number.parseInt(match[1]!, 10);
 };
 
 const parseRatingMessage: SystemMessageParser = (message) => {
   const segments = message.split(/\s*＞\s*/u);
   const commandSegmentIndex = segments.findIndex((segment) => segment.includes('KeyNo.'));
-  if (commandSegmentIndex === -1) return null;
-
   const commandSegment = segments[commandSegmentIndex];
   const resultSegment = segments[commandSegmentIndex + 1];
-  if (resultSegment === undefined || !resultSegment.startsWith('2D:[')) return null;
+  if (commandSegment === undefined || !resultSegment?.startsWith('2D:[')) return null;
 
   const results = parseRatingDicePairs(resultSegment);
   if (!results) return null;
@@ -64,11 +62,9 @@ const parseRatingMessage: SystemMessageParser = (message) => {
 const parseCheckMessage: SystemMessageParser = (message) => {
   const segments = message.split(/\s*＞\s*/u);
   const commandSegmentIndex = segments.findIndex((segment) => segment.includes('(2D6'));
-  if (commandSegmentIndex === -1) return null;
-
   const commandSegment = segments[commandSegmentIndex];
   const resultSegment = segments[commandSegmentIndex + 1];
-  if (resultSegment === undefined) return null;
+  if (commandSegment === undefined || resultSegment === undefined) return null;
 
   const expression = commandSegment.slice(commandSegment.indexOf('(2D6'));
   const dice = Array.from(expression.matchAll(/\d+D\d+/gu));
@@ -77,7 +73,7 @@ const parseCheckMessage: SystemMessageParser = (message) => {
   const results = parseDicePairs(resultSegment, dice.length);
   if (!results) return null;
   const [, , total, evaluation = ''] = segments.slice(commandSegmentIndex);
-  if (!/^-?\d+(?:\.\d+)?$/u.test(total)) return null;
+  if (total === undefined || !/^-?\d+(?:\.\d+)?$/u.test(total)) return null;
   const target = parseTarget(commandSegment);
   if (target !== undefined && !evaluation) return null;
   if (evaluation && !swordWorld25SystemStats.evaluations.some((entry) => entry.label === evaluation)) return null;

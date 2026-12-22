@@ -28,11 +28,10 @@ describe('systemSpecificExpecter', () => {
   });
 
   test('新クトゥルフ神話TRPGの対抗ロールで勝敗と引き分けを計算する', () => {
-    const result = calculateCthulhu7thOpposedRoll(60, 50, 0, 0);
+    const { win, draw, lose } = calculateCthulhu7thOpposedRoll(60, 50, 0, 0);
 
-    expect(sum(result.rows.map((row) => row.probability))).toBeCloseTo(1, 8);
-    expect(result.rows.map((row) => row.label)).toEqual(['能動側の勝利', '引き分け', '受動側の勝利']);
-    expect(result.chance).toBeGreaterThan(0.5);
+    expect(win + draw + lose).toBeCloseTo(1, 8);
+    expect(win).toBeGreaterThan(0.5);
   });
 
   test('エモクロアTRPGの成功度分布を計算する', () => {

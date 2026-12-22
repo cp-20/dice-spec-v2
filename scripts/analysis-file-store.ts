@@ -54,7 +54,7 @@ const connection = (target: Options['target']) => {
   const targets = JSON.parse(readFileSync(new URL('../firebase/.firebaserc', import.meta.url), 'utf8')).targets;
   const projects = Object.keys(targets);
   if (projects.length !== 1) throw new Error('Firebase の対象プロジェクトを一意に決定できません');
-  const project = projects[0];
+  const project = projects[0]!;
   const config = target === 'dev' ? development : production;
   const database = config.firestore.database;
   const buckets = targets[project].storage[config.storage.target];

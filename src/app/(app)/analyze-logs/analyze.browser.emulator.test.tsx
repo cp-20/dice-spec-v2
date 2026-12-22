@@ -33,7 +33,7 @@ const file = (name = 'シナリオ.html', tab = 'main', character = '探索者',
         ']</span><span>' +
         character +
         '</span> :<span>' +
-        messages[index].replaceAll('<', '&lt;') +
+        messages[index]!.replaceAll('<', '&lt;') +
         '</span></p></body></html>',
     ],
     name,
@@ -49,7 +49,7 @@ const upload = async (...files: File[]) => {
   const uploader = input();
   uploader.files = transfer(...files).files;
   fireEvent.change(uploader);
-  await screen.findByText(files[0].name);
+  await screen.findByText(files[0]!.name);
 };
 const stat = (label: string) => screen.getByText(label, { selector: 'p' }).parentElement!.textContent;
 const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
@@ -381,14 +381,14 @@ test('未ログインの共有画像が1MiB以上なら投稿を開かず、容�
   await signOutWithGuard(getFirebaseAuth());
   await commands.blockSocialNavigation();
   window.dataLayer = [];
-  const [analysis] = analyzeCcfoliaLog('SwordWorld2.5', [
+  const analysis = analyzeCcfoliaLog('SwordWorld2.5', [
     {
       tab: '[main]',
       character: '剣士',
       color: null,
       message: 'K20+3 KeyNo.20c[10]+3 ＞ 2D:[6,4 1,4]=10,5 ＞ 8,3+3 ＞ 1回転 ＞ 14',
     },
-  ]);
+  ])[0]!;
   const { result } = renderHook(() => ({ ...useShareAnalysisResultImage(), notice: useToast() }));
   const shareEvents = () =>
     window.dataLayer.map((data) => Array.from(data as IArguments)[1]).filter((name) => name.startsWith('shareImage'));

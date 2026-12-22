@@ -51,7 +51,7 @@ test('Googleのスクリプトの取得に失敗しても認証画面を閉じ�
     expect(auth.currentUser?.email).toBe(email);
     expect(login.disabled).toBe(false);
   });
-  expect(auth.currentUser?.providerData[0].providerId).toBe('google.com');
+  expect(auth.currentUser?.providerData[0]!.providerId).toBe('google.com');
   expect(auth.currentUser?.displayName).toBe('探索者');
   expect(events().slice(1)).toEqual([['event', 'login', { method: 'Google' }]]);
 });

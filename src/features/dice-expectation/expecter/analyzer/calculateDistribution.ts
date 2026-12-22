@@ -33,8 +33,8 @@ export const calculateDiceDistribution = (expression: DiceGroup): Map<bigint, nu
     const last = (i + 1) * (faces - 1);
     let sum = 0;
     for (let j = 0; j <= last / 2; j++) {
-      sum += previous[j];
-      if (j >= faces) sum -= previous[j - faces];
+      sum += previous[j]!;
+      if (j >= faces) sum -= previous[j - faces]!;
       current[j] = current[last - j] = sum / faces;
     }
     [previous, current] = [current, previous];
@@ -44,7 +44,7 @@ export const calculateDiceDistribution = (expression: DiceGroup): Map<bigint, nu
   const min = num - negativeCount * (faces + 1);
   const result = new Map<bigint, number>();
   for (let i = 0; i < size; i++) {
-    result.set(BigInt(min + i), previous[i]);
+    result.set(BigInt(min + i), previous[i]!);
   }
   return result;
 };

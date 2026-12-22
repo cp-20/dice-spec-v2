@@ -13,7 +13,7 @@ const repeatRuns = stress ? 500 : 16;
 
 const number = (min: number, max: number) => fc.integer({ min, max });
 const bonus = (n: number) => (n > 0 ? `+${n}` : n < 0 ? String(n) : '');
-const pairs = (dice: number[]) => Array.from({ length: dice.length / 2 }, (_, i) => dice[i * 2] + dice[i * 2 + 1]);
+const pairs = (dice: number[]) => Array.from({ length: dice.length / 2 }, (_, i) => dice[i * 2]! + dice[i * 2 + 1]!);
 type Spec = {
   system: System;
   engine: string;
@@ -37,7 +37,7 @@ const specs: Spec[] = [
     commands: fc
       .tuple(number(-2, 2), number(1, 100))
       .map(([modifier, target]) => ({ command: `CC(${modifier})<=${target}`, target })),
-    results: (dice) => [(dice[0] % 10) * 10 + (dice.at(-1)! % 10) || 100],
+    results: (dice) => [(dice[0]! % 10) * 10 + (dice.at(-1)! % 10) || 100],
   },
   {
     system: 'emoklore',
@@ -146,12 +146,12 @@ test(`繰り返し判定は本物の出力を出目順に復元し、混在す�
       );
       const values = rands.map(([value]) => value);
       expect(
-        group.results.map((roll) => roll.results[0]),
+        group!.results.map((roll) => roll.results[0]),
         text,
       ).toEqual(values);
-      expect(group.summary.diceRollCount).toBe(count);
-      expect(group.summary.average).toBe(values.reduce((a, b) => a + b, 0) / count);
-      expect(participant.summary).toEqual(group.summary);
+      expect(group!.summary.diceRollCount).toBe(count);
+      expect(group!.summary.average).toBe(values.reduce((a, b) => a + b, 0) / count);
+      expect(participant!.summary).toEqual(group!.summary);
     }),
     { numRuns: repeatRuns, endOnFailure: true },
   );

@@ -12,7 +12,7 @@ test('第三者は公開または限定公開かつ原文公開を有効にし�
 });
 
 test('公開設定やタイトルが変わらないときは、前回の保存で失敗したファイルだけを更新する', () => {
-  const settings = { ...states[0], title: '卓' };
+  const settings = { ...states[0]!, title: '卓' };
   for (const records of [[], ['records'], ['missingRecords']] as const) {
     for (const image of [[], ['image']] as const) {
       expect(analysisFilesToSync(settings, settings, [...records, ...image])).toEqual({

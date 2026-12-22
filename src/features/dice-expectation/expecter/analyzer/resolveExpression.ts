@@ -46,5 +46,5 @@ export const resolveExpression = (expression: Expression): RationalDistribution 
       values.push({ denominator: BigInt(1), numerators: new Map([[node.value, 1]]) });
     }
   }
-  return distribution(values[0]);
+  return distribution(values[0]!);
 };

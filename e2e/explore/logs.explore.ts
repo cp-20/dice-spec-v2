@@ -36,7 +36,7 @@ test('ログ追加、全解除、タブとキャラの選択後も対象者・�
           const messages = log.messages.flatMap((message, index) =>
             Array.from({ length: index ? sample.second : sample.first }, () => ({
               ...message,
-              createdAt: message.createdAt + ++rolls[index],
+              createdAt: message.createdAt + ++rolls[index]!,
             })),
           );
           const name = 'セッション' + i + '.json';
@@ -50,7 +50,7 @@ test('ログ追加、全解除、タブとキャラの選択後も対象者・�
         } else if (action === 'キャラ' && enabled.some(Boolean)) {
           person = enabled[sample.person] ? sample.person : 1 - sample.person;
           await activate(character);
-          await activate(page.getByRole('option', { name: log.messages[person].name, exact: true }));
+          await activate(page.getByRole('option', { name: log.messages[person]!.name, exact: true }));
         } else if (action === 'すべて' || action === 'キャラ') {
           await activate(checkbox('すべて'));
           enabled.fill(!enabled.every(Boolean));
@@ -60,14 +60,16 @@ test('ログ追加、全解除、タブとキャラの選択後も対象者・�
           enabled[index] = !enabled[index];
         }
         if (person !== null && !enabled[person]) person = null;
-        const [success, failure] = rolls.map((n, j) => (enabled[j] && (person === null || person === j) ? n : 0));
+        const [success = 0, failure = 0] = rolls.map((n, j) =>
+          enabled[j] && (person === null || person === j) ? n : 0,
+        );
         const count = success + failure;
         await expect(checkbox('すべて')).toBeChecked({ checked: enabled.every(Boolean) });
         for (const [j, tab] of tabs.entries()) await expect(checkbox(tab)).toBeChecked({ checked: enabled[j] });
         await expect(character).toBeEnabled({ enabled: count > 0 });
         if (count) {
           await expect(share).toBeEnabled();
-          await expect(character).toContainText(person === null ? '[ALL]' : log.messages[person].name);
+          await expect(character).toContainText(person === null ? '[ALL]' : log.messages[person]!.name);
           await expect(stat('ダイスを振った回数')).toHaveText('ダイスを振った回数' + count + '回');
           const average = Math.round(((20 * success + 60 * failure) * 100) / count) / 100;
           await expect(stat('平均')).toHaveText('平均' + average);

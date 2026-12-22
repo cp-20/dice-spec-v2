@@ -12,14 +12,14 @@ export const CoC7thParser: SystemMessageParser = (message) => {
 
   const [, target, bonusDice, rolls, applied, evaluation] = match;
   const bonus = Number(bonusDice);
-  const candidates = parseDiceList(rolls, Math.abs(bonus) + 1, 100);
-  if (!candidates || candidates.some((value) => value % 10 !== candidates[0] % 10)) return null;
-  const selected = candidates.reduce((best, value) => (bonus < 0 ? Math.max(best, value) : Math.min(best, value)));
+  const [first, ...rest] = parseDiceList(rolls!, Math.abs(bonus) + 1, 100) ?? [];
+  if (first === undefined || rest.some((value) => value % 10 !== first % 10)) return null;
+  const selected = rest.reduce((best, value) => (bonus < 0 ? Math.max(best, value) : Math.min(best, value)), first);
   if (selected !== Number(applied)) return null;
 
   return {
-    evaluation,
-    results: [candidates[0]],
+    evaluation: evaluation!,
+    results: [first],
     target: Number(target),
     skillName: extractSkillNameFromMessage(normalizedMessage),
   };

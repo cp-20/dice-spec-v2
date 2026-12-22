@@ -24,7 +24,7 @@ test('認証ヘッダーのないリクエストは、署名で検証するWebho
   const routes = new Set(stripeApp.routes.map(({ method, path }) => `${method} ${path}`));
   expect(routes.delete('POST /api/stripe/webhook')).toBe(true);
   for (const route of routes) {
-    const [method, path] = route.split(' ');
+    const [method, path] = route.split(' ') as [string, string];
     // Next.js の経路は POST しか公開していないため、アプリへ直接送ってほかのメソッドも確かめる。
     const response = await billing.inRequestScope(() => stripeApp.request(path, { method }));
     expect([route, response.status, await response.json()]).toEqual([route, 401, { error: 'Unauthorized' }]);
@@ -147,7 +147,7 @@ test('サインイン後の顧客登録より先に年払いを申し込むと�
   const { sessionId } = await createCheckoutSession({ interval: 'yearly' });
   const [customer] = billing.customers.values();
   expect(customer).toMatchObject({ email, metadata: { userId: user.uid } });
-  const customerId = customer.id;
+  const customerId = customer!.id;
   expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
   expect(await readUser()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
   expect(await createCustomer()).toEqual({ customerId });

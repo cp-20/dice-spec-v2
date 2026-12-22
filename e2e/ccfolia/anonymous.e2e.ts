@@ -50,8 +50,8 @@ test('狭い画面でも色見本の左右をそろえ、カラーコードの�
 
   const swatches = page.getByRole('button', { name: /^チャットカラーに#/ });
   const margins = await swatches.evaluateAll((buttons) => {
-    const bounds = buttons[0].parentElement!.getBoundingClientRect();
-    const first = buttons[0].getBoundingClientRect();
+    const bounds = buttons[0]!.parentElement!.getBoundingClientRect();
+    const first = buttons[0]!.getBoundingClientRect();
     const row = buttons.map((button) => button.getBoundingClientRect()).filter((rect) => rect.top === first.top);
     return { left: first.left - bounds.left, right: bounds.right - row.at(-1)!.right };
   });

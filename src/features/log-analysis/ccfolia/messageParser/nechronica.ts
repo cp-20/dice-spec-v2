@@ -12,11 +12,11 @@ export const nechronicaParser: SystemMessageParser = (message) => {
   if (match === null) return null;
 
   const [, count, rolls, modifiedRolls, evaluation] = match;
-  const results = parseDiceList(rolls, Number(count || 1), 10);
-  if (!results || modifiedRolls.split(/[,、]/u).length !== results.length) return null;
+  const results = parseDiceList(rolls!, Number(count || 1), 10);
+  if (!results || modifiedRolls!.split(/[,、]/u).length !== results.length) return null;
 
   return {
-    evaluation,
+    evaluation: evaluation!,
     results,
     target: 6,
     skillName: extractSkillNameFromMessage(normalizedMessage),

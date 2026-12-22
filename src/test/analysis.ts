@@ -4,6 +4,7 @@ import * as v from 'valibot';
 import { toPublicUser, userDocumentSchema } from '@/features/account/schema';
 import { analyzeCcfoliaLog } from '@/features/log-analysis/ccfolia';
 import type { SaveAnalysisPayload } from '@/features/log-analysis/firebase/mutations';
+import type { DiceResultForCharacter } from '@/features/log-analysis/model';
 
 import type { setupFirebaseIntegration } from './firebase';
 
@@ -16,11 +17,11 @@ export const analysisResults = () =>
     'CoC7th',
     messages.map((message, index) => ({
       tab: '[main]',
-      character: ['探索者', '相棒'][index],
+      character: ['探索者', '相棒'][index]!,
       message,
       color: null,
     })),
-  );
+  ) as [all: DiceResultForCharacter, explorer: DiceResultForCharacter, partner: DiceResultForCharacter];
 
 export const analysisPayload = async ({
   uid,

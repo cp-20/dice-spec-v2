@@ -11,22 +11,20 @@ export const calculateEmokloreSuccessDistribution = (dice: number, target: numbe
   for (let die = 0; die < diceCount; die++) {
     // 先頭がその時点での最小成功数。ダイス1個につき最小が1下がり、最大が2上がる。
     const next = Array<number>(counts.length + 3).fill(0);
-    for (let i = 0; i < counts.length; i++) {
-      for (let j = 0; j < faces.length; j++) {
-        next[i + j] += counts[i] * faces[j];
-      }
+    for (const [i, count] of counts.entries()) {
+      for (const [j, ways] of faces.entries()) next[i + j]! += count * ways;
     }
     counts = next;
   }
 
   const levels = Array<number>(labels.length).fill(0);
-  for (let i = 0; i < counts.length; i++) {
+  for (const [i, count] of counts.entries()) {
     const score = i - diceCount;
-    levels[clamp(score + 1, 0, levels.length - 1)] += counts[i];
+    levels[clamp(score + 1, 0, levels.length - 1)]! += count;
   }
   const total = 10 ** diceCount;
   return {
-    rows: labels.map((label, level) => ({ label, probability: levels[level] / total })),
+    rows: labels.map((label, level) => ({ label, probability: levels[level]! / total })),
     chance: levels.slice(2).reduce((sum, count) => sum + count, 0) / total,
     mean: (diceCount * (normalSuccess + 1)) / 10,
     range: { min: -diceCount, max: 2 * diceCount },

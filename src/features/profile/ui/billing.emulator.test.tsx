@@ -165,7 +165,7 @@ test('未決済ならPRO反映後も確定せず、再確認後に全額割引�
   session.amount_total = 0;
   fireEvent.click(button(/再確認/));
   await screen.findByText('PROプランへの登録が完了しました');
-  expect(purchases()[0][2]).toMatchObject({ value: 0, items: [{ item_id: 'pro_yearly', price: 0 }] });
+  expect(purchases()[0]![2]).toMatchObject({ value: 0, items: [{ item_id: 'pro_yearly', price: 0 }] });
 });
 
 test('購入計測のキューに書き込めなくても契約完了を表示し、再表示時に確認し直して一度だけ計測する', async () => {

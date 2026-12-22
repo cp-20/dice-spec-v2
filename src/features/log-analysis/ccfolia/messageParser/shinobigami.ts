@@ -15,8 +15,8 @@ export const shinobigamiParser: SystemMessageParser = (message) => {
   const [, countText, targetText, pool, sum, chosen, label] = match;
   if (targetText !== undefined && !label) return null;
   const count = Number(countText || 2);
-  const pair = parseDiceList(chosen, 2, 6);
-  if (!pair || pair[0] + pair[1] !== Number(sum)) return null;
+  const pair = parseDiceList(chosen!, 2, 6);
+  if (!pair || pair[0]! + pair[1]! !== Number(sum)) return null;
   if (pool !== undefined) {
     const all = parseDiceList(pool, count, 6);
     if (!all || count < 3) return null;

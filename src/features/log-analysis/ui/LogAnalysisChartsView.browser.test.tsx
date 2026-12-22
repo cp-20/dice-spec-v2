@@ -9,14 +9,14 @@ import { LogAnalysisChartsView } from './LogAnalysisChartsView';
 
 afterEach(cleanup);
 test('出目区間の回数と評価の回数をそれぞれ対応する棒で確認できる', async () => {
-  const [{ results }] = analyzeCcfoliaLog('CoC7th', parseHtmlLog(html));
+  const { results } = analyzeCcfoliaLog('CoC7th', parseHtmlLog(html))[0]!;
   render(<LogAnalysisChartsView records={results} system="CoC7th" />);
   for (const [name, index, text] of [
     ['出目の分布', 1, '出目 11-20'],
     ['判定結果の内訳', 4, 'ハード成功'],
   ] as const) {
     const chart = await screen.findByRole('img', { name });
-    const bar = () => chart.querySelectorAll('rect[fill="rgba(100, 116, 139, 0.5)"]')[index];
+    const bar = () => chart.querySelectorAll('rect[fill="rgba(100, 116, 139, 0.5)"]')[index]!;
     await waitFor(() => {
       expect(bar().getBoundingClientRect().width).toBeGreaterThan(2);
       expect(bar().getBoundingClientRect().height).toBeGreaterThan(2);
@@ -34,12 +34,12 @@ test('出目区間の回数と評価の回数をそれぞれ対応する棒で�
 });
 
 test('判定結果の横棒は回数にかかわらず上から順に移動でき、絞り込み直後も現在の回数を表示する', async () => {
-  const [{ results }] = analyzeCcfoliaLog('CoC7th', parseHtmlLog(html));
+  const { results } = analyzeCcfoliaLog('CoC7th', parseHtmlLog(html))[0]!;
   const { rerender } = render(<LogAnalysisChartsView records={results} system="CoC7th" />);
   const chart = await screen.findByRole('img', { name: '判定結果の内訳' });
   await waitFor(() =>
     expect(
-      chart.querySelectorAll('rect[fill="rgba(100, 116, 139, 0.5)"]')[1].getBoundingClientRect().width,
+      chart.querySelectorAll('rect[fill="rgba(100, 116, 139, 0.5)"]')[1]!.getBoundingClientRect().width,
     ).toBeGreaterThan(2),
   );
   const labels = ['ファンブル', '失敗', 'レギュラー成功', '成功', 'ハード成功', 'イクストリーム成功', 'クリティカル'];
@@ -62,7 +62,7 @@ test('保存済みの未知の評価名は判定結果のグラフに混ぜず�
   const chart = await screen.findByRole('img', { name: '出目の分布' });
   await waitFor(() =>
     expect(
-      chart.querySelectorAll('rect[fill="rgba(100, 116, 139, 0.5)"]')[4].getBoundingClientRect().height,
+      chart.querySelectorAll('rect[fill="rgba(100, 116, 139, 0.5)"]')[4]!.getBoundingClientRect().height,
     ).toBeGreaterThan(1),
   );
 });

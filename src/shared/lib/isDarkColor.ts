@@ -16,5 +16,5 @@ const hexToRgb = (hex: string): [number, number, number] => {
     throw new Error(`Invalid hex value: ${hex}`);
   }
 
-  return [Number.parseInt(rgb[1], 16), Number.parseInt(rgb[2], 16), Number.parseInt(rgb[3], 16)];
+  return [Number.parseInt(rgb[1]!, 16), Number.parseInt(rgb[2]!, 16), Number.parseInt(rgb[3]!, 16)];
 };

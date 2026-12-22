@@ -21,7 +21,7 @@ const item = (id: string, time: number, score: number, overrides: Record<string,
     primaryDeviationScore: score,
     ...overrides,
   });
-  data.characterResults[0].summary.deviationScore = score;
+  data.characterResults[0]!.summary.deviationScore = score;
   return { path: 'analyses/' + id, data };
 };
 const params: PublicAnalysesQueryParams = { systemId: ALL_SYSTEM_ID, sortBy: 'newest', pageSize: 2 };

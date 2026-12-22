@@ -87,7 +87,7 @@ test('確率の説明は別の出目へのタップで切り替わり、同じ�
   );
   const box = (await chart.boundingBox())!;
   const tapAt = (value: number, offset = 0) =>
-    page.touchscreen.tap(centers[value - 2].x + offset, box.y + box.height / 2);
+    page.touchscreen.tap(centers[value - 2]!.x + offset, box.y + box.height / 2);
   const tip = page.locator('.ts-chart-tooltip');
   await tapAt(3);
   await expect(tip).toBeVisible();
@@ -108,7 +108,7 @@ test('確率の説明は別の出目へのタップで切り替わり、同じ�
   await expect(tip).toContainText('出目 3');
   await page.keyboard.press('ArrowLeft');
   await expect(tip).toContainText('出目 2');
-  await page.touchscreen.tap(centers[0].x, centers[0].y);
+  await page.touchscreen.tap(centers[0]!.x, centers[0]!.y);
   await expect(tip).toBeHidden();
   await chart.press('Home');
   await expect(tip).toContainText('出目 2');

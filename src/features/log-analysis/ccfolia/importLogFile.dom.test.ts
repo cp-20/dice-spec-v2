@@ -23,24 +23,24 @@ for (const [name, content] of [
   ['old.html', oldHtml],
   ['new.html', newHtml],
   ['new.json', json],
-]) {
+] as const) {
   test(`${name}から同じ判定・技能・集計結果を取得する`, async () => {
     const { logs } = await importLogFile(new File([content], name));
     expect(detectSystem(logs)).toBe('CoC7th');
-    const [all] = analyzeCcfoliaLog('CoC7th', logs);
+    const all = analyzeCcfoliaLog('CoC7th', logs)[0]!;
     expect(all.summary.diceRollCount).toBe(2);
     expect(all.summary.successRate).toBe(50);
     expect(all.results.map((r) => r.skillName)).toEqual(['聞き耳', '図書館']);
-    expect(analyzeCcfoliaLog('CoC7th', logs, ['[info]'])[0].summary.diceRollCount).toBe(1);
+    expect(analyzeCcfoliaLog('CoC7th', logs, ['[info]'])[0]!.summary.diceRollCount).toBe(1);
     expect(logs).toHaveLength(2);
-    expect(logs[0].message).not.toContain('編集済');
+    expect(logs[0]!.message).not.toContain('編集済');
   });
 }
 
 test('HTML ZIPは全タブの分割ファイルだけを読み込む', async () => {
   const doc = new DOMParser().parseFromString(newHtml, 'text/html');
   const channelHtml = (index: number) =>
-    `<main class="message-list"><h1 class="log-title">卓 [タブ]</h1>${doc.querySelectorAll('article')[index].outerHTML}</main>`;
+    `<main class="message-list"><h1 class="log-title">卓 [タブ]</h1>${doc.querySelectorAll('article')[index]!.outerHTML}</main>`;
   const result = await importLogFile(
     archive({
       '卓[すべて]_1.html': channelHtml(0),
@@ -85,7 +85,8 @@ test('分割JSON ZIPと旧HTML ZIPを読み込む', async () => {
 
 test('新HTMLとJSONの重複を除き、同一ファイル内の繰り返しと異なる日時の同じ出目を残す', () => {
   const logs = parseJsonLog(json);
-  const repeated = [logs[0], logs[0], { ...logs[0], createdAt: logs[0].createdAt! + 1 }];
+  const log = logs[0]!;
+  const repeated = [log, log, { ...log, createdAt: log.createdAt! + 1 }];
   expect(mergeStructuredLogs([parseHtmlLog(newHtml), logs])).toMatchObject({ logs, duplicateCount: 2 });
   expect(mergeStructuredLogs([repeated])).toEqual({ logs: repeated, duplicateCount: 0 });
   const merged = mergeStructuredLogs([repeated, repeated]);
@@ -123,9 +124,9 @@ test('JSONの秒タイムスタンプ、通常発言、シークレット連続�
       ],
     }),
   );
-  expect(logs[0].createdAt).toBe(1788754800000);
+  expect(logs[0]!.createdAt).toBe(1788754800000);
   expect(detectSystem(logs)).toBe('CoC7th');
-  expect(analyzeCcfoliaLog('CoC7th', logs)[0].summary.diceRollCount).toBe(2);
+  expect(analyzeCcfoliaLog('CoC7th', logs)[0]!.summary.diceRollCount).toBe(2);
 });
 
 for (const [file, code] of [
@@ -179,9 +180,9 @@ test('空の発言者名と独自タブ名の欠落は代替名で補い、独�
   expect(
     parseHtmlLog(
       '<main class="message-list"><article class="message system" data-channel="独自ID"><div class="message-text">変更</div></article></main>',
-    )[0].tab,
+    )[0]!.tab,
   ).toBe('[独自ID]');
-  expect(parseHtmlLog('<p><span>[constructor]</span><span>人</span><span>本文</span></p>')[0].tab).toBe(
+  expect(parseHtmlLog('<p><span>[constructor]</span><span>人</span><span>本文</span></p>')[0]!.tab).toBe(
     '[constructor]',
   );
 });

@@ -18,7 +18,7 @@ const systems = [
 ];
 
 export const SystemSpecificExpectations: FC = () => {
-  const [opened, setOpened] = useState([systems[0].id]);
+  const [opened, setOpened] = useState([systems[0]!.id]);
   const select = (id: string) => {
     setOpened((previous) => [id, ...previous.filter((item) => item !== id)]);
     sendGoogleAnalyticsEvent('select_probability_system', { game_system: id });

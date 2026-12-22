@@ -17,11 +17,10 @@ export const Cthulhu7thPanel: FC = () => {
   const [passiveBonusPenaltyDice, setPassiveBonusPenaltyDice] = useState(0);
   const [singleTarget, setSingleTarget] = useState(60);
   const [singleBonusPenaltyDice, setSingleBonusPenaltyDice] = useState(0);
-  const opposedResult = useMemo(
+  const opposed = useMemo(
     () => calculateCthulhu7thOpposedRoll(activeTarget, passiveTarget, activeBonusPenaltyDice, passiveBonusPenaltyDice),
     [activeTarget, passiveTarget, activeBonusPenaltyDice, passiveBonusPenaltyDice],
   );
-  const [activeWin, draw, passiveWin] = opposedResult.rows;
   const singleResult = useMemo(
     () => calculateCthulhu7thRoll(singleTarget, singleBonusPenaltyDice),
     [singleTarget, singleBonusPenaltyDice],
@@ -52,9 +51,9 @@ export const Cthulhu7thPanel: FC = () => {
           </div>
         </div>
         <OpposedProbabilityBar
-          activeProbability={activeWin.probability}
-          passiveProbability={passiveWin.probability}
-          drawProbability={draw.probability}
+          activeProbability={opposed.win}
+          passiveProbability={opposed.lose}
+          drawProbability={opposed.draw}
         />
       </SystemPanel>
 

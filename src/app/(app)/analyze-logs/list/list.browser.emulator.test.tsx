@@ -27,9 +27,9 @@ const item = (id: string, day: number, overall: number, individual?: number, own
     sessionDate: Timestamp.fromDate(new Date(Date.UTC(2026, 4, day))),
     primaryDeviationScore: overall,
   });
-  data.characterResults[0].summary.deviationScore = overall;
+  data.characterResults[0]!.summary.deviationScore = overall;
   if (individual === undefined) data.characterResults.splice(1, 1);
-  else data.characterResults[1].summary.deviationScore = individual;
+  else data.characterResults[1]!.summary.deviationScore = individual;
   return { path: 'analyses/' + id, data };
 };
 

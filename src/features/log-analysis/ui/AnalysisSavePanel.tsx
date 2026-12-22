@@ -56,7 +56,7 @@ const formatDate = (date: Date): string => {
 export const AnalysisSavePanel: FC = () => {
   const { logFiles, sessionId } = useLogFiles();
   const ownerUid = useFirebaseAuth().authUser?.uid;
-  const firstFile = logFiles[0].name;
+  const firstFile = logFiles[0]!.name;
   return <AnalysisSaveForm key={JSON.stringify([sessionId, ownerUid])} ownerUid={ownerUid} firstFile={firstFile} />;
 };
 

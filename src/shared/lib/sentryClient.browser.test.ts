@@ -32,7 +32,7 @@ test('オフライン時の読込失敗から復帰し、実SDKからローカ�
     const events: { event_id: string; user: unknown }[] = await (await fetch(inbox)).json();
     expect(events.map((event) => event.event_id).sort()).toEqual(sent.sort());
     expect(JSON.stringify(events)).toContain('計算処理が失敗しました');
-    const [{ user }] = events;
+    const { user } = events[0]!;
     expect(user).toEqual({ id: expect.stringMatching(/^[\da-z]{8,}$/) });
     for (const event of events) expect(event.user).toEqual(user);
     await vi.waitFor(() => expect(sdk.getClient()?.getIntegrationByName('Replay')).toBeDefined(), { timeout: 4000 });

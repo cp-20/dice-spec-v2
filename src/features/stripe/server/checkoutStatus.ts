@@ -46,7 +46,7 @@ export const readCheckoutStatus = async (userId: string, sessionId: string): Pro
     !items ||
     items.has_more ||
     items.data.length !== 1 ||
-    items.data[0].quantity !== 1 ||
+    items.data[0]?.quantity !== 1 ||
     items.data[0].price?.id !== getPriceId(metadata.output.interval)
   ) {
     return { status: 'unavailable' };

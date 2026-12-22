@@ -24,7 +24,7 @@ for (const [name, path] of [
   ['公開設定で内容が変わる解析', '/analyze-logs/no-such'],
   ['切り替え中に見つからないことがあるJS', '/_next/static/chunks/no-such.js'],
   ['API', '/api/stripe/routing-test'],
-]) {
+] as const) {
   test(`${name}は、Cloudflareに保存させない`, async ({ request }) => {
     const headers = (await request.get(path)).headers();
     expect(headers['cloudflare-cdn-cache-control']).toBeUndefined();

@@ -14,8 +14,8 @@ export const sentryEmulator = (): Plugin => ({
       const events = inboxes.get(project) ?? [];
       inboxes.set(project, events);
       for (let index = 0; index < lines.length && lines[index]; index += 2) {
-        const item = JSON.parse(lines[index]);
-        if (item.type === 'event') events.push(JSON.parse(lines[index + 1]));
+        const item = JSON.parse(lines[index]!);
+        if (item.type === 'event') events.push(JSON.parse(lines[index + 1]!));
       }
       return c.json({});
     });

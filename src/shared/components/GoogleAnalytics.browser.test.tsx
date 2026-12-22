@@ -13,8 +13,8 @@ test('計測用のスクリプトが遮断されても、初期化前のイベ�
 
     const scripts = document.querySelectorAll<HTMLScriptElement>('script[src*="googletagmanager.com"]');
     expect(scripts).toHaveLength(1);
-    expect(scripts[0].src).toBe('https://www.googletagmanager.com/gtag/js?id=G-TEST');
-    await new Promise((resolve) => scripts[0].addEventListener('error', resolve, { once: true }));
+    expect(scripts[0]!.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-TEST');
+    await new Promise((resolve) => scripts[0]!.addEventListener('error', resolve, { once: true }));
     expect(window.dataLayer.map((item) => Array.from(item as IArguments))).toEqual([
       ['event', 'page_open', {}],
       ['js', expect.any(Date)],

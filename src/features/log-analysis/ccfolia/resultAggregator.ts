@@ -15,7 +15,7 @@ export const aggregateResults = (results: MessageParserResult[], system: System)
   for (const roll of results) {
     for (const result of roll.results) {
       const index = stats.pivots.findIndex((pivot) => result < pivot) - 1;
-      if (index >= 0) data[index]++;
+      if (index >= 0) data[index]!++;
     }
   }
 

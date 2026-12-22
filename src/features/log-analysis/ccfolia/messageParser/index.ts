@@ -23,7 +23,7 @@ export const parseMessage = (system: System, message: string) => {
   const result = parse(message);
   if (!result || !Number.isSafeInteger(result.target)) return null;
   const { pivots, evaluations } = stats;
-  if (result.results.some((value) => !Number.isInteger(value) || value < pivots[0] || value >= pivots.at(-1)!))
+  if (result.results.some((value) => !Number.isInteger(value) || value < pivots[0]! || value >= pivots.at(-1)!))
     return null;
   const evaluationStatus =
     result.evaluation === '' ? 'other' : evaluations.find(({ label }) => label === result.evaluation)?.status;

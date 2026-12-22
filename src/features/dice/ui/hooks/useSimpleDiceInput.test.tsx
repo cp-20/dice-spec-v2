@@ -11,7 +11,7 @@ test('入力・プリセットの個数と面数、出目の合計、結果表�
   const { result } = renderHook(useSimpleDice, { wrapper: Provider });
   const checkResult = (count: number, faces: number) => {
     const output = result.current.output.latestOutput!;
-    const [roll] = output.result;
+    const roll = output.result[0]!;
     expect(roll.faces).toBe(String(faces));
     expect(roll.result).toHaveLength(count);
     expect(roll.result.every((n) => Number.isInteger(n) && n >= 1 && n <= faces)).toBe(true);
@@ -47,7 +47,7 @@ test('個数が正のダイスだけを合算し、対象がなければ履歴�
   expect(result.current.output.history).toHaveLength(0);
   act(() => result.current.simpleDiceRoll({ 2: 1, 4: 0, 6: 1 }));
   const output = result.current.output.latestOutput!;
-  const [a, b] = output.result.map((roll) => roll.result[0]);
+  const [a, b] = output.result.flatMap((roll) => roll.result) as [number, number];
   expect(output.sum).toBe(a + b);
   expect(output.resultStr).toBe(`1D2 + 1D6 => ${a}[${a}] + ${b}[${b}] => ${a + b}`);
 });

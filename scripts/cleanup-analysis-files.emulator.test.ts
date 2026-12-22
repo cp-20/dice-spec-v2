@@ -47,7 +47,7 @@ test('解析が存在しない古いファイルだけをページをまたい�
     uploadString(ref(storage, share), 'AA==', 'base64', { contentType: 'image/png' }),
     firebase.seedLegacyOgImage('legacy-format', uid),
     firebase.seedLegacyOgImage(id, uid),
-    firebase.seedLegacyOgImage(paths[1], uid),
+    firebase.seedLegacyOgImage(paths[1]!, uid),
   ]);
   const tomorrow = Date.now() + 25 * 3600000;
   const run = (apply: boolean, now: number) =>
@@ -112,7 +112,8 @@ test('旧画像の移行は事前確認では書き込まず、公開範囲と�
   expect(await migrate(false)).toEqual(original.map((path) => ({ path, status: '移行候補' })));
   expect(await firebase.storagePaths('analysis-og-images')).toEqual(original);
 
-  const [[source]] = await Array.fromAsync(openAnalysisFiles('emulator').pages(analysisFilePrefixes.ogImages, 2));
+  const files = await Array.fromAsync(openAnalysisFiles('emulator').pages(analysisFilePrefixes.ogImages, 2));
+  const source = files[0]![0]!;
   performance.clearResourceTimings();
   const partial = migrateAnalysisImages({ target: 'emulator', apply: true }, 2);
   // Emulatorは省略したContent-Typeも引き継ぐため、コピー要求の本文も確認する。
@@ -139,7 +140,7 @@ test('旧画像の移行は事前確認では書き込まず、公開範囲と�
   const deletion = requests.find(({ pathname }) => pathname.endsWith('/o/' + encodeURIComponent(source.name)));
   expect(deletion?.searchParams.get('ifGenerationMatch')).toBe(source.generation);
   expect(deletion?.searchParams.get('ifMetagenerationMatch')).toBe(source.metageneration);
-  const first = ref(getFirebaseStorage(), storagePaths.getAnalysisOgImagePath(uid, images[0].id));
+  const first = ref(getFirebaseStorage(), storagePaths.getAnalysisOgImagePath(uid, images[0]!.id));
   const generation = (await getMetadata(first)).generation;
   expect(await migrate(true)).toEqual(original.slice(1).map((path) => ({ path, status: '移行済み' })));
   expect(await migrate(true)).toEqual([]);
@@ -164,7 +165,9 @@ test('旧画像の移行は事前確認では書き込まず、公開範囲と�
 
 test('所有者・公開範囲の不一致、本体なし、既存の別画像を区別し、上書きや削除をしない', async () => {
   const uid = firebase.uid();
-  const [other, missing, exists, closed, opened] = ['a', 'b', 'c', 'd', 'e'].map((key) => key.repeat(20));
+  const analysisId = (key: string) => key.repeat(20);
+  const [other, missing] = [analysisId('a'), analysisId('b')];
+  const [exists, closed, opened] = [analysisId('c'), analysisId('d'), analysisId('e')];
   for (const id of [other, exists]) await firebase.seed('analyses/' + id, { ownerUid: uid, visibilityLevel: 'public' });
   await firebase.seedLegacyOgImage(other, 'other');
   await firebase.seedLegacyOgImage(missing, uid);

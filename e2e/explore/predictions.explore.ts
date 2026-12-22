@@ -20,7 +20,7 @@ test('確率グラフは点の有無や塗り分けにかかわらず、矢印�
   const chart = page.getByRole('img', { name: '確率分布', exact: true });
   const tip = page.locator('.ts-chart-tooltip');
   for (const sides of [6, 1000]) {
-    const outcome = (roll: number) => (roll - offset) * step;
+    const outcome = (roll: number) => (roll - offset!) * step!;
     await input.fill(`(1d${sides}-${offset})*${step}>=${outcome(3)}`);
     await input.press('Enter');
     await expect(page.getByText('範囲', { exact: true }).locator('..')).toContainText(

@@ -43,8 +43,8 @@ test('ダブルクロスの達成率と1%以上の各出目は、整数で数え
       ).toEqual(exact.map(({ count, total }) => exactPercent(count, total)));
       for (const row of result.rows) {
         if (row.probability < 0.01) continue;
-        const a = exact[Number(row.label) - 1];
-        const b = exact[Number(row.label)];
+        const a = exact[Number(row.label) - 1]!;
+        const b = exact[Number(row.label)]!;
         expect(detailedPercent(row.probability)).toBe(
           exactPercent(a.count * b.total - b.count * a.total, a.total * b.total),
         );
