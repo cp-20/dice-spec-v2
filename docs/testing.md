@@ -133,4 +133,4 @@ Firebaseの接続先は [Sandbox用の設定](../firebase/firebase-stripe-e2e.js
 
 Sandbox キーはローカルの環境変数で渡し、リポジトリや Playwright の成果物に保存しない。CLI 認証で発行された期限付きキーを使う場合は期限前に更新する。
 
-Stripe E2E は同じリポジトリ内の PR・main への push・手動起動で CI 実行する。fork 由来の PR はジョブ条件で除外し、Sandbox キーを渡さない。キーはリポジトリ Secret `STRIPE_E2E_SECRET_KEY` に登録する。
+CI では同じリポジトリ内の PR で実行する。fork 由来の PR はジョブ条件で除外し、Sandbox キーを渡さない。キーはリポジトリ Secret `STRIPE_E2E_SECRET_KEY` に登録する。

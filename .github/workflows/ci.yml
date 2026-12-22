@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches:
@@ -9,12 +10,36 @@ on:
 permissions:
   contents: read
 
+# PRは最新のコミットだけを検証する。mainはコミットごとに検証し、後のマージで中断しない。
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
+  # 後続のジョブは結果が 'false' のときだけ省略し、判定に失敗したときも実行する。
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      static: ${{ steps.plan.outputs.static }}
+      app: ${{ steps.plan.outputs.app }}
+      rules: ${{ steps.plan.outputs.rules }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: plan
+        run: node scripts/ci-plan.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   quality:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.static != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,6 +56,8 @@ jobs:
             run: pnpm format:check
 
   test:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.static != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -39,6 +66,8 @@ jobs:
       - run: pnpm test:ci
 
   integration-test:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -62,37 +91,21 @@ jobs:
           retention-days: 7
 
   firebase-rules-test:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.rules != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Detect Firebase Rules test changes
-        id: changes
-        env:
-          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          CI_HEAD_SHA: ${{ github.sha }}
-        run: |
-          if ! git cat-file -e "${CI_BASE_SHA}^{commit}"; then
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$CI_BASE_SHA" "$CI_HEAD_SHA" | grep -E '^firebase/|^src/(features/(ccfolia/model|user/displayName|log-analysis/model)|shared/lib/env|test/firebaseConfig)\.ts$|^(\.(java|node)-version|package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|vitest\.(config|projects|unit)\.ts|\.github/workflows/ci\.yml|\.github/actions/setup/.*)$' > /dev/null; then
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'changed=false' >> "$GITHUB_OUTPUT"
-          fi
-      - name: Setup Java
-        if: steps.changes.outputs.changed == 'true'
-        id: java
-        uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version-file: .java-version
       - uses: ./.github/actions/setup
-        if: steps.changes.outputs.changed == 'true'
-      - if: steps.changes.outputs.changed == 'true'
-        run: pnpm test:firebase
+      - run: pnpm test:firebase
 
   e2e:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.app != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -119,24 +132,78 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  stripe-e2e:
+    needs: plan
+    # forkからのPRにはSandboxのキーを渡さない。
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.app != 'false' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - uses: ./.github/actions/setup
+        with:
+          chromium: 'true'
+      - name: Install Stripe CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.40.8 --repo stripe/stripe-cli --pattern stripe_1.40.8_linux_x86_64.tar.gz --pattern stripe-linux-checksums.txt --dir "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && grep -E 'stripe_1.40.8_linux_x86_64.tar.gz$' stripe-linux-checksums.txt | sha256sum --check)
+          tar -xzf "$RUNNER_TEMP/stripe_1.40.8_linux_x86_64.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: pnpm test:e2e:stripe
+        env:
+          STRIPE_E2E_SECRET_KEY: ${{ secrets.STRIPE_E2E_SECRET_KEY }}
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: stripe-playwright-artifacts
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   deploy-firebase:
-    if: github.event_name == 'push'
-    needs: [quality, test, integration-test, firebase-rules-test, e2e, build]
+    needs: [quality, test, integration-test, firebase-rules-test, e2e, stripe-e2e]
+    # PRで検証済みのテストは省略されるため、失敗と中断がないことを条件にする。
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     environment: Production
+    # 毎回すべてのルールを反映する。待機中の古い実行は、新しい実行に置き換わってよい。
+    concurrency:
+      group: firebase-production
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v7
+      # 検証に時間がかかった古いコミットで、新しいルールを上書きしない。
+      - id: latest
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          echo "deploy=$([ "$latest" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup
       - id: auth
+        if: steps.latest.outputs.deploy == 'true'
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_FIREBASE_SERVICE_ACCOUNT }}
           token_format: access_token
-      - run: >-
+      - if: steps.latest.outputs.deploy == 'true'
+        run: >-
           pnpm exec firebase deploy
           --project dicespec-fd392
           --config firebase/firebase.json
@@ -144,19 +211,12 @@ jobs:
         env:
           FIREBASE_TOKEN: ${{ steps.auth.outputs.access_token }}
 
-  build:
+  # PRから参照できるキャッシュはmainで作ったものだけなので、テストを省略した場合も更新する。
+  warm-cache:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: |
-          NODE_ENV=production \
-          NEXT_PUBLIC_FIREBASE_API_KEY=dummy \
-          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=dummy \
-          NEXT_PUBLIC_FIREBASE_PROJECT_ID=dummy \
-          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=dummy \
-          NEXT_PUBLIC_FIREBASE_APP_ID=dummy \
-          NEXT_PUBLIC_FIREBASE_FIRESTORE_DATABASE_ID=dummy \
-          NEXT_PUBLIC_GOOGLE_ANALYTICS_ID=dummy \
-          NEXT_PUBLIC_DISCORD_WEBHOOK_URL=dummy \
-          pnpm build
+        with:
+          chromium: 'true'

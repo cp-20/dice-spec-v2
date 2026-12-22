@@ -19,20 +19,29 @@ runs:
       run: pnpm install --frozen-lockfile
       shell: bash
 
-    - name: Read Playwright version
+    - name: Read browser cache key
       if: inputs.chromium == 'true'
-      id: playwright
+      id: browser
       shell: bash
-      run: node -p '"version=" + require("@playwright/test/package.json").version' >> "$GITHUB_OUTPUT"
+      run: node -p '"key=" + [process.env.ImageOS, process.arch, require("@playwright/test/package.json").version].join("-")' >> "$GITHUB_OUTPUT"
 
-    - name: Cache Chromium Headless Shell and FFmpeg
+    # Chromiumの動作に必要なライブラリはランナーに含まれる。日本語フォントだけを加え、aptは初回だけ使う。
+    - name: Cache Chromium Headless Shell and Japanese font
       if: inputs.chromium == 'true'
+      id: browser-cache
       uses: actions/cache@v6
       with:
-        path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-${{ runner.arch }}-playwright-shell-${{ steps.playwright.outputs.version }}
+        path: |
+          ~/.cache/ms-playwright
+          ~/.local/share/fonts
+        key: playwright-shell-ja-${{ steps.browser.outputs.key }}
 
-    - name: Install Chromium Headless Shell
-      if: inputs.chromium == 'true'
-      run: pnpm exec playwright install --with-deps --only-shell chromium
+    - name: Install Chromium Headless Shell and Japanese font
+      if: inputs.chromium == 'true' && steps.browser-cache.outputs.cache-hit != 'true'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends fonts-ipafont-gothic
+        mkdir -p ~/.local/share/fonts
+        cp -L /usr/share/fonts/opentype/ipafont-gothic/*.ttf ~/.local/share/fonts/
+        pnpm exec playwright install --only-shell chromium
       shell: bash

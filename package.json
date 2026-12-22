@@ -31,6 +31,7 @@
     "explore:serve": "tsx e2e/explore/serve.ts",
     "firebase:deploy:prod": "firebase deploy --config firebase/firebase.json",
     "firebase:deploy:dev": "firebase deploy --config firebase/firebase-dev.json",
+    "check": "pnpm run --parallel --aggregate-output \"/^(lint|stylelint|typecheck|format:check|test:ci)$/\"",
     "lint": "oxlint --type-aware --deny-warnings .",
     "lint:fix": "oxlint --type-aware --fix .",
     "stylelint": "stylelint --ignore-path .gitignore './src/**/*.css'",
