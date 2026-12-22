@@ -17,7 +17,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["web", "vitest/globals", "vite/client"]
+    "types": ["vitest/globals", "vite/client"]
   },
   // Worker用の生成型でブラウザのElementなどを上書きしない。
   "include": ["**/*.ts", "**/*.tsx"],

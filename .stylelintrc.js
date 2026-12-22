@@ -1,5 +1,5 @@
 export default {
-  extends: ['stylelint-config-standard', 'stylelint-config-recess-order'],
+  extends: ['stylelint-config-standard'],
   rules: {
     'import-notation': null,
     'at-rule-no-unknown': [
