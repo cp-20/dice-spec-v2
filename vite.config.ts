@@ -15,7 +15,7 @@ import { imagetools } from 'vite-imagetools';
 import svgr from 'vite-plugin-svgr';
 
 import { bcdicePlugins } from './scripts/bcdice-vite.ts';
-import { buildEnv, testEnv } from './src/shared/lib/env.ts';
+import { buildEnv, clientEnv, testEnv } from './src/shared/lib/env.ts';
 
 const emulatorBuild = Boolean(testEnv?.emulators);
 const sentryAuthToken = emulatorBuild ? undefined : buildEnv.sentryAuthToken;
@@ -41,6 +41,14 @@ export default defineConfig({
     rolldownOptions: { plugins: bcdicePlugins() },
   },
   plugins: [
+    {
+      // 値が欠けてもビルドは成功し、画面が200を返すのに動かなくなる。
+      name: 'require-client-env',
+      apply: 'build',
+      configResolved() {
+        Object.values(clientEnv);
+      },
+    },
     tailwindcss(),
     imagetools({ include: /\/assets\/blog-images\/.*\.png\?/, exclude: [] }),
     // vinext が自動登録する MDX プラグインは mdx-components.tsx を読まないため、明示的に登録する。
