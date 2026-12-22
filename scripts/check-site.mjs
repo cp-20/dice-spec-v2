@@ -50,15 +50,11 @@ export const checkSite = async (origin, { expected, timeoutMs = 60_000, interval
       if (expected && expected[path] !== found) throw new Error('別の Version の画面');
       return [path, found];
     });
-  // 認証や署名のない要求は監査用の Discord に通知されるため、その手前で拒否される入力を送る。
-  const checkApi = request(
-    '/api/stripe/create-checkout-session',
-    { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
-    async (response) => {
-      const body = await response.text();
-      if (response.status !== 400 || !body.includes('"success":false')) throw new Error(`HTTP ${response.status}`);
-    },
-  );
+  // 顧客用の API や Webhook を呼ぶと、再試行のたびに監査用の Discord へ通知されるため、存在しないパスで確かめる。
+  const checkApi = request('/api/stripe/deploy-check', { method: 'POST' }, async (response) => {
+    const body = await response.text();
+    if (response.status !== 404 || body !== '404 Not Found') throw new Error(`HTTP ${response.status}`);
+  });
 
   const [found] = await Promise.all([Promise.all(pages.map(checkPage)), checkApi]);
   const pending = new Set(found.flatMap(([, assets]) => assets.split('\n'))).values();
