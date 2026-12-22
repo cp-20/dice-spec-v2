@@ -38,12 +38,10 @@ export const subscribeToAccount = (
         try {
           avatarUrl = await uploadAvatarFromUrlToStorage(getFirebaseStorage(), authUser.uid, authUser.photoURL);
         } catch (err) {
-          // 取得できない外部アイコンは初期アイコンへ戻し、アカウント作成は続ける。
           if (!(err instanceof AvatarPreparationError && err.code === 'INVALID_IMAGE')) captureClientException(err);
         }
       }
 
-      // 画像を待つ間に別画面での登録を購読済みなら、初期化用のトランザクションは不要。
       if (!isCurrent() || !creating) return;
       const newUserDocument: NewUserDocument = {
         id: authUser.uid,
@@ -59,7 +57,6 @@ export const subscribeToAccount = (
         ccfoliaCharacterCount: 0,
         ccfoliaCharacterCountSyncCharacterId: null,
       };
-      // 別のタブが先に登録したときは既存のプロフィールを使い、登録の計測も作成したタブだけで行う。
       const created = await runTransaction(firestore, async (transaction) => {
         const current = await transaction.get(userRef);
         if (current.exists() || !isCurrent()) return false;
@@ -90,7 +87,6 @@ export const subscribeToAccount = (
     userRef,
     { includeMetadataChanges: true },
     (snap) => {
-      // 未確定のローカル更新ではアカウントや顧客を作らない。
       if (!isCurrent() || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
 
       if (!snap.exists()) {
@@ -102,7 +98,6 @@ export const subscribeToAccount = (
       }
 
       creating = false;
-      // 新規作成直後も既存ユーザーと同じ確定済みスナップショットから一度だけ登録する。
       const parsed = v.safeParse(userDocumentSchema, snap.data());
       if (!parsed.success || parsed.output.id !== authUser.uid) {
         failToRead(new Error('アカウントの形式が正しくありません'));

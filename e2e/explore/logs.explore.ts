@@ -6,7 +6,6 @@ import { expect, test } from './fixtures';
 const tabs = ['[メイン]', '[情報]'] as const;
 const operations = ['すべて', ...tabs, 'キャラ', 'ログ追加'] as const;
 
-// 2人が別のタブで振った実例を使う。片方は20で成功、もう片方は60で失敗。
 test('ログ追加、全解除、タブとキャラの選択後も対象者・回数・平均・成功率が一致する', async ({
   page,
   seed,

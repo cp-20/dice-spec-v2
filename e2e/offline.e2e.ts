@@ -27,7 +27,6 @@ const cachedPaths = (page: Page) =>
   });
 
 test('インストール時に必要な公開ファイルを確保し、同じオリジンにある別用途のキャッシュは残す', async ({ page }) => {
-  // アプリの登録処理を始めず、同じオリジンのキャッシュだけを用意する。
   await page.goto('/robots.txt');
   await page.evaluate(async () => {
     await caches.open('another-app');

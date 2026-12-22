@@ -18,7 +18,6 @@ type AnalysisState =
 const loading = { analysis: null, loading: true, error: null } as const;
 const missing = { analysis: null, loading: false, error: null } as const;
 
-// 閲覧権限のない文書の存在は明かさず、サービス障害は削除済みとして扱わない。
 export const analysisReadFailure = (error: FirebaseError): AnalysisState =>
   error.code === 'permission-denied' || error.code === 'not-found'
     ? missing
@@ -37,7 +36,6 @@ export const analysisAtomFamily = atomFamily((id: string | undefined) => {
       return;
     }
 
-    // 購読し直す間、ログアウト前に読めていた非公開の解析を表示し続けない。
     set(state, loading);
 
     const analysisRef = doc(firestore, FIREBASE_COLLECTIONS.analyses, id);

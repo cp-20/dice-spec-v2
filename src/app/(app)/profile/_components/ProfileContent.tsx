@@ -28,7 +28,6 @@ export const ProfileContent = () => {
   const { me, meLoading } = useMeStore();
   const retry = useSetAtom(retryAccountAtom);
 
-  // 認証状態が確定するまでは、ログイン済みのユーザーにログイン案内を見せない。
   if (loading || (authUser && meLoading)) return loadingProfile;
 
   if (!authUser) {

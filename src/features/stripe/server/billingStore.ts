@@ -13,7 +13,6 @@ import { serverEnv } from './env';
 
 export const getFirestoreConfig = (): FirestoreConfig => {
   if (testEnv?.emulators) {
-    // 管理用プロキシの設定漏れで実サービスに接続せず、クライアントと同じプロジェクトを使う。
     const emulator = new URL(`http://${serverEnv('FIRESTORE_EMULATOR_HOST')}`);
     const projectId = clientEnv.firebaseProjectId;
     if (!projectId.startsWith('demo-')) throw new Error('Emulator requires a demo project');
@@ -24,7 +23,6 @@ export const getFirestoreConfig = (): FirestoreConfig => {
       privateKey: '',
       useEmulator: true,
       emulatorHost: emulator.hostname,
-      // サーバーは管理権限を付ける E2E プロキシ、ブラウザは Rules を適用する Emulator に直接接続する。
       emulatorPort: Number(emulator.port),
     };
   }
@@ -115,7 +113,6 @@ export type SubscriptionChange = {
 export const hasProcessedEvent = async (eventId: string) =>
   (await readDocument(FIREBASE_COLLECTIONS.stripeWebhookEvents, eventId)) !== null;
 
-// 同時配信でもプラン変更と処理済み記録を一度に確定する。先に読み取った別の契約で上書きしない。
 export const commitWebhookEvent = async (eventId: string, change?: SubscriptionChange) => {
   const { base, headers } = await firestore();
   const documents = new URL(base).pathname.slice('/v1/'.length);
@@ -141,7 +138,6 @@ export const commitWebhookEvent = async (eventId: string, change?: SubscriptionC
 
   const response = await fetch(base + ':commit', { method: 'POST', headers, body: JSON.stringify({ writes }) });
   if (response.ok) return true;
-  // 文書が競合した場合は、実際に同じIDの確定を確認できた場合だけ成功として応答する。
   if (await hasProcessedEvent(eventId)) return false;
   throw new Error(`Failed to commit Stripe event (${response.status})`);
 };

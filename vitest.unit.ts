@@ -13,7 +13,6 @@ export default {
   envDir: false,
   resolve: {
     alias: [
-      // Workers と同じ Web Crypto 実装で署名検証を行う。
       { find: /^stripe$/, replacement: fileURLToPath(new URL('stripe.esm.worker.js', import.meta.resolve('stripe'))) },
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
       // next パッケージは持たないため、vinext がビルド時に割り当てる互換実装をテストでも使う。
@@ -25,11 +24,8 @@ export default {
     pool: 'threads',
     maxWorkers: Math.min(availableParallelism(), 4),
     projects: [
-      // DOMと外部サービスを使わないテストだけが、同じワーカー内のモジュールを共有する。
       { test: { ...suites.app, isolate: false } },
-      // グローバルなプロトタイプを拡張するライブラリなどは専用ワーカーで実行する。
       { test: suites.isolated },
-      // ファイルごとにグローバルを分け、happy-dom を読み込んだワーカーを再利用する。
       { test: { ...suites.dom, pool: 'vmThreads', environment: 'happy-dom' } },
       // BCDice の CommonJS からの動的 import は Node.js のローダーを使う。
       { test: { ...suites.isolatedDom, environment: 'happy-dom' } },

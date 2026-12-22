@@ -25,7 +25,6 @@ const firebaseEnv = (
     overrides.TEST_FIREBASE_STORAGE_EMULATOR_PORT ?? String(emulators.storage.port),
 });
 
-// 結合テストはファイルごとに文書、Rules、バケットを分離し、E2E用の環境変数を引き継がない。
 export const firebaseTestEnv = (projectId = 'demo-dice-' + crypto.randomUUID().slice(0, 18)) =>
   firebaseEnv(projectId, integration);
 

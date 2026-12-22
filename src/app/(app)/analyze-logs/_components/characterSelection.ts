@@ -3,8 +3,6 @@ import { withAtomEffect } from 'jotai-effect';
 
 import { ALL_CHARACTER_ID } from './constants';
 
-// 絞り込みや保存データの更新で選択肢が消えたら、集計と原文をまとめて全体に戻す。
-// 同じキャラが再び候補に入っても、本人が選び直すまで復元しない。
 export const createCharacterSelection = <T extends { id: string }>(
   characters: (get: Getter) => readonly T[] | undefined,
 ) => {

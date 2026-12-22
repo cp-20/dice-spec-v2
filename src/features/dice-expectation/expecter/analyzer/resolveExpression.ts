@@ -29,7 +29,6 @@ export const resolveExpression = (expression: Expression): RationalDistribution 
         left.faces === right.faces &&
         !exceedsDiceLimit(left.num + right.num, left.faces)
       ) {
-        // 右辺を引くときは括弧内の正負がすべて入れ替わる。分布を作るのはまとめ終えた後だけ。
         const negative = node === '+' ? right.negativeCount : right.num - right.negativeCount;
         values.push({ ...left, num: left.num + right.num, negativeCount: left.negativeCount + negative });
         continue;

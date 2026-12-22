@@ -198,7 +198,6 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
     saved: AnalysisDocument,
     files: ReturnType<typeof analysisFilesToSync>,
   ): Promise<AnalysisFileIssue[]> => {
-    // 片方の失敗でももう一方を更新し、保存済みの設定を巻き戻さない。
     const [records, image] = await Promise.allSettled([
       files.records && updateAnalysisRecordsMetadataInStorage(storage, saved.ownerUid, saved.id, saved),
       files.image &&
@@ -260,7 +259,6 @@ export const useUpdateAnalysis = (generateOgImage: GenerateAnalysisOgImage) => {
       });
     } catch (error) {
       if (!ownerUid) throw error;
-      // 最新の設定を確認できないまま、保存済みの設定より広く公開し続けない。
       captureClientException(error);
       await closeAnalysisFiles(storage, ownerUid, id);
       return ['records', 'image'];
@@ -303,7 +301,6 @@ export const useDeleteAnalysis = () => {
 
     await batch.commit();
 
-    // 件数と本体は確定済み。残ったファイルは後から回収できる。
     const cleanup = await Promise.allSettled([
       deleteAnalysisRecordsFromStorage(storage, authUser.uid, id).catch(ignoreMissingFile),
       deleteAnalysisOgImageFromStorage(storage, authUser.uid, id).catch(ignoreMissingFile),

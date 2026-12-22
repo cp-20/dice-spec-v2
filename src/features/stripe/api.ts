@@ -23,7 +23,6 @@ const getAuthHeader = async () => {
 
 export async function createCustomer(): Promise<CreateCustomerResponse> {
   const client = getClient();
-  // 認証状態が変わるためリクエスト間で結果を共有しない。重複作成はサーバーの冪等キーで防ぐ。
   const res = await client.api.stripe['create-customer'].$post({ json: {} }, { headers: await getAuthHeader() });
   if (!res.ok) {
     throw new Error('Failed to create customer', { cause: await res.json() });

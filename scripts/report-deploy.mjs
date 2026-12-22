@@ -4,10 +4,7 @@ import { fileURLToPath } from 'node:url';
 const checkName = 'Workers Builds: dice-spec-v2';
 const title = '本番デプロイが失敗しています';
 
-/**
- * main のコミットのデプロイが終わるのを待ち、失敗なら issue で知らせ、成功なら知らせた issue を閉じる。
- * @param {{ apiUrl: string, serverUrl: string, repository: string, sha: string, token: string, timeoutMs?: number, intervalMs?: number }} options
- */
+/** @param {{ apiUrl: string, serverUrl: string, repository: string, sha: string, token: string, timeoutMs?: number, intervalMs?: number }} options */
 export const reportDeploy = async ({
   apiUrl,
   serverUrl,

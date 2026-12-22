@@ -15,7 +15,6 @@ import { gameSystemAtom } from './useGameSystem';
 type RollOutcome = { result: Result; key: string } | { result: null; error: string };
 
 const rollAtom = atom(null, (get, set, command: string): RollOutcome => {
-  // システムの選択直後でも、描画時に保持していた古いエンジンでは振らない。
   const { system, engine } = get(gameSystemAtom);
   sendGoogleAnalyticsEvent('diceRoll', [system, formatDiceCommand(command)]);
   let result: Result | null = null;

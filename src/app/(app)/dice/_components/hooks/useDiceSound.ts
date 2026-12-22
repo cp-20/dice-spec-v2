@@ -2,7 +2,6 @@ import { useRef } from 'react';
 
 import { useAdvancedSettings } from './useAdvancedSettings';
 
-// 通常入力とクイック入力で1つの再生位置を共有し、連打しても効果音を重ねない。
 export const useDiceSound = () => {
   const { advancedSettings } = useAdvancedSettings();
   const audioRef = useRef<HTMLAudioElement>(null);

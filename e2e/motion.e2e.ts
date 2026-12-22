@@ -6,7 +6,6 @@ test('選択肢は開いた位置で操作でき、リクエスト画面の背�
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/analyze-logs');
-  // 最初に押せる位置と表示が落ち着いた位置を比べる。動きの途中でクリック先がずれてはいけない。
   const opened = await page.evaluateHandle(() => {
     const positions = new Map<Element, DOMRect>();
     document.addEventListener('focusin', ({ target }) => {

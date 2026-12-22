@@ -14,7 +14,6 @@ const recentSystemsSchema = v.pipe(
 type RecentSystem = v.InferOutput<typeof recentSystemsSchema>[number];
 const systemId = (system: RecentSystem) => (typeof system === 'string' ? system : system.id);
 
-// 既知のシステムは ID だけを保存し、旧データにある未収録システムの名称は保持する。
 const recentSystemsAtom = atomWithLocalStorage<RecentSystem[]>('game-system-list', [], recentSystemsSchema);
 
 export const gameSystemListAtom = atom((get) => {

@@ -88,7 +88,6 @@ export const createSentryClient = (dsn: string | undefined, appScripts = '/_next
         return Sentry;
       },
       (error) => {
-        // オフライン中の失敗を保持せず、次の報告やページ遷移で取得し直す。
         initializing = undefined;
         console.error('Failed to load Sentry', error);
         return null;

@@ -308,11 +308,10 @@ test('新クトゥルフの対抗と単独の技能値や補正を独立して�
   expect(stat('成功率')).toBe('25%');
 });
 
-test('新クトゥルフの成功率が中間の値なら、小数第1位が偶数になる側へ丸める', async () => {
+test('新クトゥルフの成功率が中間の値 (9.45%、17.05%、27.95%) なら、小数第1位が偶数になる側へ丸める', async () => {
   mount();
   await selectTab('新クトゥルフ神話TRPG');
   await selectOption(screen.getByLabelText('補正'), 'ペナルティ2');
-  // 全1万通りのうち、技能値45では945通り、55では1705通り、65では2795通りが成功する。
   setNumber('技能値', '45');
   expect(stat('成功率')).toBe('9.4%');
   setNumber('技能値', '55');
@@ -323,7 +322,7 @@ test('新クトゥルフの成功率が中間の値なら、小数第1位が偶�
   expect(stat('成功率')).toBe('95.4%');
 });
 
-test('エモクロアでは1個・目標値1で成功は1の出目だけ、10はファンブル', async () => {
+test('エモクロアでは1個・目標値1で成功は1の出目だけ、10はファンブルになり、中間の7.85%は偶数側へ丸める', async () => {
   mount();
   await selectTab('エモクロアTRPG');
   setNumber('ダイス数', '1.8');
@@ -333,7 +332,6 @@ test('エモクロアでは1個・目標値1で成功は1の出目だけ、10は
   expect(screen.getByText('ファンブル').parentElement?.textContent).toContain('10%');
   setNumber('ダイス数', '5');
   setNumber('目標値', '7');
-  // 成功数1の確率は7.85%。
   expect(screen.getByText('成功').parentElement?.textContent).toContain('7.8%');
   setNumber('ダイス数', '34');
   expect(field('ダイス数').value).toBe('20');
@@ -358,17 +356,15 @@ test('ダブルクロスは修正値を負でもゼロ方向に丸め、グラ�
   expect(screen.getByText(/以上$/)).toBeTruthy();
 });
 
-test('ダブルクロスは振り足しで生じる丸め誤差があっても、達成率と出目の確率を偶数側へ丸める', async () => {
+test('ダブルクロスは振り足しで生じる丸め誤差があっても、達成率 (0.05%、1.35%) と出目の確率 (1.25%) を偶数側へ丸める', async () => {
   mount();
   await selectTab('ダブルクロス3rd');
   setNumber('ダイス数', '1');
   setNumber('目標値', '36');
-  // クリティカル3回の後に6以上を出す確率はC値10で0.05%、C値8で1.35%。
   expect(stat('達成率')).toBe('0%');
   setNumber('クリティカル値', '8');
   expect(stat('達成率')).toBe('1.4%');
   setNumber('クリティカル値', '6');
-  // C値6で33になる確率は (1/2)^3 × (1/10) = 1.25%。
   expect(screen.getByText('33').parentElement?.textContent).toContain('1.2%');
 });
 

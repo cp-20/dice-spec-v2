@@ -49,7 +49,6 @@ export const AnalysisHeader = ({ analysis, isOwner }: { analysis?: AnalysisDocum
   );
 };
 
-// 所有者が変わったらダイアログと編集中の値を破棄する。
 export const AnalysisActions = ({ analysis }: { analysis: AnalysisDocument }) => {
   const editDialog = useEditAnalysisDialog(analysis);
   const deleteDialog = useDeleteAnalysisDialog(analysis.id);

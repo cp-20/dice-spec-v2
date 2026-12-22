@@ -367,7 +367,6 @@ test('解析本体の削除に失敗しても、所有者は原文を失わず�
   expect((await getMetadata(image)).customMetadata?.visibilityLevel).toBe('private');
   expect((await getBytes(image)).byteLength).toBe(1);
 
-  // 件数を修復した後は再読み込みなしで削除をやり直せる。
   const before = location.href;
   try {
     await act(async () => firebase.seedUser({ analysisCount: 1 }));
@@ -431,7 +430,6 @@ test('原文の非公開化に失敗した後、日付だけを保存しても�
   expect(await firebase.storagePaths('analysis-og-images')).toEqual([]);
 });
 
-// 開いた後で本体の購読状態が変わっても、開始済みの操作が終わるところまで観測する。
 const mountActions = async () => {
   await seed(true);
   const loaded = parseAnalysisDocument(await firebase.read('analyses/' + id))!;

@@ -11,7 +11,6 @@ const openSignedOut = async (page: Page, route: string) => {
     if (request.url().startsWith('https://apis.google.com/js/api.js')) googleScripts.push(request.url());
   });
   await page.goto(route);
-  // 外部スクリプトの通信状況にかかわらず、認証状態が確定した時点で初回表示を検証する。
   await page.waitForFunction(() => typeof window.__diceSpecFirebaseEmulatorSignIn === 'function');
   await expect(page.getByRole('banner').locator('.animate-pulse')).toHaveCount(0);
   return { login: page.getByRole('button', { name: 'Google でログイン' }), googleScripts };

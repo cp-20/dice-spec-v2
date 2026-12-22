@@ -8,7 +8,6 @@ import { analyzeCcfoliaLog, prepareCcfoliaLog } from './index';
 import { parseJsonLog } from './jsonParser';
 import { mergeStructuredLogs } from './structuredLog';
 
-// ファイルの復号とJSONの読み取りを除いて、判別、最初の集計、タブ変更を個別に測る。
 const sample = parseJsonLog(JSON.stringify(log));
 const logs = Array.from({ length: 20_000 }, (_, i) => ({ ...sample[i % sample.length], createdAt: i }));
 const system = detectSystem(logs);

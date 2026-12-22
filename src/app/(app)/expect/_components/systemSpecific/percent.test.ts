@@ -13,7 +13,6 @@ test('0〜100%の全境界で、ちょうど中間だけを偶数側に丸め、
   }
 });
 
-// 小数を経由せず、0.1%単位で商と余りを比較する。
 const exactPercent = (count: bigint, total: bigint) => {
   const scaled = count * BigInt(1000);
   const lower = Number(scaled / total);
@@ -28,7 +27,6 @@ test('ダブルクロスの達成率と1%以上の各出目は、整数で数え
     for (let critical = 2; critical <= 10; critical++) {
       const result = calculateDoubleCross3rdExplodingDice(dice, critical, 0);
       expect(result.rows.some(({ probability }) => probability > 0)).toBe(true);
-      // 目標に必要な回数だけ各ダイスを振る。1個も届かない組み合わせだけが失敗。
       const hits = (goal: number) => {
         const rounds = Math.floor((goal - 1) / 10);
         const last = Math.min(critical, goal - rounds * 10);

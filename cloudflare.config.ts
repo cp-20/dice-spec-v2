@@ -1,6 +1,5 @@
 import { bindings, defineConfig, defineWorker } from 'cf/config';
 
-// E2E の専用ビルドだけにローカル接続先を渡し、デプロイ用の設定には含めない。
 const stripeE2eBindings =
   process.env.STRIPE_E2E === 'true'
     ? Object.fromEntries(

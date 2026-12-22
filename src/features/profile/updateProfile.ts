@@ -32,7 +32,6 @@ export const updateProfile = async (firestore: Firestore, uid: string, changes: 
 
   const userRef = doc(firestore, FIREBASE_COLLECTIONS.users, uid);
   const { remaining, owner, previousAvatarUrl } = await runTransaction(firestore, async (transaction) => {
-    // 解析の追加・削除でも users が更新される。競合時は最新のプロフィールと同期対象を一緒に読み直す。
     const snapshot = await transaction.get(userRef);
     const me = v.parse(userDocumentSchema, snapshot.data());
     // oxlint-disable-next-line dice/read-saved -- トランザクションではクエリを読めない。同じクエリを購読する一覧とは画面が分かれている。
@@ -41,7 +40,6 @@ export const updateProfile = async (firestore: Firestore, uid: string, changes: 
     );
 
     const owner = { ...toPublicUser(me), ...profileUpdate, updatedAt: serverTimestamp() };
-    // 再試行時は反映済みの作成者を再度書き換えない。余分なフィールドを含む旧データは公開項目だけで置き換える。
     const pending = analyses.docs.filter((analysis) => {
       const saved = v.safeParse(savedOwnerSchema, analysis.get('owner'));
       if (!saved.success) return true;

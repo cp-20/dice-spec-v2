@@ -26,13 +26,11 @@ for (const failure of ['404', '通信切断'] as const) {
     let failedDocument = 0;
     await page.route(failedChunk, async (route) => {
       failedDocument = documents();
-      // 旧ビルドのファイルが削除された状況を、実サーバーに存在しないURLで再現する。
       if (failure === '404') await route.continue({ url: new URL('missing-layout.js', route.request().url()).href });
       else await route.abort('internetdisconnected');
     });
 
     await page.goto('/dice');
-    // 最初の失敗で一度だけ自動再読み込みし、続いても失敗するときは操作を出す。
     await expect.poll(() => failedDocument, { timeout: 15000 }).toBe(2);
     await page.waitForLoadState('load');
     const reload = page.getByRole('button', { name: 'ページを再読み込み', exact: true });
@@ -66,7 +64,6 @@ const expectCalculator = async (page: Page) => {
 
 const calculator = /計算式を入力してください/;
 
-// 指定した文書の間だけ、旧ビルドのファイルが削除された状況にする。
 const removeChunk = async (page: Page, pattern: RegExp, removed: () => boolean) => {
   const chunk = await clientChunk(pattern);
   await page.route(chunk, (route) =>

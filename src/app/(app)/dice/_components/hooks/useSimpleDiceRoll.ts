@@ -3,21 +3,21 @@ import { nanoid } from 'nanoid';
 
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 
-import type { SimpleDices } from './simpleDiceTypes';
+import type { DiceCounts } from './simpleDiceTypes';
 import { simpleDiceOutputAtom } from './useSimpleDiceOutput';
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 export const useSimpleDiceRoll = () => {
   const setOutput = useSetAtom(simpleDiceOutputAtom);
-  const simpleDiceRoll = (dices: SimpleDices) => {
-    const active = Object.entries(dices).filter(([, count]) => count > 0);
+  const simpleDiceRoll = (counts: DiceCounts) => {
+    const active = Object.entries(counts).filter(([, count]) => count > 0);
     if (!active.length) return;
 
-    const commands = active.map(([dice, count]) => `${count}D${dice}`);
-    const result = active.map(([dice, count]) => ({
-      dice,
-      result: Array.from({ length: count }, () => Math.floor(Math.random() * Number(dice)) + 1),
+    const commands = active.map(([faces, count]) => `${count}D${faces}`);
+    const result = active.map(([faces, count]) => ({
+      faces,
+      result: Array.from({ length: count }, () => Math.floor(Math.random() * Number(faces)) + 1),
     }));
     const sums = result.map((roll) => sum(roll.result));
     const total = sum(sums);

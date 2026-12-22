@@ -46,7 +46,6 @@ const AnalyzeLogDetailPageClient = () => {
     );
   }
 
-  // 非公開の解析の存在は、アクセス権限のない閲覧者に知らせない。
   if (!analysis || !result) {
     return (
       <div className="space-y-8">

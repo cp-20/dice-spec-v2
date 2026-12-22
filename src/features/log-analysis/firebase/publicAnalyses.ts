@@ -115,7 +115,6 @@ const publicAnalysesAtom = atomFamily(
       set(state, pending);
       let page = pending;
       try {
-        // 途中の結果を次の取得のトリガーにせず、表示済みのページ数まで順番に読み直す。
         while (shouldFetchPage(page.progress)) {
           // oxlint-disable-next-line dice/read-saved -- 一覧の表示にだけ使う。
           const snapshot = await getDocs(buildQuery(getFirebaseFirestore(), params, page.cursor));

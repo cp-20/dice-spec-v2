@@ -349,7 +349,6 @@ test('管理権限なしでは契約と処理済み記録に触れず、復旧�
   const sub = subscribe();
   const send = () => deliver('customer.subscription.created', sub, undefined, 'valid', 'evt_denied');
   const proxy = process.env.FIRESTORE_EMULATOR_HOST!;
-  // 管理権限を付けるプロキシを通さず、EmulatorにSDKのダミートークンを拒否させる。
   process.env.FIRESTORE_EMULATOR_HOST = `127.0.0.1:${process.env.NEXT_PUBLIC_FIREBASE_FIRESTORE_EMULATOR_PORT}`;
   try {
     const response = await send();
@@ -365,7 +364,6 @@ test('管理権限なしでは契約と処理済み記録に触れず、復旧�
       tags: { eventType: 'webhook' },
       exception: { values: [{ value: 'Webhook processing failed', stacktrace: { frames: expect.any(Array) } }] },
     });
-    // 利用者や契約の識別子、リクエストの内容は送らない。
     expect(JSON.stringify(billing.sentryEvents)).not.toMatch(new RegExp(`${billing.uid()}|${sub.id}|evt_denied`));
     for (const field of ['request', 'user']) expect(billing.sentryEvents[0]).not.toHaveProperty(field);
     await expect(updateUserById(billing.uid(), { stripeCustomerId: 'cus_denied' })).rejects.toThrow(

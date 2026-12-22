@@ -89,7 +89,6 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
           className={transition}
         />
 
-        {/* 確率密度関数 */}
         <path d={curvePath} fill="none" stroke="#11182777" strokeWidth={1} />
 
         <g className={transition} style={{ transform: `translate(${scoreX}px)` }}>
@@ -115,7 +114,6 @@ export const LogAnalysisRankingChartView: FC<LogAnalysisRankingChartViewProps> =
           </text>
         </g>
 
-        {/* 目盛りとラベル */}
         <g fill="#6b7280" fontSize={10} fontFamily="sans-serif" textAnchor="middle">
           {[20, 35, 50, 65, 80].map((t) => (
             <g key={t}>

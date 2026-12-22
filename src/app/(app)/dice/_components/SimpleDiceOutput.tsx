@@ -47,8 +47,8 @@ const SimpleDiceResult: FC = () => {
 
   const animate = initialKey !== latestOutput.key;
   const diceElements = [];
-  for (const { dice, result } of latestOutput.result) {
-    const DiceComponent = diceComponents[dice] ?? DiceGeneric;
+  for (const { faces, result } of latestOutput.result) {
+    const DiceComponent = diceComponents[faces] ?? DiceGeneric;
     for (const count of result) {
       const index = diceElements.length;
       diceElements.push(

@@ -7,7 +7,6 @@ import { isInternalPageClick } from '@/shared/lib/navigation';
 import { confirmDiscardChanges, hasUnsavedChangesAtom } from '../saved-characters/savedCharacters';
 
 export const guardHistoryNavigation = (get: Getter) => (event: NavigateEvent) => {
-  // iframe 内や連続した履歴移動など、取り消せない場合は確認も退避もしない。
   if (event.navigationType !== 'traverse' || !event.cancelable || event.defaultPrevented || event.hashChange) return;
   if (!confirmDiscardChanges(get)) event.preventDefault();
 };

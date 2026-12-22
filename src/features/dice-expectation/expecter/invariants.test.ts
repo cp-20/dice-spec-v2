@@ -133,7 +133,6 @@ test('分布の直積は100万組まで計算し、同じ値になる組み合�
 });
 
 test('式全体で合計100万組まで計算し、定数も1通りとして数える', () => {
-  // 1,000組の加算と999,000組の減算で上限ちょうどになる。
   expect(evaluate('1d1000+1-1d999').mean).toBeCloseTo(1.5);
   expect(diceExpecter('1d1000+1-1d999+1')).toMatchObject({ success: false, limit: 'work' });
   expect(evaluate('1d9999' + '+1'.repeat(11)).range).toEqual({ min: 12, max: 10010 });

@@ -13,7 +13,6 @@ const locate = (name: string, query: string) => {
   return { width: end - start + 1, start };
 };
 
-// 略称の「ソドワ」で「ソード・ワールド」を見つけるため、includesだけで判定しない。
 export const searchByName = <T extends { name: string }>(items: T[], query: string): T[] => {
   const target = normalize(query);
   if (!target) return items;

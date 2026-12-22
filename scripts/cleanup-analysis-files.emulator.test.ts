@@ -57,7 +57,6 @@ test('解析が存在しない古いファイルだけをページをまたい�
   const expected = [...images.slice(1), ...originals.slice(1), oldOrphan].sort();
   expect((await run(false, tomorrow)).sort()).toEqual(expected);
   expect(await firebase.storagePaths('analysis-og-images')).toHaveLength(9);
-  // 検出後に本体が復旧したものは、実行時の照合で保護する。
   await firebase.seed('analyses/' + paths[0], { ownerUid: uid });
   expect((await run(true, tomorrow)).sort()).toEqual([...images.slice(2), ...originals.slice(2), oldOrphan].sort());
   expect((await firebase.storagePaths('analysis-records/' + uid)).sort()).toEqual(originals.slice(0, 2).sort());

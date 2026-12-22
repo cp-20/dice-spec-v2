@@ -12,7 +12,6 @@ export type CheckoutStatus =
   | { status: 'unavailable' | 'pending' }
   | { status: 'confirmed'; subscriptionId: string; interval: BillingInterval; amount: number };
 
-// 料金表に表示する割引前の金額 (円)。購入イベントには決済ごとの確定額を使う。
 export const PRO_PRICE_JPY: Record<BillingInterval, number> = { monthly: 300, yearly: 3000 };
 
 export const checkoutRequestSchema = v.object({

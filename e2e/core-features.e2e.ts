@@ -29,7 +29,6 @@ const additionalLogHtml = `<!DOCTYPE html>
 
 test('個数と面数を選んで好きなダイスを振れる', async ({ page }) => {
   await page.goto('/dice');
-  // プリセットを振ると個数と面数にも反映する。
   await page.getByRole('button', { name: '2D6', exact: true }).click();
   await expect(page.getByLabel('ダイスの個数')).toHaveText('2');
   await expect(page.getByRole('button', { name: 'ダイスの面数: 6' })).toBeVisible();
@@ -40,7 +39,6 @@ test('個数と面数を選んで好きなダイスを振れる', async ({ page 
   await page.getByRole('button', { name: '振る', exact: true }).click();
   await expect(page.getByText(/^1D2 => [12]\[[12]\] => [12]$/)).toBeVisible();
 
-  // 候補にない面数は入力して選べる。
   await page.getByRole('button', { name: 'ダイスの面数: 2' }).click();
   await page.getByRole('spinbutton', { name: 'その他の面数' }).fill('7');
   await page.getByRole('button', { name: '決定' }).click();
@@ -139,7 +137,6 @@ test('ログ解析を保存し、タイトル変更後に削除できる', async
     mimeType: 'text/html',
     buffer: Buffer.from(logHtml),
   });
-  // タイトルの初期値はログのファイル名から入る。
   await expect(page.getByPlaceholder('シナリオ名など')).toHaveValue('e2e-persistence-session');
   await page.getByLabel('タイトル', { exact: true }).fill('E2E保存テスト');
   const description =

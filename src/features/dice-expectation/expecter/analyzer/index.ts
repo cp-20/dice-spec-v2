@@ -20,7 +20,6 @@ const statistics = (outcomes: Outcome[]) => {
   const variance = outcomes.reduce((sum, { value, probability }) => sum + (value - mean) ** 2 * probability, 0) / total;
   if (!Number.isFinite(variance)) throw new RangeError('result is not finite');
 
-  // 累積確率を両端から計算し、左右それぞれ2.5%の出目を区間に含める。
   const edge = (start: number, step: number) => {
     let probability = 0;
     for (let i = start; ; i += step) {
@@ -64,7 +63,6 @@ export const analyzeDiceExpression = (ast: DiceAST): ExpectResult => {
           1,
           matches.reduce((sum, item) => sum + item.probability, 0),
         );
-  // グラフでもこの判定を使い、表示用に丸めた目標値で比較し直さない。
   const boundary = sign === '>=' ? matches[0] : matches.at(-1);
   return {
     ...result,

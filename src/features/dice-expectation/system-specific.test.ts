@@ -70,9 +70,7 @@ describe('systemSpecificExpecter', () => {
   });
 
   test('ダブルクロス3rdの平均達成値は振り足しをすべて含む', () => {
-    // ダイス1個では、クリティカル回数が幾何分布、最後の出目が一様分布になる。
     expect(calculateDoubleCross3rdExplodingDice(1, 8, 2).mean).toBeCloseTo(2 + (10 * 0.3) / 0.7 + 4, 9);
-    // シミュレーションで確認した値。
     expect(calculateDoubleCross3rdExplodingDice(5, 10, 0).mean).toBeCloseTo(11.487, 3);
     expect(calculateDoubleCross3rdExplodingDice(10, 5, 0).mean).toBeCloseTo(54.997, 3);
   });

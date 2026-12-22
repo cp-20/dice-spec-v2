@@ -44,7 +44,6 @@ test('クリップボードから読み込み、編集結果をココフォリ�
 
   await page.getByRole('button', { name: 'クリップボードにコピー' }).click();
   await expect(page.getByRole('button', { name: 'コピーしました' })).toBeVisible();
-  // 成功表示は書き込み完了後に出るため、同じ完了条件を再度ポーリングしない。
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await output.inputValue());
 });
 
@@ -70,7 +69,6 @@ test('保存済みキャラクターを上書き・出力・削除できる', as
   await expect(page.getByRole('article', { name: '上書き後キャラクター' })).toBeVisible();
   await page.getByRole('button', { name: 'エクスポート: 上書き後キャラクター' }).click();
   await expect(page.getByRole('button', { name: 'コピーしました: 上書き後キャラクター' })).toBeVisible();
-  // 成功表示は書き込み完了後に出るため、同じ完了条件を再度ポーリングしない。
   const exported = await page.evaluate(() => navigator.clipboard.readText());
   expect(JSON.parse(exported)).toMatchObject({
     kind: 'character',

@@ -12,7 +12,6 @@ export type EditorFormPort = {
 };
 
 export const formPortAtom = atom<EditorFormPort | null>(null);
-// 読み込み、保存、削除の完了時に、開始時と同じ認証とフォームかを判定する。
 export const editorSessionAtom = atom((get) => ({
   form: get(formPortAtom),
   uid: get(authUserAtom)?.uid ?? null,
@@ -20,7 +19,6 @@ export const editorSessionAtom = atom((get) => ({
 export const formSnapshotAtom = atom({ characterName: '', isDirty: false });
 export const editorContentVersionAtom = atom(0);
 
-// React Hook Form が正本のため、フォーム外の操作に必要な命令とスナップショットだけを接続する。
 export const syncEditorFormAtom = atom(
   null,
   (_get, set, { port, characterName, isDirty }: { port: EditorFormPort; characterName: string; isDirty: boolean }) => {

@@ -32,7 +32,6 @@ export const useCheckoutCompletion = (me: UserDocument) => {
     finished?.status === 'confirmed' &&
     (userId !== finished.userId || plan !== 'pro' || subscriptionId !== finished.subscriptionId)
   ) {
-    // 同じ契約が再開しても、以前の決済完了を表示しない。
     setCompletion({ status: null, sessionId: finished.sessionId });
   }
 
@@ -41,7 +40,6 @@ export const useCheckoutCompletion = (me: UserDocument) => {
     const sessionId = currentSession();
     if (!sessionId) return;
     if (sessionId === finished?.sessionId) {
-      // 計測に失敗してURLに残した決済IDは、契約変更後に再利用しない。
       if (finished.status === null) clearSession();
       return;
     }
@@ -79,7 +77,6 @@ export const useCheckoutCompletion = (me: UserDocument) => {
     return () => {
       active = false;
     };
-    // Webhookの反映を購読したときも照会し直す。
   }, [attempt, userId, plan, subscriptionId, finished]);
 
   const retry = () => {

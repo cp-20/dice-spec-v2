@@ -12,7 +12,7 @@ test('入力・プリセットの個数と面数、出目の合計、結果表�
   const checkResult = (count: number, faces: number) => {
     const output = result.current.output.latestOutput!;
     const [roll] = output.result;
-    expect(roll.dice).toBe(String(faces));
+    expect(roll.faces).toBe(String(faces));
     expect(roll.result).toHaveLength(count);
     expect(roll.result.every((n) => Number.isInteger(n) && n >= 1 && n <= faces)).toBe(true);
     const sum = roll.result.reduce((a, b) => a + b, 0);
@@ -38,7 +38,6 @@ test('入力・プリセットの個数と面数、出目の合計、結果表�
   act(() => result.current.input.rollInput());
   const fourth = checkResult(1, 2);
   expect(new Set([first, second, third, fourth].map((entry) => entry.key)).size).toBe(4);
-  // 過去の999個分の出目も全文を残し、アニメーション用の数値配列は最新分だけにする。
   expect(result.current.output.history).toEqual([third, second, first]);
 });
 

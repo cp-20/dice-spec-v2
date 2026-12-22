@@ -11,9 +11,7 @@ const analysisSchema = v.object({ fields: v.object({ ownerUid: v.object({ string
 
 const getAnalysisOgpUrl = async (analysisId: string) => {
   try {
-    // 未生成・非公開のときは既定の画像を使う。本文の表示を長時間待たせない。
     const options = { cache: 'no-store', signal: AbortSignal.timeout(3000) } as const;
-    // 公開・限定公開の解析だけを匿名で読み、画像の所有者を解析本体から決める。
     const document = firestoreDocumentUrl(`${FIREBASE_COLLECTIONS.analyses}/${encodeURIComponent(analysisId)}`);
     const analysis = await fetch(`${document}?mask.fieldPaths=ownerUid`, options);
     if (!analysis.ok) {

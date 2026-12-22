@@ -198,10 +198,6 @@ export const toCcfoliaEditorCharacter = (character: CcfoliaCharacterData): Ccfol
   ...(character.clipboardExtensions ? { clipboardExtensions: character.clipboardExtensions } : {}),
 });
 
-/**
- * 与えられたテキストをパースして {@link CcfoliaEditorCharacter} を返す
- * パース不可能な場合は例外を投げる
- */
 export const parseCcfoliaClipboardCharacter = (text: string): CcfoliaEditorCharacter => {
   const parsedJson: unknown = JSON.parse(text);
   const data = v.parse(clipboardCharacterSchema, parsedJson);

@@ -10,7 +10,6 @@ export const getCategory = (category: string) => {
   return entry;
 };
 
-// 下書きのプレビューは直接URLだけに許可する。公開一覧やサイトマップには使わない。
 export const articlesForRoute = (articles: ContentArticle[], mode: string = process.env.NODE_ENV) =>
   mode === 'development' ? articles : articles.filter((article) => article.isPublished);
 

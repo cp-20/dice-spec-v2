@@ -1,6 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
 
-// UI 文言の表記ゆれを機械的に防ぐ。ルールの正本は docs/ui-style-guide.md。
 const files = globSync('src/**/*.{ts,tsx}', { exclude: (path) => /\.test\.tsx?$/.test(path) });
 
 const rules = [

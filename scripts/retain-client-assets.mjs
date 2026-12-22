@@ -47,7 +47,6 @@ export async function fetchPreviousAsset(version, path) {
 }
 
 async function bootstrapAssets(version) {
-  // 初回も稼働中の画面を保護するため、生成済みのクライアント一覧から旧JS・CSSを復元する。
   const modules = ['./vinext-client-assets.js', './__vite_rsc_assets_manifest.js'].map((name) => {
     const entry = version.modules.find((module) => module.name === name);
     if (!entry) throw new Error(`旧アセットの一覧が見つかりません: ${name}`);
@@ -58,7 +57,6 @@ async function bootstrapAssets(version) {
   ].filter(isClientAsset);
   if (paths.length === 0) throw new Error('旧アセットの一覧が空のため、デプロイを中止しました。');
   const current = {};
-  // 同時取得数を制限し、初回の移行で配信先へ集中アクセスしない。
   const pending = paths.values();
   await Promise.all(
     Array.from({ length: 8 }, async () => {
@@ -78,7 +76,6 @@ export async function retainClientAssets(previous, manifest, now = Date.now()) {
     : await bootstrapAssets(previous);
   const current = Object.fromEntries(Object.entries(manifest).filter(([path]) => isClientAsset(path)));
   const retained = { ...history.retained };
-  // 公開からの日数ではなく、現役の一覧から外れた時点を保持期間の起点にする。
   for (const [path, asset] of Object.entries(history.current)) {
     retained[path] = { ...asset, expiresAt: now + retentionMs };
   }

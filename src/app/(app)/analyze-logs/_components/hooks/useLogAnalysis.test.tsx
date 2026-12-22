@@ -20,7 +20,6 @@ const useAnalysisPage = () => ({
   system: useLogAnalysisSystem(),
   character: useCharacterSelect(),
   analysis: useLogAnalysis(),
-  // 画面では複数の部品が同じ解析結果を読む。
   sameAnalysis: useLogAnalysis(),
 });
 
@@ -32,10 +31,8 @@ test('自動判定したシステムと選択を、ログの追加・絞り込�
   await act(() => result.current.files.importFiles([logFile('first.json')]));
   expect(result.current.system.system).toBe('CoC7th');
   expect(result.current.analysis.result?.type).toBe('success');
-  // 解析結果を読む箇所が複数あっても、計測は1回だけ送る。
   expect(analyzeEvents()).toHaveLength(1);
 
-  // 手動で選んだシステムは、ログを追加しても自動判定で上書きされない。
   act(() => result.current.system.changeSystem('CoC6th'));
   await act(() => result.current.files.importFiles([logFile('second.json')]));
   expect(result.current.files.logFiles).toHaveLength(2);
@@ -45,12 +42,10 @@ test('自動判定したシステムと選択を、ログの追加・絞り込�
   act(() => result.current.character.selectCharacter('character-相棒'));
   expect(result.current.character.character).toBe('character-相棒');
 
-  // 選択中のキャラクターの判定がないタブへ絞り込むと、全体の集計へ戻る。
   act(() => result.current.tabs.toggleTab('[info]'));
   expect(result.current.analysis.result?.type).toBe('success');
   expect(result.current.character.character).toBe(ALL_CHARACTER_ID);
 
-  // 選択肢が復活しても、明示的に選ぶまでは全体を表示する。
   act(() => result.current.tabs.toggleTab('[info]'));
   expect(result.current.character.character).toBe(ALL_CHARACTER_ID);
   act(() => result.current.character.selectCharacter('character-相棒'));
@@ -62,7 +57,6 @@ test('自動判定したシステムと選択を、ログの追加・絞り込�
   expect(result.current.system.system).toBeNull();
   expect(result.current.analysis.result).toBeNull();
 
-  // 削除後に読み込んだログは、前回の手動選択やキャラクター選択を引き継がない。
   await act(() => result.current.files.importFiles([logFile('third.json')]));
   expect(result.current.system.system).toBe('CoC7th');
   expect(result.current.character.character).toBe(ALL_CHARACTER_ID);

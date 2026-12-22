@@ -1,25 +1,20 @@
 {
-  // フォーマットと Lint は Oxc (oxfmt / oxlint) を使う
   "editor.defaultFormatter": "oxc.oxc-vscode",
   "[mdx]": {
     "editor.defaultFormatter": "unifiedjs.vscode-mdx"
   },
 
-  // セーブ時に自動でフォーマットとLintを実行
   "editor.formatOnSave": true,
   "editor.codeActionsOnSave": {
     "source.fixAll.oxc": "always",
     "source.fixAll.stylelint": "always"
   },
 
-  // workspaceのTypeScriptを利用するように
   "typescript.tsdk": "node_modules/typescript/lib",
 
-  // Stylelintの設定
   "stylelint.configFile": ".stylelintrc.js",
   "stylelint.packageManager": "pnpm",
   "stylelint.validate": ["css"],
 
-  // ファイルの末尾に空行を挿入するように
   "files.insertFinalNewline": true
 }

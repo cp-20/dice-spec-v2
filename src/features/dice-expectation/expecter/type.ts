@@ -40,23 +40,17 @@ export type ExpectResult = ExpectResultWithTarget | ExpectResultWithoutTarget;
 
 type ExpectResultWithoutTarget = {
   withTarget: false;
-  // 期待値 (expected value)
   mean: number;
-  // 標準偏差 (standard deviation)
   SD: number;
-  // 分散 (variance)
   variance: number;
-  // 範囲 (range)
   range: {
     min: number;
     max: number;
   };
-  // 信頼区間 (confidence interval)
   CI: {
     min: number;
     max: number;
   };
-  // 分布 (distribution)
   distribution: Record<string, number>;
 };
 
@@ -64,11 +58,8 @@ type ExpectResultWithTarget = {
   withTarget: true;
   target: {
     sign: InequalitySign;
-    // 比較と表示に同じ10進表記を使う。
     text: string;
-    // 「以上」なら達成できる最小の出目、「以下」なら最大の出目。達成できない場合はnull。
     boundary: number | null;
   };
-  // 確率 (possibility)
   chance: number;
 } & Omit<ExpectResultWithoutTarget, 'withTarget'>;

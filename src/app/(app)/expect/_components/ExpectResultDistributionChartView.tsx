@@ -64,7 +64,6 @@ export const ExpectResultDistributionChartView: FC<{ result: SuccessExpectResult
 
     return defineChart({
       ...commonChartOption,
-      // 密な分布でもフォーカス用の要素を出目ごとに生成せず、ガイドを1つ描く。
       focusRing: false,
       marks: [
         ...segments.flatMap(({ points: segmentPoints, color: { fill, stroke } }) => [
@@ -93,7 +92,6 @@ export const ExpectResultDistributionChartView: FC<{ result: SuccessExpectResult
           },
         },
       },
-      // 点・線・塗りを別々に選ばず、タップも矢印キーも同じ出目を1つの候補にする。
       focus: { ...focusNearestX, navigation: (points) => focusGroupX.navigation(points) },
       tooltip: {
         ...commonChartOption.tooltip,
@@ -105,6 +103,5 @@ export const ExpectResultDistributionChartView: FC<{ result: SuccessExpectResult
     });
   }, [result]);
 
-  // 式を変えた直後に前の出目を選択できないよう、読み込み状態を保ったまま描画だけを作り直す。
   return <InteractiveChart key={command} definition={definition} ariaLabel="確率分布" />;
 };

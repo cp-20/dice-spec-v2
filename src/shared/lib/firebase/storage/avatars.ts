@@ -80,7 +80,6 @@ export const uploadAvatarFromFileToStorage = async (
 ): Promise<string> => {
   const preparedFile = await prepareAvatar(file);
   const arrayBuffer = await preparedFile.arrayBuffer();
-  // Firestore の保存に失敗しても、保存済みの URL から元の画像を読めるようにする。
   const path = storagePaths.getAvatarPath(uid, `avatar-${nanoid()}`);
   const result = await uploadBufferToStorage(storage, path, arrayBuffer, { contentType: preparedFile.type });
   return getDownloadURL(result.ref);

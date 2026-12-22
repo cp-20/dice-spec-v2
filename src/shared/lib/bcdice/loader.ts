@@ -17,7 +17,6 @@ export const { gameSystems, gameSystemsById } = createGameSystemCatalog(
   v.parse(v.array(gameSystemSchema), loader.listAvailableGameSystems()),
 );
 
-// 同時選択で同じシステムを重複初期化しない。取得失敗は次の操作で再試行できるようにする。
 const systems = new Map<string, ReturnType<typeof loader.dynamicLoad>>();
 export const loadGameSystem = (id: string) => {
   let system = systems.get(id);

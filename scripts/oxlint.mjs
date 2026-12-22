@@ -1,4 +1,3 @@
-// 名前付きインポートの別名と React.useState の両方を扱う。
 const callOf = (module, names, check) => ({
   create(context) {
     const imports = new Set();
@@ -35,7 +34,6 @@ const noEffect = callOf('react', ['useEffect', 'useLayoutEffect', 'useInsertionE
 const noStateCopy = callOf('react', ['useState'], (context, node) => {
   const [initial] = node.arguments;
   if (!initial) return;
-  // 初期化関数のローカル変数とモジュール定数は、再描画で変わる値ではない。
   const inside = ({ identifier }) => identifier.range[0] >= initial.range[0] && identifier.range[1] <= initial.range[1];
   for (
     let scope = context.sourceCode.getScope(node);

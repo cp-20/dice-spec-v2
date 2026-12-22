@@ -5,7 +5,6 @@ import { Text } from '@/shared/components/Typography/Text';
 export const RichText: FC<ComponentProps<'p'> & { text: string }> = ({ text, ...props }) => {
   const children: ReactNode[] = [];
   let offset = 0;
-  // 同じURLが複数回現れても、原文の位置で区別する。
   for (const match of text.matchAll(/\r\n?|\n|https?:\/\/[\w!?/+\-~;.,*&@#$%()'[\]:=]+/g)) {
     const token = match[0];
     children.push(text.slice(offset, match.index));

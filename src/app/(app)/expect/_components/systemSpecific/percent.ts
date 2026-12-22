@@ -3,7 +3,6 @@ import { round } from '@/shared/lib/round';
 export const percent = (value: number) => {
   const tenths = value * 1000;
   const lower = Math.floor(tenths);
-  // 0〜1の確率を0.1%単位に換算し、振り足しなどの計算誤差内で中間なら偶数側を選ぶ。
   const halfway = Math.abs(tenths - lower - 0.5) <= Number.EPSILON * 1000;
   return (halfway ? lower + (lower % 2) : Math.round(tenths)) / 10;
 };

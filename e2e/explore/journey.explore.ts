@@ -4,7 +4,6 @@ import { expect, test } from './fixtures';
 
 const paths = ['/dice', '/expect', '/analyze-logs', '/ccfolia'] as const;
 
-// 操作と入力はシードで再現し、実際の出目には範囲と合計の条件だけを課す。
 test('主要機能を行き来しても、選択と結果が一致し、ページ内の操作が収まる', async ({
   page,
   seed,

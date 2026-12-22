@@ -36,7 +36,6 @@ const importLogsAtom = atom(null, async (get, set, files: File[]) => {
       } catch (error) {
         errors.push({ name: file.name, code: error instanceof LogImportError ? error.code : 'read' });
       }
-      // 全消去前に始めた取込は、次の一覧にもエラー通知にも反映しない。
       if (get(logSessionAtom) !== session) return null;
     }
     if (importedFiles.length > 0) {
@@ -48,7 +47,6 @@ const importLogsAtom = atom(null, async (get, set, files: File[]) => {
   return errors;
 });
 
-// 除外したタブだけを記録すれば、ファイルを追加しても新しいタブは選択済みになる。
 const excludedTabsAtom = atom<string[]>([]);
 
 const logTabOptionsAtom = atom((get) => Array.from(new Set(get(mergedLogsAtom).logs.map(({ tab }) => tab))));
@@ -59,7 +57,6 @@ const enabledTabsAtom = atom((get) => {
 });
 const detectedSystemAtom = atom((get) => detectSystem(get(mergedLogsAtom).logs));
 
-// ユーザーが選んだシステムは、ログを追加しても自動判定で上書きしない。ログを消すまで保持する。
 const selectedSystemAtom = atom<System | null>(null);
 const logAnalysisSystemAtom = atom(
   (get) => get(selectedSystemAtom) ?? get(detectedSystemAtom),
@@ -85,11 +82,9 @@ const analyzedResultAtom = atom<LogAnalysisResult>((get) => {
   return results.length ? { type: 'success', results, system: prepared.system } : { type: 'error' };
 });
 
-// 集計が一度でも成功したら、絞り込みが0件になっても保存欄は全消去まで残す。
 const showAnalysisSavePanelAtom = atom(false);
 export const useShowAnalysisSavePanel = () => useAtomValue(showAnalysisSavePanelAtom);
 
-// 解析結果を読む箇所の数に関わらず、結果が変わるたびに1回だけ計測する。
 const logAnalysisResultAtom = withAtomEffect(analyzedResultAtom, (get, set) => {
   const result = get(analyzedResultAtom);
   if (result === null) return;

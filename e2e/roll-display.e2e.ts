@@ -165,7 +165,6 @@ test('振り直すと本文を動かさず出力欄だけ先頭に戻り、長�
   const output = page.getByRole('region', { name: '出力', exact: true });
   const input = page.getByLabel('ダイスコマンド');
   const position = () => input.evaluate((el) => el.getBoundingClientRect().top);
-  // 入力欄のフォーカスでブラウザが本文をスクロールする前に、両方の欄を表示する。
   await output.evaluate((el) => {
     el.scrollIntoView({ block: 'start' });
     el.scrollTop = el.scrollHeight;

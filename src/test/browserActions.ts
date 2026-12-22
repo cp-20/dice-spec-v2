@@ -3,7 +3,6 @@ import { userEvent } from 'vitest/browser';
 
 export const click = (element: Element) => act(async () => userEvent.click(element));
 
-// 通知を表示した後、読み上げ領域にも同じ内容が反映されてから閉じる。
 export const expectNotice = async (text: string | RegExp) => {
   await screen.findAllByText(text);
   await waitFor(() =>

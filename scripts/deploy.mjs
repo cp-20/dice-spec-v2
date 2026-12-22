@@ -136,7 +136,6 @@ if (!args.includes('--dry-run')) {
   const previous = await api(`/workers/workers/${workerName}/versions/${versions[0].version_id}?include=modules`);
   const retained = await retainClientAssets(previous, manifest);
   const assets = await api(`/workers/scripts/${workerName}/assets-upload-session`, { manifest: retained.manifest });
-  // Cloudflare が再アップロードを要求した旧ファイルだけ、固定バージョンURLから取得する。
   for (const bucket of assets.buckets) {
     const form = new FormData();
     for (const assetHash of bucket) {

@@ -24,7 +24,6 @@ test('プラン変更前の解析に表示名とプランを反映し、同じ�
     analysisCountSyncAnalysisId: null,
   };
   await firebase.seed(`users/${uid}`, user);
-  // 課金サーバーは users.plan だけを書き換えるため、解析の owner には保存時のプランが残る。
   await firebase.seed('analyses/analysis-1', {
     id: 'analysis-1',
     title: 'Session 1',

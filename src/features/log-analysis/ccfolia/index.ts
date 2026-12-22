@@ -9,7 +9,6 @@ export type { System } from '@/features/log-analysis/model';
 
 type Rolls = DiceResultForCharacter['results'];
 
-// ログとゲームが変わるまで判定を再利用する。各集計では配列を作り直し、元の発言順に並べる。
 export const prepareCcfoliaLog = (system: System, input: StructuredLog[]) => {
   const rows: { tab: string; character: string; roll: Rolls[number] }[] = [];
   for (const { message, tab, character } of input) {
@@ -19,7 +18,6 @@ export const prepareCcfoliaLog = (system: System, input: StructuredLog[]) => {
     }
   }
 
-  // 判定がなければ空配列。先頭は全体集計、以降は有効な判定の初出順にキャラを並べる。
   return (tabs?: string[]): DiceResultForCharacter[] => {
     const selected = tabs && new Set(tabs);
     const all: Rolls = [];

@@ -1,4 +1,3 @@
-// 同じURLでもリンクで開き直した履歴には、直前に読んでいた位置を引き継がない。
 export const createScrollRestoration = () => {
   const positions = new Map<string, number>();
   let initial = true;

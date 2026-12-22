@@ -86,7 +86,6 @@ export const filteredAndSortedMyAnalysesAtom = atom((get) => {
   const characterId = get(selectedCharacterIdAtom);
   const sort = get(sortOptionAtom);
 
-  // 表示とソートで同じ集計値を使う。先に絞り込み、比較のたびにキャラを探し直さない。
   const cards = get(myAnalysesAtom).flatMap((analysis) => {
     if (system !== ALL_SYSTEM_ID && analysis.systemId !== system) return [];
     const character = analysis.characterResults.find((result) => result.id === characterId);

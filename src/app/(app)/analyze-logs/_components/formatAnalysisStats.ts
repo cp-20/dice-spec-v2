@@ -1,7 +1,6 @@
 import type { DiceResultSummary } from '@/features/log-analysis/model';
 import { round } from '@/shared/lib/round';
 
-// 評価回数の記録がない既存データは保存済みの成功率を使う。評価対象が0件のときだけ成功率を省く。
 export function formatAnalysisStats(summary: DiceResultSummary) {
   const { evaluatedRollCount, diceRollCount, diceCount } = summary;
   return {

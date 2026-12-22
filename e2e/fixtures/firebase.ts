@@ -173,18 +173,15 @@ const createAuthUser = async (email: string, password: string): Promise<string> 
   return response.localId;
 };
 
-// 同じワーカーで繰り返しても保存件数や解析結果を別のテストに引き継がない。
 export const test = base.extend<{ firebaseUser: FirebaseE2eUser }>({
   firebaseUser: async ({ page }, use) => {
     const email = `dice-spec-e2e-${randomUUID()}@dicespec.test`;
     const password = randomUUID();
-    // 未ログインでの初期表示とテスト利用者の準備は独立している。両方が終わってからログインする。
     const account = createAuthUser(email, password).then(async (uid) => {
       await patchDocument(`users/${uid}`, userFields(uid));
       return uid;
     });
     const signIn = async () => {
-      // Googleログイン用の外部スクリプトを読まずに、共通ヘッダーで認証を確認する。
       await Promise.all([page.goto('/dice'), account]);
       await page.waitForFunction(() => typeof window.__diceSpecFirebaseEmulatorSignIn === 'function');
       await page.evaluate(

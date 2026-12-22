@@ -59,7 +59,6 @@ export const AnalysisSavePanel: FC = () => {
   const { logFiles, sessionId } = useLogFiles();
   const ownerUid = useFirebaseAuth().authUser?.uid;
   const firstFile = logFiles[0].name;
-  // 追加時は入力を保ち、別の卓や所有者にタイトルや公開範囲を引き継がない。
   return <AnalysisSaveForm key={JSON.stringify([sessionId, ownerUid])} ownerUid={ownerUid} firstFile={firstFile} />;
 };
 
@@ -87,7 +86,6 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
   const limitReached = !isPro && savedCount >= SAVE_ANALYSIS_LIMIT_FREE;
   const sessionDateValue = new Date(sessionDate);
 
-  // 保存中も、成功して遷移を待つ間も、同じ解析を二重に送れない。
   const [saved, submit, pending] = useActionState(
     async (_saved: boolean, { button, payload }: { button: HTMLButtonElement; payload: SaveAnalysisPayload }) => {
       try {
@@ -97,7 +95,6 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
           show_record_details: payload.showRecordDetails,
           plan: payload.owner.plan,
         });
-        // 別の卓を開いたり画面を離れたりした後で、前の保存先へ移動しない。
         if (button.isConnected) router.push(`/analyze-logs/${analysisId}`);
         return true;
       } catch (err) {

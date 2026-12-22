@@ -23,7 +23,6 @@ const PopoverContent: React.FC<React.ComponentPropsWithRef<typeof PopoverPrimiti
       align={align}
       sideOffset={sideOffset}
       onCloseAutoFocus={(event) => {
-        // 閉じる操作で別の入力欄に移ったときはフォーカスを奪わない。
         if (document.activeElement !== document.body) event.preventDefault();
       }}
       className={cn(

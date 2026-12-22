@@ -10,7 +10,6 @@ export class LogImportError extends Error {
   }
 }
 
-// 画像を含む出力やZIPの展開でブラウザのメモリを使い切らないよう、読み込み前に制限する。
 export const MAX_LOG_FILE_BYTES = 256 * 1024 * 1024;
 const isLogName = (name: string) => /\.(html?|json)$/i.test(name);
 

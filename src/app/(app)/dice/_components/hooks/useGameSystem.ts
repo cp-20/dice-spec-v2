@@ -9,7 +9,6 @@ import { rememberSystemAtom } from '../gameSystemHistory';
 
 export const systemIdAtom = atom('DiceBot');
 
-// 先行する読み込みの完了で後の選択を上書きしない。読み込み中も入力とシステムの変更は受け付ける。
 const engineAtom = unwrap(
   atomWithRefresh((get) =>
     loadGameSystem(get(systemIdAtom)).catch((error: unknown) => {

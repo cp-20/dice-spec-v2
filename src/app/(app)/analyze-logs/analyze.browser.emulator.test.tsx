@@ -68,7 +68,6 @@ test('ドラッグ中・取消・空ドロップ・ファイルの混在を区�
   expect(screen.queryByRole('button', { name: '解析結果をシェア' })).toBeNull();
   fireEvent.dragEnter(zone);
   const instruction = screen.getByText('離してアップロード');
-  // ドロップ先の中で、背景から文字の上に移っても案内を消さない。
   fireEvent.dragLeave(zone, { relatedTarget: instruction });
   expect(screen.getByText('離してアップロード')).toBe(instruction);
   expect(fireEvent.dragOver(zone)).toBe(false);
@@ -363,7 +362,6 @@ test('別の卓に切り替えた後に前の保存が失敗しても、原文�
   const originals = () => firebase.storagePaths('analysis-records/' + firebase.uid());
   const { result: notice } = renderHook(useToast);
   const previous = notice.current?.id;
-  // 原文が保存された後も本体の書き込みを保留し、卓を切り替えてから Rules による拒否を受け取る。
   await disableNetwork(firestore);
   try {
     fireEvent.click(saving());

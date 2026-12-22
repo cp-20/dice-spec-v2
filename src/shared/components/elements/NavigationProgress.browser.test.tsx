@@ -74,7 +74,6 @@ test('内部リンクとクエリの変更は遷移開始からURL反映後ま�
   act(() => history.replaceState(null, '', '/expect?sort=name'));
   const bar = indicator()!.nextElementSibling!;
   await waitFor(() => expect(indicator()).toBeNull());
-  // 消える途中で進捗が先頭に巻き戻らない。
   expect(bar.getBoundingClientRect().width).toBeCloseTo(bar.parentElement!.getBoundingClientRect().width, 0);
 });
 
@@ -127,7 +126,6 @@ test('同じURLをリンクで開くと本文は先頭に戻り、戻る・進�
     </BrowserRouter>,
   );
   const panel = screen.getByRole('main');
-  // スクロール通知を待たずに次のページへ進む。履歴には移動直前の位置を残す。
   panel.scrollTop = 450;
   act(() => history.pushState(null, '', '/expect'));
   expect(panel.scrollTop).toBe(0);

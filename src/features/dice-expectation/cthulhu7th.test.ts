@@ -7,7 +7,6 @@ const enumerateRolls = (bonusPenaltyDice: number) => {
   for (let combination = 0; combination < combinations; combination++) {
     const tens = Array.from({ length: diceCount }, (_, i) => Math.floor(combination / 10 ** i) % 10);
     for (let ones = 0; ones < 10; ones++) {
-      // 十の位ではなく出目全体を比べる。00 と 0 の組は 100 として扱う。
       const candidates = tens.map((digit) => digit * 10 + ones || 100);
       counts[bonusPenaltyDice >= 0 ? Math.min(...candidates) : Math.max(...candidates)]++;
     }

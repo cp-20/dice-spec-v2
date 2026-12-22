@@ -22,7 +22,6 @@ type Spec = {
   rating?: boolean;
 };
 
-// コマンドを生成し、表示文字列から復元した出目と成否をBCDice自身の構造化結果と照合する。
 const specs: Spec[] = [
   {
     system: 'CoC6th',
@@ -38,7 +37,6 @@ const specs: Spec[] = [
     commands: fc
       .tuple(number(-2, 2), number(1, 100))
       .map(([modifier, target]) => ({ command: `CC(${modifier})<=${target}`, target })),
-    // 最初の十の位と全候補に共通する一の位を使う。00は100。
     results: (dice) => [(dice[0] % 10) * 10 + (dice.at(-1)! % 10) || 100],
   },
   {

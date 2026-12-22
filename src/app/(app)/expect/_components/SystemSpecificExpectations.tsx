@@ -18,7 +18,6 @@ const systems = [
 ];
 
 export const SystemSpecificExpectations: FC = () => {
-  // 先頭が選択中。開いたパネルだけを残し、画面を離れるまで入力を保持する。
   const [opened, setOpened] = useState([systems[0].id]);
   const select = (id: string) => {
     setOpened((previous) => [id, ...previous.filter((item) => item !== id)]);

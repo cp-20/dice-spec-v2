@@ -23,7 +23,6 @@ export const initializeFirebaseTestEnvironment = (rules = firestoreRules) => {
   return initializeTestEnvironment({ projectId, firestore: { ...firestore, rules }, storage });
 };
 
-// 失敗時の動作を試す間だけ、テストファイル専用のプロジェクトに厳しい権限を設定する。
 export const withRestrictedFirestore = async (access: 'readOwnUser' | 'none', run: () => Promise<void>) => {
   const allow = access === 'readOwnUser' ? 'allow get: if request.auth.uid == uid;' : 'allow read, write: if false;';
   const rules =
@@ -51,7 +50,6 @@ export const setupFirebaseIntegration = () => {
   });
 
   afterEach(async () => {
-    // サインアウトの通知より先にUIの購読を解除する。
     cleanup();
     const user = getFirebaseAuth().currentUser;
     if (user) await deleteUser(user);

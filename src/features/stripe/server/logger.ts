@@ -211,9 +211,6 @@ const withoutCustomerData = ({ message, error }: StripeLog) => {
   return report;
 };
 
-/**
- * ログ送信の失敗で Stripe の処理を止めない。
- */
 export const sendStripeLog = async (log: StripeLog) => {
   const timestamp = new Date().toISOString();
   const consolePayload = {
@@ -226,7 +223,6 @@ export const sendStripeLog = async (log: StripeLog) => {
 
   console.log(`[Stripe][${log.level}]`, consolePayload);
 
-  // テスト中の通知先はローカルの受信サービスに限定する。
   if (testEnv?.emulators && !testEnv.servicesPort) return;
   const { audit, notification } = stripeLogMessages(log, timestamp);
   const requests = [postDiscordWebhook('audit', audit)];

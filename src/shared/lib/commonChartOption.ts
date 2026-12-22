@@ -34,7 +34,6 @@ export const commonChartAxis = {
   },
 } satisfies Omit<ChartAxisOptions, 'scale'>;
 
-// 遅延読み込み時の初期SVGにも、初回表示のアニメーションを適用する。
 export const chartRenderer = motion({ initial: 'always', transition: { type: 'tween', duration: enterDuration } });
 
 export const probabilityFormat = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumSignificantDigits: 3 });

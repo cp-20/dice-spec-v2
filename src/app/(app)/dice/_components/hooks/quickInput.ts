@@ -14,7 +14,6 @@ const initialItems = [
 ];
 const historyLimit = 100;
 
-// 保存順を保ち、重複したコマンドはお気に入りを優先する。入力された表記は変更しない。
 const organize = (items: QuickInputItem[]) => {
   const favorites = new Set<string>();
   const history = new Set<string>();
@@ -40,7 +39,6 @@ const quickInputAtom = atomWithLocalStorage(
   ),
 );
 
-// 最初の操作がお気に入り登録なら、空いた履歴の枠に旧データの101件目を繰り上げる。
 export const quickInputItemsAtom = atom((get) => organize(get(quickInputAtom)));
 
 export const addQuickInputAtom = atom(null, (_get, set, command: string) => {
