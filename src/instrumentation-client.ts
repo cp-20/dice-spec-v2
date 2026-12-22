@@ -11,7 +11,7 @@ window.addEventListener('error', (event) => {
   if (!reloadOnceOnChunkLoadError(event.error ?? event.message)) captureUncaughtException(event);
 });
 window.addEventListener('unhandledrejection', (event) => {
-  const { reason } = event;
+  const reason: unknown = event.reason;
   if (reloadOnceOnChunkLoadError(reason) || !shouldReportClientException(reason)) event.preventDefault();
   else captureUncaughtException(event);
 });

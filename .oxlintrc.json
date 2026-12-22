@@ -142,12 +142,6 @@
           }
         ]
       }
-    },
-    {
-      "files": ["src/instrumentation-client.ts", "src/test/sentry.ts"],
-      "rules": {
-        "typescript/no-misused-promises": "off"
-      }
     }
   ],
   "jsPlugins": ["./scripts/oxlint.mjs"],

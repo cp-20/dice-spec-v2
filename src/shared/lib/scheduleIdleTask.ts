@@ -3,7 +3,7 @@ export const afterPageLoad = (page: Window, start: () => void) => {
   else page.addEventListener('load', start, { once: true });
 };
 
-export const scheduleIdleTask = (task: () => void, timeout: number, delay = 0) => {
+export const scheduleIdleTask = (task: () => unknown, timeout: number, delay = 0) => {
   let cancelIdle: (() => void) | undefined;
   const schedule = () => {
     if (typeof window.requestIdleCallback === 'function') {

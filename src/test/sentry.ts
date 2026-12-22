@@ -20,6 +20,7 @@ export const sentryEmulator = (): Plugin => ({
       return c.json({});
     });
     app.get('/:project', (c) => c.json(inboxes.get(c.req.param('project'))?.splice(0) ?? []));
-    server.middlewares.use('/__test__/sentry', getRequestListener(app.fetch, { overrideGlobalObjects: false }));
+    const listener = getRequestListener(app.fetch, { overrideGlobalObjects: false });
+    server.middlewares.use('/__test__/sentry', (request, response) => void listener(request, response));
   },
 });
