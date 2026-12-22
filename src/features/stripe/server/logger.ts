@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 
 import { runtimeEnv, testEnv } from '@/shared/lib/env';
+import { captureServerException } from '@/shared/lib/sentryServer';
 
 type StripeLogLevel = 'info' | 'success' | 'error' | 'warning';
 
@@ -189,6 +190,16 @@ export const stripeLogMessages = (log: StripeLog, timestamp: string) => {
   return { audit, notification };
 };
 
+// 元の例外の文言には顧客のメールアドレスなどが入り得るため、種類と発生位置だけを引き継ぐ。
+const withoutCustomerData = ({ message, error }: StripeLog) => {
+  const report = new Error(message);
+  if (error instanceof Error) {
+    report.name = error.name;
+    report.stack = error.stack?.replace(error.message, () => message);
+  }
+  return report;
+};
+
 /**
  * ログ送信の失敗で Stripe の処理を止めない。
  */
@@ -207,9 +218,14 @@ export const sendStripeLog = async (log: StripeLog) => {
   // テスト中の通知先はローカルの受信サービスに限定する。
   if (testEnv?.emulators && !testEnv.servicesPort) return;
   const { audit, notification } = stripeLogMessages(log, timestamp);
-  const requests = [postDiscordWebhook(() => runtimeEnv.stripe.auditDiscordWebhookUrl, audit, 'audit')];
+  const requests: Promise<void>[] = [
+    postDiscordWebhook(() => runtimeEnv.stripe.auditDiscordWebhookUrl, audit, 'audit'),
+  ];
   if (notification) {
     requests.push(postDiscordWebhook(() => runtimeEnv.stripe.discordWebhookUrl, notification, 'notification'));
+  }
+  if (log.level === 'error') {
+    requests.push(captureServerException(withoutCustomerData(log), { eventType: log.eventType }));
   }
 
   await Promise.all(requests);

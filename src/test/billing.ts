@@ -47,6 +47,7 @@ export const setupBillingIntegration = () => {
   const idempotency = new Map<string, string>();
   const audit: Record<string, unknown>[] = [];
   const notifications: { title: string; description: string }[] = [];
+  const sentryEvents: { exception: { values: { type: string; value: string; stacktrace?: object }[] } }[] = [];
   const discordWebhooks = new Set(['audit', 'notification']);
   const app = new Hono();
   const proxy = createFirestoreAdminProxy(config.emulators.firestore);
@@ -143,6 +144,14 @@ export const setupBillingIntegration = () => {
     return c.body(null, 204);
   });
 
+  app.post('/sentry/api/1/envelope/', async (c) => {
+    const [, ...lines] = (await c.req.text()).split('\n');
+    for (let index = 0; index + 1 < lines.length; index += 2) {
+      if (JSON.parse(lines[index]).type === 'event') sentryEvents.push(JSON.parse(lines[index + 1]));
+    }
+    return c.json({});
+  });
+
   beforeAll(async () => {
     proxy.listen(0, host);
     await once(proxy, 'listening');
@@ -174,6 +183,7 @@ export const setupBillingIntegration = () => {
     for (const data of [customers, sessions, checkouts, subscriptions, idempotency]) data.clear();
     audit.length = 0;
     notifications.length = 0;
+    sentryEvents.length = 0;
   });
   afterAll(async () => {
     await Promise.all(
@@ -194,6 +204,7 @@ export const setupBillingIntegration = () => {
     subscriptions,
     audit,
     notifications,
+    sentryEvents,
     discordWebhooks,
   };
 };

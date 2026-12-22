@@ -29,9 +29,12 @@ test('オフライン時の読込失敗から復帰し、実SDKからローカ�
       sdk.captureEvent({ level: 'warning', extra: { operation: 'import' } }),
     ];
     expect(await sdk.flush(4000)).toBe(true);
-    const events: { event_id: string }[] = await (await fetch(inbox)).json();
+    const events: { event_id: string; user: unknown }[] = await (await fetch(inbox)).json();
     expect(events.map((event) => event.event_id).sort()).toEqual(sent.sort());
     expect(JSON.stringify(events)).toContain('計算処理が失敗しました');
+    const [{ user }] = events;
+    expect(user).toEqual({ id: expect.stringMatching(/^[\da-z]{8,}$/) });
+    for (const event of events) expect(event.user).toEqual(user);
     await vi.waitFor(() => expect(sdk.getClient()?.getIntegrationByName('Replay')).toBeDefined(), { timeout: 4000 });
     const withoutStack = new Error('スタックなしの処理失敗');
     withoutStack.stack = '';

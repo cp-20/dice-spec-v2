@@ -360,6 +360,14 @@ test('管理権限なしでは契約と処理済み記録に触れず、復旧�
       eventType: 'webhook',
       details: { eventId: 'evt_denied' },
     });
+    expect(billing.sentryEvents).toHaveLength(1);
+    expect(billing.sentryEvents[0]).toMatchObject({
+      tags: { eventType: 'webhook' },
+      exception: { values: [{ value: 'Webhook processing failed', stacktrace: { frames: expect.any(Array) } }] },
+    });
+    // 利用者や契約の識別子、リクエストの内容は送らない。
+    expect(JSON.stringify(billing.sentryEvents)).not.toMatch(new RegExp(`${billing.uid()}|${sub.id}|evt_denied`));
+    for (const field of ['request', 'user']) expect(billing.sentryEvents[0]).not.toHaveProperty(field);
     await expect(updateUserById(billing.uid(), { stripeCustomerId: 'cus_denied' })).rejects.toThrow(
       'Failed to update billing fields',
     );
