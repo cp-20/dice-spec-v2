@@ -11,21 +11,31 @@ type Props = {
   width: number;
   height: number;
   sizes?: string;
+  priority?: boolean;
   className?: string;
 };
 
-export const BlogPicture = ({ src, alt, width, height, sizes = `${width}px`, className }: Props) => (
+export const BlogPicture = ({ src, alt, width, height, sizes = `${width}px`, priority = false, className }: Props) => (
   <picture className="contents">
-    <source type="image/webp" srcSet={sources[`/public${src}`]} sizes={`auto, ${sizes}`} />
-    <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" className={className} />
+    <source type="image/webp" srcSet={sources[`/public${src}`]} sizes={priority ? sizes : `auto, ${sizes}`} />
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading={priority ? undefined : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
+      decoding="async"
+      className={className}
+    />
   </picture>
 );
 
 export const blogCoverPath = (category: string, slug: string) => `/assets/blog-images/og/${category}/${slug}.png`;
 
-type CoverProps = { category: string; slug: string; alt: string; sizes?: string };
+type CoverProps = { category: string; slug: string; alt: string; sizes?: string; priority?: boolean };
 
-export const BlogCover = ({ category, slug, alt, sizes = '(max-width: 672px) 100vw, 672px' }: CoverProps) => (
+export const BlogCover = ({ category, slug, alt, sizes = '(max-width: 672px) 100vw, 672px', priority }: CoverProps) => (
   <BlogPicture
     src={blogCoverPath(category, slug)}
     alt={alt}
@@ -33,5 +43,6 @@ export const BlogCover = ({ category, slug, alt, sizes = '(max-width: 672px) 100
     height={630}
     className="absolute inset-0 size-full object-contain"
     sizes={sizes}
+    priority={priority}
   />
 );

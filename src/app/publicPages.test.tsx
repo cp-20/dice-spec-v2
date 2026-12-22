@@ -13,6 +13,8 @@ import Commercial, {
 } from './(landing-page)/specified-commercial-transactions/page';
 import Terms, { generateMetadata as termsMetadata } from './(landing-page)/terms/page';
 import Article from './blogs/[category]/[slug]/page';
+import BlogCategory from './blogs/[category]/page';
+import BlogTop from './blogs/page';
 import GlobalError from './global-error';
 import GlobalNotFound, { metadata } from './global-not-found';
 import RootLayout from './layout';
@@ -42,6 +44,25 @@ test('トップページ、紹介記事、使い方で、ログ解析で選べ�
   expect(names).toContain('新クトゥルフ神話TRPG (7版)');
   expect(html(<LogAnalysisGuide />).body.textContent).toContain(names.join('、'));
   expect(html(<Landing />).querySelector('main a[href="/analyze-logs"]')?.textContent).toContain(names.join('、'));
+});
+
+test('ブログのどのページも最初の画像だけをほかの読み込みより優先し、残りは近づくまで読み込まない', async () => {
+  const category = 'stats-for-trpg';
+  for (const page of [
+    BlogTop(),
+    await BlogCategory({ params: Promise.resolve({ category }) }),
+    await Article({ params: Promise.resolve({ category, slug: '3-practical-calc-first' }) }),
+  ]) {
+    const [first, ...images] = html(page).querySelectorAll('img');
+    expect(first.getAttribute('src')).toContain('/assets/blog-images/og/');
+    expect(first.getAttribute('loading')).toBeNull();
+    expect(first.getAttribute('fetchpriority')).toBe('high');
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) {
+      expect(image.getAttribute('loading')).toBe('lazy');
+      expect(image.getAttribute('fetchpriority')).toBeNull();
+    }
+  }
 });
 
 test('見出しと画像を省略した場合はサイト名と共通画像を使い、検索とリンク追跡を別に指定できる', () => {
