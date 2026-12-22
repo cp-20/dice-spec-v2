@@ -74,7 +74,7 @@ write changes exactly the fields it names.
 - Repo conventions: comments and commit messages are written in Japanese
   (`AGENTS.md`). Tests follow `docs/testing.md`: mocks only at external
   boundaries, with the reason written in the test. Keep the change as small
-  as possible (`.agents/skills/ponytail/SKILL.md`).
+  as possible.
 
 The Firestore REST API supports exactly what is needed:
 `PATCH .../documents/users/{id}?updateMask.fieldPaths=plan&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`

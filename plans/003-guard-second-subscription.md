@@ -89,7 +89,7 @@ this plan does not rely on it.**
   not be extended in that style (`docs/testing.md` allows mocks only at
   external boundaries, with the reason written in the test).
 - Conventions: Japanese comments and commit messages; smallest change that
-  works (`.agents/skills/ponytail/SKILL.md`).
+  works.
 
 ## Commands you will need
 
