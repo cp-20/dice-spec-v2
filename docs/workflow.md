@@ -32,6 +32,8 @@ StripeのWebhookの送信先は `/api/stripe/webhook` とする。
 
 `pnpm deploy` は、稼働中の本番シークレットを新バージョンへ継承し、固定バージョンURLで画面とAPIを確認してからトラフィックを切り替える。
 切り替え後の本番を確認できなければ直前のバージョンへ戻し、デプロイを失敗させる。確認する内容と切り戻す条件は [デプロイのテスト](../scripts/deploy.test.mjs) で確認できる。
+失敗したデプロイや、終わらないデプロイは、CIの `report-deploy` がissueで知らせ、次に成功したデプロイで閉じる。知らせる条件は [通知のテスト](../scripts/report-deploy.test.mjs) で確認できる。
+Cloudflareの画面でビルドをやり直したときは、CIが結果を待っていないため、同じコミットの `report-deploy` も再実行する。
 
 開いたままの画面から遅延読み込みできるよう、旧ファイルの一覧と保持期限をWorkerのテキストモジュールに保存し、次のデプロイで引き継ぐ。[保持するファイルと期限のテスト](../scripts/retain-client-assets.test.mjs) で対象を確認できる。HTMLやService Workerなど、同じURLで内容が変わる公開ファイルには最新版を使う。
 

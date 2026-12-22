@@ -211,6 +211,23 @@ jobs:
         env:
           FIREBASE_TOKEN: ${{ steps.auth.outputs.access_token }}
 
+  report-deploy:
+    # 手動で実行すると、同じコミットの待機中のジョブが止まる。push に限ると、結果を確かめるジョブがなくなる。
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      checks: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node scripts/report-deploy.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   # PRはmainで作ったキャッシュしか共有できない。
   warm-cache:
     if: github.event_name == 'push'
