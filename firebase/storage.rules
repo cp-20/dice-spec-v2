@@ -20,6 +20,11 @@ service firebase.storage {
       return value == 'private' || value == 'unlisted' || value == 'public';
     }
 
+    // カスタムメタデータの指定がないと metadata は空の map ではなく null になり、size() を呼ぶと評価エラーで拒否される。
+    function hasNoCustomMetadata() {
+      return request.resource.metadata == null || request.resource.metadata.size() == 0;
+    }
+
     match /avatars/{uid}/{allPaths=**} {
       allow get: if true;
       allow list: if false;
@@ -36,7 +41,7 @@ service firebase.storage {
       // SNS のカードはログイン不要で作成できる。対象を専用パスの一度きりの画像に限る。
       allow create: if resource == null
         && (scope == 'analyze-logs'
-          ? imageId.matches('^[a-zA-Z0-9_-]{32}$') && request.resource.metadata.size() == 0
+          ? imageId.matches('^[a-zA-Z0-9_-]{32}$') && hasNoCustomMetadata()
           : isSignedIn())
         && request.resource.size > 0
         && request.resource.size < 1 * 1024 * 1024
