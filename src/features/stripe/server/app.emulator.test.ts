@@ -21,11 +21,13 @@ test('ログアウト後は処理中の顧客IDを受け取れない', async () 
 });
 
 test('認証ヘッダーのないリクエストは、署名で検証するWebhookを除くすべてのAPIで拒否する', async () => {
-  const paths = new Set(stripeApp.routes.map(({ path }) => path));
-  expect(paths.delete('/api/stripe/webhook')).toBe(true);
-  for (const path of paths) {
-    const response = await fetch(location.origin + path, { method: 'POST' });
-    expect([path, response.status, await response.json()]).toEqual([path, 401, { error: 'Unauthorized' }]);
+  const routes = new Set(stripeApp.routes.map(({ method, path }) => `${method} ${path}`));
+  expect(routes.delete('POST /api/stripe/webhook')).toBe(true);
+  for (const route of routes) {
+    const [method, path] = route.split(' ');
+    // Next.js の経路は POST しか公開していないため、アプリへ直接送ってほかのメソッドも確かめる。
+    const response = await billing.inRequestScope(() => stripeApp.request(path, { method }));
+    expect([route, response.status, await response.json()]).toEqual([route, 401, { error: 'Unauthorized' }]);
     expect(billing.audit.at(-1)).toMatchObject({ eventType: path.split('/').at(-1), level: 'warning' });
   }
   expect(billing.customers.size).toBe(0);

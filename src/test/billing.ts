@@ -53,13 +53,15 @@ export const setupBillingIntegration = () => {
   const proxy = createFirestoreAdminProxy(config.emulators.firestore);
   let server: ReturnType<typeof serve>;
 
-  app.post('/api/stripe/*', async (c) => {
-    // after() の通知も実際のリクエストスコープを閉じてから検証する。
+  // after() の通知も実際のリクエストスコープを閉じてから検証する。
+  const inRequestScope = async (handle: () => Response | Promise<Response>) => {
     const context = createRequestContext();
-    const response = await runWithRequestContext(context, () => POST(c.req.raw));
+    const response = await runWithRequestContext(context, handle);
     await closeAfterResponse(context);
     return response;
-  });
+  };
+
+  app.post('/api/stripe/*', (c) => inRequestScope(() => POST(c.req.raw)));
 
   app.use('/v1/*', async (c, next) => {
     if (!activeKeys.has(apiKey) || c.req.header('authorization') !== `Bearer ${apiKey}`)
@@ -206,5 +208,6 @@ export const setupBillingIntegration = () => {
     notifications,
     sentryEvents,
     discordWebhooks,
+    inRequestScope,
   };
 };
