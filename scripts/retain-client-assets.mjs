@@ -7,6 +7,8 @@ import { createBLAKE3 } from 'hash-wasm';
 const hasher = await createBLAKE3();
 export const retentionModuleName = 'client-assets-retention.json';
 const retentionMs = 30 * 24 * 60 * 60 * 1000;
+// Workers Free で1つのバージョンに置ける上限。超えるとデプロイが失敗し、期限が来るまで公開できなくなる。
+const maxFiles = 20_000;
 const isClientAsset = (path) => path.startsWith('/_next/static/') && !path.endsWith('.map');
 
 export const describeAsset = (path, content) => ({
@@ -83,6 +85,9 @@ export async function retainClientAssets(previous, manifest, now = Date.now()) {
   for (const [path, asset] of Object.entries(retained)) {
     if (!isClientAsset(path) || path in current || asset.expiresAt <= now) delete retained[path];
   }
+  const oldestFirst = Object.entries(retained).sort(([, a], [, b]) => a.expiresAt - b.expiresAt);
+  const excess = Math.max(0, oldestFirst.length + Object.keys(manifest).length - maxFiles);
+  for (const [path] of oldestFirst.slice(0, excess)) delete retained[path];
   return {
     manifest: {
       ...Object.fromEntries(Object.entries(retained).map(([path, { hash, size }]) => [path, { hash, size }])),
