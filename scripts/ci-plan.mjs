@@ -1,4 +1,3 @@
-// CIで実行するテストを選ぶ。省略できると確認できた場合だけ省き、判定できないときはすべて実行する。
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +18,7 @@ export const planForFiles = (files) =>
         rules: files.some((file) => rulesInputs.test(file)),
       };
 
-// mainの内容が、CIに成功したPRの内容と完全に一致するときだけ再実行を省く。
-// 非公開forkからのマージはCIもブランチ保護も通らないため、対応するPRが見つからず全テストの対象になる。
+// 非公開forkからのマージはCIもブランチ保護も通らないため、mainにあるだけでは検証済みとみなせない。
 export const planForPush = async ({ apiUrl, repository, sha, token }) => {
   const api = async (path) => {
     const response = await fetch(`${apiUrl}/repos/${repository}/${path}`, {
@@ -42,7 +40,6 @@ export const planForPush = async ({ apiUrl, repository, sha, token }) => {
 
 const planForEvent = async (env) => {
   if (env.GITHUB_EVENT_NAME === 'pull_request') {
-    // チェックアウトしたコミットはbaseとのマージ結果で、第1親がbaseになる。
     const diff = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD'], {
       encoding: 'utf8',
     });

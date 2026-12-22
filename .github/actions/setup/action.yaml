@@ -25,7 +25,6 @@ runs:
       shell: bash
       run: node -p '"key=" + [process.env.ImageOS, process.arch, require("@playwright/test/package.json").version].join("-")' >> "$GITHUB_OUTPUT"
 
-    # Chromiumの動作に必要なライブラリはランナーに含まれる。日本語フォントだけを加え、aptは初回だけ使う。
     - name: Cache Chromium Headless Shell and Japanese font
       if: inputs.chromium == 'true'
       id: browser-cache
@@ -34,14 +33,15 @@ runs:
         path: |
           ~/.cache/ms-playwright
           ~/.local/share/fonts
-        key: playwright-shell-ja-${{ steps.browser.outputs.key }}
+        key: playwright-shell-ipag-${{ steps.browser.outputs.key }}
 
+    # --with-deps は毎回aptからフォントを取得し、数分かかることがある。
+    # 同じパッケージの ipagp.ttf はかなの幅が実機のフォントより狭く、折り返しが変わるため入れない。
     - name: Install Chromium Headless Shell and Japanese font
       if: inputs.chromium == 'true' && steps.browser-cache.outputs.cache-hit != 'true'
       run: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends fonts-ipafont-gothic
-        mkdir -p ~/.local/share/fonts
-        cp -L /usr/share/fonts/opentype/ipafont-gothic/*.ttf ~/.local/share/fonts/
+        (cd "$RUNNER_TEMP" && apt-get download fonts-ipafont-gothic && dpkg-deb -x fonts-ipafont-gothic_*.deb ipafont)
+        install -D -t ~/.local/share/fonts "$RUNNER_TEMP/ipafont/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
         pnpm exec playwright install --only-shell chromium
       shell: bash

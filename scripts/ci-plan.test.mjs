@@ -14,7 +14,6 @@ const app = { static: true, app: true, rules: false };
 
 test.each([
   [['docs/testing.md', 'AGENTS.md', '.agents/skills/exploratory-testing/SKILL.md'], documents],
-  // 記事の本文は画面に表示されるため、文書ではなくアプリとして扱う。
   [['src/app/blogs/[category]/[slug]/_contents/stats-for-trpg/1-intro/index.mdx'], app],
   [['docs/testing.md', 'src/app/layout.tsx'], app],
   [['scripts/deploy.mjs'], app],

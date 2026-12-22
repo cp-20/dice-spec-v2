@@ -10,13 +10,13 @@ on:
 permissions:
   contents: read
 
-# PRは最新のコミットだけを検証する。mainはコミットごとに検証し、後のマージで中断しない。
+# mainもrefでまとめると、続けてマージしたときに先の検証とFirebaseへの反映が中断される。
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
-  # 後続のジョブは結果が 'false' のときだけ省略し、判定に失敗したときも実行する。
+  # 後続の条件を == 'true' にすると、planが失敗したときにテストが省略されたまま必須チェックを通過する。
   plan:
     runs-on: ubuntu-latest
     permissions:
@@ -134,7 +134,6 @@ jobs:
 
   stripe-e2e:
     needs: plan
-    # forkからのPRにはSandboxのキーを渡さない。
     if: >-
       ${{ !cancelled() && needs.plan.outputs.app != 'false' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -174,13 +173,12 @@ jobs:
 
   deploy-firebase:
     needs: [quality, test, integration-test, firebase-rules-test, e2e, stripe-e2e]
-    # PRで検証済みのテストは省略されるため、失敗と中断がないことを条件にする。
+    # success() は省略されたテストがあると成立しない。
     if: >-
       ${{ !cancelled() && github.event_name == 'push' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     environment: Production
-    # 毎回すべてのルールを反映する。待機中の古い実行は、新しい実行に置き換わってよい。
     concurrency:
       group: firebase-production
       cancel-in-progress: false
@@ -189,8 +187,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      # 検証に時間がかかった古いコミットで、新しいルールを上書きしない。
-      - id: latest
+      - name: Check that no newer commit is on main
+        id: latest
         run: |
           latest=$(git ls-remote origin refs/heads/main | cut -f1)
           echo "deploy=$([ "$latest" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -211,7 +209,7 @@ jobs:
         env:
           FIREBASE_TOKEN: ${{ steps.auth.outputs.access_token }}
 
-  # PRから参照できるキャッシュはmainで作ったものだけなので、テストを省略した場合も更新する。
+  # PRはmainで作ったキャッシュしか共有できない。
   warm-cache:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
