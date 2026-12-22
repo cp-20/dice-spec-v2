@@ -18,6 +18,7 @@ import { atomFamily } from 'jotai-family';
 import { asError } from '@/shared/lib/clientException';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
+import { captureClientException } from '@/shared/lib/sentryClient';
 
 import { ALL_SYSTEM_ID, type AnalysisSort, type AnalysisSystemFilter } from '../query';
 import {
@@ -122,7 +123,7 @@ const publicAnalysesAtom = atomFamily(
           const analyses = snapshot.docs.flatMap((document) => {
             const parsed = parseAnalysisSnapshot(document);
             if (parsed) return [parsed];
-            console.error(`Invalid public analysis document: ${document.id}`);
+            captureClientException(new Error(`Invalid public analysis document: ${document.id}`));
             return [];
           });
           page = {

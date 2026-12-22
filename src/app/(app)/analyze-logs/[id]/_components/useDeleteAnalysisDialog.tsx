@@ -38,7 +38,6 @@ export const useDeleteAnalysisDialog = (analysisId: string) => {
         if (window.location.pathname === page) router.push('/analyze-logs/list');
       } catch (error) {
         setIsOpen(false);
-        console.error(error);
         captureClientException(error);
         if (auth.currentUser?.uid !== owner) return;
         toast({

@@ -157,7 +157,6 @@ export const exportCharacterAtom = atom(null, async (_get, _set, character: Ccfo
   try {
     await navigator.clipboard.writeText(stringifyCcfoliaClipboardCharacter(toCcfoliaEditorCharacter(character)));
   } catch (exportError) {
-    console.error('CCFOLIA_SAVED_CHARACTER_EXPORT_FAILED');
     captureClientException(exportError);
     toast({ title: 'クリップボードへのコピーに失敗しました', variant: 'destructive' });
     return false;
@@ -218,7 +217,6 @@ export const deleteCharacterAtom = atom(null, async (get, set, character: Ccfoli
         });
       }
     } else {
-      console.error('Failed to delete CCFOLIA character', deleteError);
       captureClientException(deleteError);
       toast({
         title: 'キャラクターを削除できませんでした',

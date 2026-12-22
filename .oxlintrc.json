@@ -66,12 +66,26 @@
         "react/no-deriving-state-in-effects": "error",
         "react/no-unstable-nested-components": "error",
         "react/button-has-type": "error",
+        "no-console": "error",
+        "node/no-process-env": ["error", { "allowedVariables": ["NODE_ENV", "SENTRY_RELEASE"] }],
         "dice/no-effect": "error",
         "dice/no-state-copy": "error",
         "dice/explicit-transition": "error",
         "dice/app-router": "error",
         "dice/guard-sign-out": "error"
       }
+    },
+    {
+      "files": [
+        "src/shared/lib/sentryClient.ts",
+        "src/shared/lib/server/sentry.ts",
+        "src/features/stripe/server/logger.ts"
+      ],
+      "rules": { "no-console": "off" }
+    },
+    {
+      "files": ["src/shared/lib/env.ts", "src/features/stripe/server/env.ts"],
+      "rules": { "node/no-process-env": "off" }
     },
     {
       "files": ["**/*.test.{ts,tsx,mjs}", "src/test/**", "firebase/test/**", "e2e/**", "vitest.config.ts"],

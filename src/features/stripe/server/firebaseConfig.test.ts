@@ -1,18 +1,8 @@
+import { setEnv } from '@/test/env';
 import { firebaseTestEnv } from '@/test/firebaseConfig';
 
 import { getFirebaseLookupUrl } from './auth';
 import { getFirestoreConfig } from './billingStore';
-
-const configure = (settings: Record<string, string>) => {
-  const saved = Object.keys(settings).map((key) => [key, process.env[key]] as const);
-  onTestFinished(() => {
-    for (const [key, value] of saved) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  });
-  Object.assign(process.env, settings);
-};
 
 const server = {
   FIREBASE_PROJECT_ID: 'server-project',
@@ -23,7 +13,7 @@ const server = {
 };
 
 test('通常環境でサーバー用の認証先とデータベースを選び、鍵の改行を復元する', () => {
-  configure({ ...server, NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'false' });
+  setEnv({ ...server, NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'false' });
   expect(getFirebaseLookupUrl()).toBe('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=test-api-key');
   expect(getFirestoreConfig()).toEqual({
     projectId: 'server-project',
@@ -34,13 +24,13 @@ test('通常環境でサーバー用の認証先とデータベースを選び�
 });
 
 test.each(['FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY'])('%s が空なら接続前に設定エラーにする', (key) => {
-  configure({ ...server, NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'false', [key]: '' });
-  expect(getFirestoreConfig).toThrow('Missing Firestore REST configuration');
+  setEnv({ ...server, NEXT_PUBLIC_FIREBASE_USE_EMULATORS: 'false', [key]: '' });
+  expect(getFirestoreConfig).toThrow(key);
 });
 
 test('Emulatorの管理用接続先を設定し忘れても通常環境の設定に切り替えない', () => {
   const local = firebaseTestEnv();
-  configure({ ...server, ...local, FIRESTORE_EMULATOR_HOST: '' });
+  setEnv({ ...server, ...local, FIRESTORE_EMULATOR_HOST: '' });
   expect(getFirebaseLookupUrl()).toBe(
     local.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL +
       '/identitytoolkit.googleapis.com/v1/accounts:lookup?key=test-api-key',
@@ -49,6 +39,6 @@ test('Emulatorの管理用接続先を設定し忘れても通常環境の設定
 });
 
 test('Emulatorを有効にしてもdemo以外のプロジェクトには書き込まない', () => {
-  configure({ ...server, ...firebaseTestEnv('server-project'), FIRESTORE_EMULATOR_HOST: '127.0.0.1:9001' });
+  setEnv({ ...server, ...firebaseTestEnv('server-project'), FIRESTORE_EMULATOR_HOST: '127.0.0.1:9001' });
   expect(getFirestoreConfig).toThrow('Emulator requires a demo project');
 });

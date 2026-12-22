@@ -1,6 +1,6 @@
-import { runtimeEnv } from '@/shared/lib/env';
+import { setEnv } from '@/test/env';
 
-import { stripeLogMessages } from './logger';
+import { discordWebhookUrl, stripeLogMessages } from './logger';
 
 const timestamp = '2026-01-01T00:00:00.000Z';
 describe('stripeLogMessages', () => {
@@ -214,14 +214,13 @@ describe('stripeLogMessages', () => {
     expect(embeds[0]?.title.endsWith('...')).toBe(true);
   });
 
-  test('監査ログ URL は HTTPS のみ許可する', () => {
-    const previous = process.env.STRIPE_AUDIT_DISCORD_WEBHOOK_URL;
-    try {
-      process.env.STRIPE_AUDIT_DISCORD_WEBHOOK_URL = 'http://discord.dicespec.test/audit';
-      expect(() => runtimeEnv.stripe.auditDiscordWebhookUrl).toThrow('must use HTTPS');
-    } finally {
-      if (previous === undefined) delete process.env.STRIPE_AUDIT_DISCORD_WEBHOOK_URL;
-      else process.env.STRIPE_AUDIT_DISCORD_WEBHOOK_URL = previous;
-    }
+  test.each([
+    ['audit', 'STRIPE_AUDIT_DISCORD_WEBHOOK_URL'],
+    ['notification', 'STRIPE_DISCORD_WEBHOOK_URL'],
+  ] as const)('%s の送信先は HTTPS の URL だけを許可する', (destination, name) => {
+    setEnv({ TEST_SERVICES_PORT: undefined, [name]: 'https://discord.dicespec.test/webhook' });
+    expect(discordWebhookUrl(destination)).toBe('https://discord.dicespec.test/webhook');
+    setEnv({ [name]: 'http://discord.dicespec.test/webhook' });
+    expect(() => discordWebhookUrl(destination)).toThrow(`${name} must use HTTPS`);
   });
 });

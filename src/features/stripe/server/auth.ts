@@ -1,7 +1,8 @@
 import * as v from 'valibot';
 
-import { runtimeEnv, testEnv } from '@/shared/lib/env';
+import { testEnv } from '@/shared/lib/env';
 
+import { serverEnv } from './env';
 import { scheduleStripeLog } from './logger';
 
 const firebaseUserSchema = v.object({
@@ -28,7 +29,7 @@ export const getFirebaseLookupUrl = () => {
   const origin = emulator
     ? `${emulator.authUrl}/identitytoolkit.googleapis.com`
     : 'https://identitytoolkit.googleapis.com';
-  return `${origin}/v1/accounts:lookup?key=${runtimeEnv.firebase.webApiKey}`;
+  return `${origin}/v1/accounts:lookup?key=${serverEnv('FIREBASE_WEB_API_KEY')}`;
 };
 
 const lookupFirebaseUserByIdToken = async (idToken: string) => {
@@ -76,7 +77,6 @@ export const getAuthenticatedUser = async (authorizationHeader: string | undefin
     }
     return identity;
   } catch (error) {
-    console.error('Failed to verify Firebase ID token:', error);
     scheduleStripeLog({
       level: error instanceof FirebaseUserError ? 'warning' : 'error',
       eventType,

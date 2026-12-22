@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
 
-import { buildEnv } from '@/shared/lib/env';
 import { constructUrl } from '@/shared/lib/metadataGenerator';
 
 import { type CategoryContent, type ContentArticle, contents } from './contents';
@@ -12,7 +11,7 @@ export const getCategory = (category: string) => {
 };
 
 // 下書きのプレビューは直接URLだけに許可する。公開一覧やサイトマップには使わない。
-export const articlesForRoute = (articles: ContentArticle[], mode = buildEnv.nodeEnv) =>
+export const articlesForRoute = (articles: ContentArticle[], mode: string = process.env.NODE_ENV) =>
   mode === 'development' ? articles : articles.filter((article) => article.isPublished);
 
 export const getArticleForRoute = (section: CategoryContent, slug: string, mode?: string) => {

@@ -37,7 +37,6 @@ export const applyClipboardCharacterAtom = atom(
     }
 
     const loadError = result.error;
-    console.error('CCFOLIA_CLIPBOARD_LOAD_FAILED');
     if (loadError instanceof SyntaxError || loadError instanceof ValiError) {
       sendGoogleAnalyticsEvent('load_ccfolia_character_error', { reason: 'invalid_clipboard' });
     } else {

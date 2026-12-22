@@ -1,7 +1,9 @@
 import { after } from 'next/server';
 
-import { runtimeEnv, testEnv } from '@/shared/lib/env';
+import { testEnv } from '@/shared/lib/env';
 import { captureServerException } from '@/shared/lib/server/sentry';
+
+import { serverEnv } from './env';
 
 type StripeLogLevel = 'info' | 'success' | 'error' | 'warning';
 
@@ -150,13 +152,22 @@ const buildNotificationDescription = (log: StripeLog): string => {
   return truncate(lines.join('\n'), DISCORD_MAX_DESCRIPTION_LENGTH);
 };
 
-const postDiscordWebhook = async (
-  getUrl: () => string,
-  body: Record<string, unknown>,
-  destination: 'audit' | 'notification',
-) => {
+const webhookVariables = {
+  audit: 'STRIPE_AUDIT_DISCORD_WEBHOOK_URL',
+  notification: 'STRIPE_DISCORD_WEBHOOK_URL',
+} as const;
+type Destination = keyof typeof webhookVariables;
+
+export const discordWebhookUrl = (destination: Destination) => {
+  if (testEnv?.servicesPort) return `http://127.0.0.1:${testEnv.servicesPort}/discord/${destination}`;
+  const url = serverEnv(webhookVariables[destination]);
+  if (new URL(url).protocol !== 'https:') throw new Error(`${webhookVariables[destination]} must use HTTPS`);
+  return url;
+};
+
+const postDiscordWebhook = async (destination: Destination, body: Record<string, unknown>) => {
   try {
-    const res = await fetch(getUrl(), {
+    const res = await fetch(discordWebhookUrl(destination), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -218,12 +229,8 @@ export const sendStripeLog = async (log: StripeLog) => {
   // テスト中の通知先はローカルの受信サービスに限定する。
   if (testEnv?.emulators && !testEnv.servicesPort) return;
   const { audit, notification } = stripeLogMessages(log, timestamp);
-  const requests: Promise<void>[] = [
-    postDiscordWebhook(() => runtimeEnv.stripe.auditDiscordWebhookUrl, audit, 'audit'),
-  ];
-  if (notification) {
-    requests.push(postDiscordWebhook(() => runtimeEnv.stripe.discordWebhookUrl, notification, 'notification'));
-  }
+  const requests = [postDiscordWebhook('audit', audit)];
+  if (notification) requests.push(postDiscordWebhook('notification', notification));
   if (log.level === 'error') {
     requests.push(captureServerException(withoutCustomerData(log), { eventType: log.eventType }));
   }

@@ -1,9 +1,8 @@
 import type Stripe from 'stripe';
 
-import { runtimeEnv } from '@/shared/lib/env';
-
 import { commitWebhookEvent, hasProcessedEvent } from './billingStore';
 import { getStripeClient } from './clients';
+import { serverEnv } from './env';
 import { handleCheckout } from './handlers/checkout';
 import { handleCustomerCreated } from './handlers/customer';
 import {
@@ -47,9 +46,8 @@ export const constructStripeEvent = async (body: string, signature: string) => {
   try {
     return await (
       await getStripeClient()
-    ).webhooks.constructEventAsync(body, signature, runtimeEnv.stripe.webhookSecret);
+    ).webhooks.constructEventAsync(body, signature, serverEnv('STRIPE_WEBHOOK_SECRET'));
   } catch (error) {
-    console.error('Webhook signature verification failed:', error);
     scheduleStripeLog({
       level: 'warning',
       eventType: 'webhook',

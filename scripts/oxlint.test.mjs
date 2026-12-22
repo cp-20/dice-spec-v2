@@ -32,10 +32,10 @@ test('実際のLint設定で状態の二重管理、サーバー境界の逸脱�
       `
       'use client';
       import * as R from 'react';
-      import { runtimeEnv } from '@/shared/lib/env';
+      import { serverEnv } from '@/features/stripe/server/env';
       export function Panel() {
         // oxlint-disable-next-line dice/no-effect
-        R.useLayoutEffect(() => { document.title = runtimeEnv.appOrigin; }, []);
+        R.useLayoutEffect(() => { document.title = serverEnv('APP_ORIGIN'); }, []);
         return null;
       }
     `,
