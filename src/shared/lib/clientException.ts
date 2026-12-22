@@ -49,13 +49,13 @@ export const isLineInAppInvalidHookCall = (error: unknown) => {
   return typeof navigator !== 'undefined' && /Line\//i.test(navigator.userAgent);
 };
 
-// Twitter などのアプリ内ブラウザが注入するスクリプトが参照する、ページに存在しない変数。
-const injectedReferenceMessages = ["Can't find variable: currentInset", 'currentInset is not defined'];
+const isForeignRealmError = (error: unknown) =>
+  !(error instanceof Error) && Object.prototype.toString.call(error) === '[object Error]';
 
-export const isInjectedBrowserReference = (error: unknown) => {
-  const { name, message } = named(error);
-  if (name !== '' && name !== 'ReferenceError') return false;
-  return injectedReferenceMessages.includes(message);
+// フレームのない例外は、Firebase の権限エラーなどアプリの不具合でも起こるため注入とみなさない。
+export const isThrownByInjectedScript = (frames: { filename?: string; lineno?: number }[], appScripts: string) => {
+  const located = frames.filter(({ lineno }) => lineno);
+  return located.length > 0 && !located.some(({ filename }) => filename?.includes(appScripts));
 };
 
 export const shouldReportClientException = (error: unknown) =>
@@ -63,7 +63,7 @@ export const shouldReportClientException = (error: unknown) =>
   !isExpectedClipboardFailure(error) &&
   !isEnvironmentalIndexedDbError(error) &&
   !isLineInAppInvalidHookCall(error) &&
-  !isInjectedBrowserReference(error);
+  !isForeignRealmError(error);
 
 // stack がない例外は捕捉箇所にまとまるため、メッセージを分類キーに加える。
 export const clientExceptionFingerprint = (error: unknown): string[] => {

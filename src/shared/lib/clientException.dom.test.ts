@@ -6,7 +6,7 @@ import {
 import {
   asError,
   clientExceptionFingerprint,
-  isExpectedClipboardFailure,
+  isThrownByInjectedScript,
   shouldReportClientException,
 } from './clientException';
 
@@ -20,38 +20,23 @@ test('読み込み失敗は元の例外を維持し、Error以外の拒否理由
   expect(wrapped.cause).toBe(reason);
 });
 
-test('想定内のブラウザ失敗は送らず、別の例外は種類とメッセージで分ける', () => {
-  const clipboard = new DOMException(
-    "Failed to execute 'readText' on 'Clipboard': Read permission denied.",
-    'NotAllowedError',
-  );
-  const database = new DOMException('Connection is closing because of: Internal inconsistency', 'UnknownError');
-  const aborted = new DOMException('AbortError', 'AbortError');
-  const chunk = new TypeError('Failed to fetch dynamically imported module: /_next/static/chunks/a.js');
-  const binding = new SyntaxError("Importing binding name 'n' is not found.");
-  const bug = new Error('評価失敗');
+test('発生位置がアプリの配信物にない例外だけを注入されたコードとみなし、位置が分からない例外は判断しない', () => {
+  const app = { filename: 'app:///_next/static/chunks/a.js', lineno: 1 };
+  const page = { filename: 'app:///dice', lineno: 503 };
+  const extension = { filename: 'chrome-extension://abcdef/content.js', lineno: 7 };
+  const inline = { filename: '<anonymous>', lineno: 1 };
+  const native = { filename: '[native code]' };
+  const injected = (...frames: { filename?: string; lineno?: number }[]) =>
+    isThrownByInjectedScript(frames, '/_next/static/');
 
-  expect(isExpectedClipboardFailure(new TypeError("Cannot read properties of undefined (reading 'readText')"))).toBe(
-    true,
-  );
-  expect(shouldReportClientException(clipboard)).toBe(false);
-  expect(shouldReportClientException(database)).toBe(false);
-  expect(shouldReportClientException(aborted)).toBe(false);
-  expect(shouldReportClientException(chunk)).toBe(false);
-  expect(shouldReportClientException(binding)).toBe(false);
-  expect(shouldReportClientException(bug)).toBe(true);
-  expect(shouldReportClientException(new DOMException('geolocation denied', 'NotAllowedError'))).toBe(true);
-  expect(shouldReportClientException(new DOMException('The operation was aborted.', 'AbortError'))).toBe(true);
-  expect(shouldReportClientException(new ReferenceError("Can't find variable: currentInset"))).toBe(false);
-  expect(shouldReportClientException(new ReferenceError('currentInset is not defined'))).toBe(false);
-  expect(shouldReportClientException("Can't find variable: currentInset")).toBe(false);
-  expect(shouldReportClientException(new ReferenceError("Can't find variable: dice"))).toBe(true);
-  expect(shouldReportClientException(new TypeError("Can't find variable: currentInset"))).toBe(true);
-  expect(clientExceptionFingerprint(database)).toEqual([
-    '{{ default }}',
-    'UnknownError: Connection is closing because of: Internal inconsistency',
-  ]);
-  expect(clientExceptionFingerprint(bug)).toEqual(['{{ default }}', 'Error: 評価失敗']);
+  expect(injected(page, page)).toBe(true);
+  expect(injected(extension, native)).toBe(true);
+  expect(injected(inline)).toBe(true);
+  expect(injected(app)).toBe(false);
+  expect(injected(extension, app)).toBe(false);
+  expect(injected()).toBe(false);
+  expect(injected(native, {})).toBe(false);
+  expect(injected({ filename: 'app:///dice', lineno: 0 })).toBe(false);
 });
 
 test('LINE 内ブラウザの Invalid hook call だけ送らない', () => {

@@ -1,20 +1,38 @@
-import { clientExceptionFingerprint, hasExceptionStack, shouldReportClientException } from './clientException';
+import {
+  clientExceptionFingerprint,
+  hasExceptionStack,
+  isThrownByInjectedScript,
+  shouldReportClientException,
+} from './clientException';
 import { testEnv } from './env';
 import { scheduleIdleTask } from './scheduleIdleTask';
 
+type ReportedException = {
+  type?: string;
+  value?: string;
+  mechanism?: { handled?: boolean };
+  stacktrace?: { frames?: { filename?: string; lineno?: number }[] };
+};
+
 const dropNonActionable = (
-  event: { message?: string; exception?: { values?: { type?: string; value?: string }[] } },
+  event: { message?: string; exception?: { values?: ReportedException[] } },
   original: unknown,
+  appScripts: string,
 ) => {
   if (original !== undefined && !shouldReportClientException(original)) return true;
-  const exception = event.exception?.values?.[0];
+  const exceptions = event.exception?.values ?? [];
+  const exception = exceptions[0];
   if (!exception) return event.message ? !shouldReportClientException(event.message) : false;
-  return !shouldReportClientException({ name: exception.type ?? 'Error', message: exception.value ?? '' });
+  if (!shouldReportClientException({ name: exception.type ?? 'Error', message: exception.value ?? '' })) return true;
+  // アプリが捕捉した例外は、外部の SDK の中で発生していてもアプリの操作の失敗なので除外しない。
+  const uncaught = exceptions.some(({ mechanism }) => mechanism?.handled === false);
+  const frames = exceptions.flatMap(({ stacktrace }) => stacktrace?.frames ?? []);
+  return uncaught && isThrownByInjectedScript(frames, appScripts);
 };
 
 const sensitiveFields = ['forwarded', '-ip', 'remote-', 'via', '-user'];
 
-const initializeSentry = async (dsn: string) => {
+const initializeSentry = async (dsn: string, appScripts: string) => {
   const { init, captureException, captureRouterTransitionStart, addIntegration, replayIntegration } =
     await import('@sentry/nextjs');
   init({
@@ -39,7 +57,7 @@ const initializeSentry = async (dsn: string) => {
     replaysOnErrorSampleRate: 1,
     debug: false,
     beforeSend(event, hint) {
-      if (dropNonActionable(event, hint.originalException)) return null;
+      if (dropNonActionable(event, hint.originalException, appScripts)) return null;
       return event;
     },
   });
@@ -56,16 +74,34 @@ const initializeSentry = async (dsn: string) => {
   return { captureException, captureRouterTransitionStart };
 };
 
-export const createSentryClient = (dsn: string | undefined) => {
+// SDK は別オリジンのスクリプトも app:// に正規化するため、オリジンではアプリのコードを見分けられない。
+export const createSentryClient = (dsn: string | undefined, appScripts = '/_next/static/') => {
   let initializing: Promise<Awaited<ReturnType<typeof initializeSentry>> | null> | undefined;
+  let listening = false;
   const getSentry = () => {
     if (!dsn) return Promise.resolve(null);
-    return (initializing ??= initializeSentry(dsn).catch((error) => {
-      // オフライン中の失敗を保持せず、次の報告やページ遷移で取得し直す。
-      initializing = undefined;
-      console.error('Failed to load Sentry', error);
-      return null;
-    }));
+    return (initializing ??= initializeSentry(dsn, appScripts).then(
+      (Sentry) => {
+        listening = true;
+        return Sentry;
+      },
+      (error) => {
+        // オフライン中の失敗を保持せず、次の報告やページ遷移で取得し直す。
+        initializing = undefined;
+        console.error('Failed to load Sentry', error);
+        return null;
+      },
+    ));
+  };
+  // captureException では発生元のファイルと位置が失われるため、イベントを通知し直して SDK に受け取らせる。
+  const captureUncaughtException = (event: ErrorEvent | PromiseRejectionEvent) => {
+    if (listening) return;
+    void getSentry().then((Sentry) => {
+      if (!Sentry) return;
+      window.dispatchEvent(
+        'reason' in event ? new PromiseRejectionEvent(event.type, event) : new ErrorEvent(event.type, event),
+      );
+    });
   };
   const captureClientException = (error: unknown) => {
     if (!shouldReportClientException(error)) return;
@@ -89,11 +125,11 @@ export const createSentryClient = (dsn: string | undefined) => {
       )
       .catch(console.error);
   };
-  return { getSentry, captureClientException };
+  return { getSentry, captureClientException, captureUncaughtException };
 };
 
 // Emulator を使う本番ビルドでも本番の監視・リプレイを起動しない。
-export const { getSentry, captureClientException } = createSentryClient(
+export const { getSentry, captureClientException, captureUncaughtException } = createSentryClient(
   testEnv
     ? undefined
     : 'https://d386299f61f671f59b628106b52774ba@o4510084181131264.ingest.us.sentry.io/4510084182245376',

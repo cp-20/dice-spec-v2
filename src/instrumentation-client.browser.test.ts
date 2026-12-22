@@ -32,28 +32,23 @@ test('テスト環境では本番の監視を開始せず、復元できない�
   expect(ignored.stack).toBe('');
 });
 
-test('ブラウザが通知したエラーと未処理の拒否を別に扱い、復旧対象を除いてそれぞれ初回だけ報告する', async () => {
+test('未処理の拒否のうち、復旧や案内の対象になるものだけをブラウザのエラー表示から除く', async () => {
   const { onRouterTransitionStart } = await import('./instrumentation-client');
   onRouterTransitionStart('/dice', 'push');
   const rejection = (reason: unknown) =>
     window.dispatchEvent(
       new PromiseRejectionEvent('unhandledrejection', { cancelable: true, promise: Promise.resolve(), reason }),
     );
-  const failure = (error: Error | null, message = '') =>
-    window.dispatchEvent(new ErrorEvent('error', { error, message }));
   expect(rejection(new DOMException('Clipboard unavailable', 'NotAllowedError'))).toBe(false);
-  failure(null, 'currentInset is not defined');
-  for (const first of [true, false]) {
-    const script = errorWithoutStack('スクリプト失敗');
-    const reason = errorWithoutStack('非同期処理失敗');
-    failure(script);
-    expect(rejection(reason)).toBe(true);
-    for (const error of [script, reason]) expect(Boolean(error.stack)).toBe(first);
-  }
+  expect(rejection(new Error('非同期処理失敗'))).toBe(true);
   const key = 'dicespec-chunk-reload';
   sessionStorage.setItem(key, location.pathname + location.search);
   try {
-    expect(rejection(new Error('Loading chunk abc failed'))).toBe(false);
+    const chunk = new Error('Loading chunk abc failed');
+    expect(rejection(chunk)).toBe(false);
+    for (const init of [{ error: chunk }, { message: chunk.message }, { error: new Error('スクリプト失敗') }]) {
+      window.dispatchEvent(new ErrorEvent('error', init));
+    }
     expect(sessionStorage.getItem(key)).toBe(location.pathname + location.search);
   } finally {
     sessionStorage.removeItem(key);
