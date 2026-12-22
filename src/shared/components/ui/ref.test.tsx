@@ -1,56 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createRef } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { BreadcrumbLink } from './breadcrumb';
 import { Button } from './button';
 import { FormField } from './form';
 import { Input } from './input';
-
-test('パンくずは通常のリンクと子のリンクのどちらでも、同じ場所にフォーカスを移せる', () => {
-  const link = createRef<HTMLAnchorElement>();
-  const { rerender } = render(
-    <BreadcrumbLink href="/blogs" ref={link}>
-      記事
-    </BreadcrumbLink>,
-  );
-  expect(link.current).toBe(screen.getByRole('link', { name: '記事' }));
-  expect(link.current?.pathname).toBe('/blogs');
-  rerender(
-    <BreadcrumbLink asChild ref={link}>
-      <a href="#dice">ダイス</a>
-    </BreadcrumbLink>,
-  );
-  expect(link.current).toBe(screen.getByRole('link', { name: 'ダイス' }));
-  link.current?.focus();
-  expect(document.activeElement).toBe(link.current);
-});
-
-test('asChildで親と子のrefを同じDOMへ接続し、破棄時にcleanupを呼ぶ', () => {
-  const parentRef = createRef<HTMLButtonElement>();
-  const childRef = createRef<HTMLButtonElement>();
-  const { unmount } = render(
-    <Button asChild ref={parentRef}>
-      <button
-        ref={(element) => {
-          childRef.current = element;
-          return () => {
-            childRef.current = null;
-          };
-        }}
-      >
-        実行
-      </button>
-    </Button>,
-  );
-
-  const button = screen.getByRole('button', { name: '実行' });
-  expect(parentRef.current).toBe(button);
-  expect(childRef.current).toBe(button);
-  unmount();
-  expect(parentRef.current).toBeNull();
-  expect(childRef.current).toBeNull();
-});
 
 test('フォームを送信するとエラーのある入力へフォーカスし、修正後に保存できる', async () => {
   const saved = new FormData();

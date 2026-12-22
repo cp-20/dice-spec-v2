@@ -267,7 +267,7 @@ test('通常入力とクイック入力は同じ音源の先頭から再生し�
   expect(audio.currentTime).toBe(0);
   expect(audio.paused).toBe(false);
   audio.pause();
-  await click(button('高度な設定'));
+  await click(screen.getByText('高度な設定'));
   await click(screen.getByRole('switch', { name: 'サウンドを再生する' }));
   await click(button('1D1'));
   expect(audio.paused).toBe(true);
@@ -319,12 +319,12 @@ test('旧設定を読み、音量をキーボードで調整し、タブを再�
     JSON.stringify({ showHelp: true, playSound: false, volume: 25, bcdiceApiEndpoint: 'old' }),
   );
   await advanced();
-  await click(button('高度な設定'));
+  await click(screen.getByText('高度な設定'));
   await click(screen.getByRole('switch', { name: 'ヘルプを表示する' }));
   expect(screen.queryByText('「DiceBot」の使い方')).toBeNull();
   await click(screen.getByRole('switch', { name: 'サウンドを再生する' }));
-  const volume = screen.getByRole('slider', { name: '音量' });
-  expect(volume.getAttribute('aria-valuenow')).toBe('25');
+  const volume = screen.getByRole<HTMLInputElement>('slider', { name: '音量' });
+  expect(volume.value).toBe('25');
   act(() => volume.focus());
   await act(async () => userEvent.keyboard('{ArrowRight}'));
   expect(JSON.parse(localStorage.getItem('dice-advanced-settings')!)).toEqual({
@@ -334,11 +334,9 @@ test('旧設定を読み、音量をキーボードで調整し、タブを再�
   });
   await click(screen.getByRole('tab', { name: 'シンプル' }));
   await click(screen.getByRole('tab', { name: 'アドバンスド' }));
-  await click(await screen.findByRole('button', { name: '高度な設定' }));
-  expect(screen.getByRole('slider', { name: '音量' }).getAttribute('aria-valuenow')).toBe('26');
-  expect(
-    within(screen.getByRole('tabpanel')).getByRole('switch', { name: 'ヘルプを表示する' }).getAttribute('aria-checked'),
-  ).toBe('false');
+  await click(await screen.findByText('高度な設定'));
+  expect(screen.getByRole<HTMLInputElement>('slider', { name: '音量' }).value).toBe('26');
+  within(screen.getByRole('tabpanel')).getByRole('switch', { name: 'ヘルプを表示する', checked: false });
 });
 
 test('BCDice の同梱エンジンと翻訳をブラウザで動的に読み込み、専用コマンドを実行する', async () => {
@@ -452,8 +450,8 @@ test('100回を超えても両方の出力に全履歴を新しい順で表示�
 
 test('設定を開いたまま別タブで変更すると音量も追随し、その続きから操作できる', async () => {
   await advanced();
-  await click(button('高度な設定'));
-  const volume = screen.getByRole('slider', { name: '音量' });
+  await click(screen.getByText('高度な設定'));
+  const volume = screen.getByRole<HTMLInputElement>('slider', { name: '音量' });
   const other = document.createElement('iframe');
   document.body.appendChild(other);
   try {
@@ -461,10 +459,8 @@ test('設定を開いたまま別タブで変更すると音量も追随し、�
       'dice-advanced-settings',
       JSON.stringify({ showHelp: false, playSound: true, volume: 89 }),
     );
-    await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'ヘルプを表示する' }).getAttribute('aria-checked')).toBe('false'),
-    );
-    expect(volume.getAttribute('aria-valuenow')).toBe('89');
+    await screen.findByRole('switch', { name: 'ヘルプを表示する', checked: false });
+    expect(volume.value).toBe('89');
     act(() => volume.focus());
     await act(async () => userEvent.keyboard('{ArrowRight}'));
     expect(JSON.parse(localStorage.getItem('dice-advanced-settings')!)).toEqual({

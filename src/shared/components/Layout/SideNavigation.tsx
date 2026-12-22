@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import type { ComponentProps, FC } from 'react';
 import { twMerge } from 'tailwind-merge';
 
@@ -35,10 +34,8 @@ const SideNavigationLink: FC<CustomLinkProps & SideNavigationLinkProps> = ({
   <CustomLink
     aria-current={isActive ? 'page' : undefined}
     className={twMerge(
-      clsx(
-        'flex w-full items-center gap-1 rounded-none px-4 py-2 transition-colors duration-100 active:duration-0 hover:bg-slate-50 active:bg-slate-100 [&>svg]:shrink-0',
-        isActive && 'bg-slate-100 hover:bg-slate-100',
-      ),
+      'flex w-full items-center gap-1 rounded-none px-4 py-2 transition-colors duration-100 active:duration-0 hover:bg-slate-50 active:bg-slate-100 [&>svg]:shrink-0',
+      isActive && 'bg-slate-100 hover:bg-slate-100',
       className,
     )}
     {...props}

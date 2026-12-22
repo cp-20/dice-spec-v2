@@ -1,8 +1,8 @@
-import { clsx } from 'clsx';
 import type { FC } from 'react';
 
 import { Label } from '@/shared/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
+import { cn } from '@/shared/lib/shadcn-utils';
 
 import { ALL_CHARACTER_ID } from './constants';
 
@@ -34,7 +34,7 @@ export const CharacterSelectView: FC<CharacterSelectViewProps> = ({
               <SelectItem
                 key={character.id}
                 value={character.id}
-                className={clsx(character.id === ALL_CHARACTER_ID && 'font-semibold')}
+                className={cn(character.id === ALL_CHARACTER_ID && 'font-semibold')}
               >
                 {character.name}
               </SelectItem>

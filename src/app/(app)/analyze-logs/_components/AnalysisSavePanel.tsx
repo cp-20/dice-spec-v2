@@ -22,7 +22,7 @@ import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
 import { toPublicUser } from '@/features/user/firebase/schema';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { GoogleSignIn } from '@/shared/components/elements/GoogleSignIn';
-import { Button } from '@/shared/components/ui/button';
+import { Button, buttonClass } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select';
 import { toast } from '@/shared/components/ui/use-toast';
@@ -229,13 +229,11 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
             </Button>
           </div>
 
-          <Button asChild variant="outline" className="w-full">
-            <CustomLink href="/analyze-logs/list">
-              <IconList className="size-4" />
-              <span>保存した解析結果の一覧を見る</span>
-              <IconChevronRight className="size-4" />
-            </CustomLink>
-          </Button>
+          <CustomLink href="/analyze-logs/list" className={buttonClass({ variant: 'outline', className: 'w-full' })}>
+            <IconList className="size-4" />
+            <span>保存した解析結果の一覧を見る</span>
+            <IconChevronRight className="size-4" />
+          </CustomLink>
 
           {limitReached && (
             <div className="rounded-md border border-blue-200 bg-blue-50/50 p-4 space-y-3 mt-4">
@@ -243,24 +241,23 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
                 <p className="text-sm font-semibold text-blue-800">保存件数の上限に達しました</p>
                 <p className="text-xs text-blue-800">PROプランにアップグレードすると無制限に保存できるようになります</p>
               </div>
-              <Button
-                asChild
-                className="w-full border border-blue-400 bg-blue-100 text-blue-700 hover:border-blue-500 hover:bg-blue-200 hover:text-blue-800"
+              <CustomLink
+                href="/pricing"
+                className={buttonClass({
+                  className:
+                    'w-full border border-blue-400 bg-blue-100 text-blue-700 hover:border-blue-500 hover:bg-blue-200 hover:text-blue-800',
+                })}
+                onClick={() =>
+                  sendGoogleAnalyticsEvent('select_promotion', {
+                    promotion_id: 'pro',
+                    creative_slot: 'analysis_save_limit',
+                  })
+                }
               >
-                <CustomLink
-                  href="/pricing"
-                  onClick={() =>
-                    sendGoogleAnalyticsEvent('select_promotion', {
-                      promotion_id: 'pro',
-                      creative_slot: 'analysis_save_limit',
-                    })
-                  }
-                >
-                  <IconSparkles className="size-4" />
-                  <span>PROプランにアップグレード</span>
-                  <IconChevronRight className="size-4" />
-                </CustomLink>
-              </Button>
+                <IconSparkles className="size-4" />
+                <span>PROプランにアップグレード</span>
+                <IconChevronRight className="size-4" />
+              </CustomLink>
             </div>
           )}
         </div>

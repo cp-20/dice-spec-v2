@@ -34,8 +34,6 @@ const browserDeps = [
   'react/jsx-dev-runtime',
   'nanoid',
   '@tabler/icons-react',
-  'class-variance-authority',
-  'clsx',
   'fflate',
   'jotai',
   'jotai/utils',

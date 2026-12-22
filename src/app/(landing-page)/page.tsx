@@ -8,7 +8,7 @@ import { AppIcon, TitleLogo } from '@/shared/components/elements/TitleLogo';
 import { Footer } from '@/shared/components/Layout/Footer';
 import { H2 } from '@/shared/components/Typography/H2';
 import { Text } from '@/shared/components/Typography/Text';
-import { Button } from '@/shared/components/ui/button';
+import { buttonClass } from '@/shared/components/ui/button';
 import { appBaseUrl, type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 import { LinkableIconPanel } from './_components/LinkableIconPanel';
@@ -53,9 +53,12 @@ const LandingPage: NextPage = () => {
           </div>
         </header>
 
-        <Button className="h-auto max-w-full whitespace-normal text-center font-bold" asChild>
-          <CustomLink href="/expect">今すぐ使ってみる！</CustomLink>
-        </Button>
+        <CustomLink
+          href="/expect"
+          className={buttonClass({ className: 'h-auto max-w-full whitespace-normal text-center font-bold' })}
+        >
+          今すぐ使ってみる！
+        </CustomLink>
 
         <div className="@container w-full wrap-anywhere">
           <H2 className="m-0 mb-4 border-none p-0 text-center text-xl">ダイススペックの機能</H2>

@@ -275,16 +275,12 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-accordion-down: accordion-down 200ms var(--ease-out-quint);
-  --animate-accordion-up: accordion-up 140ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --animate-pulse: none;
     --animate-spin: none;
-    --animate-accordion-down: none;
-    --animate-accordion-up: none;
   }
 }
 
@@ -319,26 +315,6 @@
 @keyframes dismiss {
   to {
     opacity: 0;
-  }
-}
-
-@keyframes accordion-down {
-  from {
-    height: 0;
-  }
-
-  to {
-    height: var(--radix-accordion-content-height);
-  }
-}
-
-@keyframes accordion-up {
-  from {
-    height: var(--radix-accordion-content-height);
-  }
-
-  to {
-    height: 0;
   }
 }
 

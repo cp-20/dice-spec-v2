@@ -614,9 +614,7 @@ test('編集中の欄だけを保存し、他の端末で変えた公開設定�
   );
   expect(title.value).toBe('手元で改題');
   expect(screen.getByRole('combobox', { name: '公開設定' }).textContent).toContain('非公開');
-  expect(screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する' }).getAttribute('aria-checked')).toBe(
-    'false',
-  );
+  screen.getByRole('checkbox', { name: 'ダイスログの原文を公開する', checked: false });
   fireEvent.click(button('保存'));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await firebase.read('analyses/' + id)).toMatchObject({

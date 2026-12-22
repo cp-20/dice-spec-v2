@@ -1,12 +1,12 @@
 'use client';
 
-import clsx from 'clsx';
 import { atom, type PrimitiveAtom } from 'jotai';
 import { createContext, type FC, type ReactNode, useState } from 'react';
 
 import { loadOnDemand } from '@/shared/components/elements/loadOnDemand';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs';
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
+import { cn } from '@/shared/lib/shadcn-utils';
 
 type DiceRollModeTabsProps = {
   simpleTabContent: ReactNode;
@@ -34,7 +34,7 @@ export const DiceRollModeTabs: FC<DiceRollModeTabsProps> = ({ simpleTabContent }
       }}
     >
       <TabsList
-        className={clsx(
+        className={cn(
           'relative mb-4 sm:mb-8 h-auto min-h-10 before:absolute before:inset-y-1 before:left-1 before:w-[calc(50%-0.25rem)] before:rounded-sm before:bg-white motion-safe:before:transition-transform before:ease-out-quint',
           value === 'simple' && 'before:translate-x-0',
           value === 'advanced' && 'before:translate-x-full',
