@@ -34,31 +34,17 @@ StripeのWebhookの送信先は `/api/stripe/webhook` とする。
 失敗したデプロイや、終わらないデプロイは、CIの `report-deploy` がissueで知らせ、次に成功したデプロイで閉じる。知らせる条件は [通知のテスト](../scripts/report-deploy.test.mjs) で確認できる。
 Cloudflareの画面でビルドをやり直したときは、CIが結果を待っていないため、同じコミットの `report-deploy` も再実行する。
 
-開いたままの画面から遅延読み込みできるよう、旧ファイルの一覧と保持期限をWorkerのテキストモジュールに保存し、次のデプロイで引き継ぐ。[保持するファイルと期限のテスト](../scripts/retain-client-assets.test.mjs) で対象を確認できる。HTMLやService Workerなど、同じURLで内容が変わる公開ファイルには最新版を使う。
-
-初回の引き継ぎと、Cloudflareが再アップロードを要求した旧ファイルの取得には、稼働中の固定バージョンURLを使う。必要な一覧やファイルを取得できない場合は、旧ファイルを欠いたまま公開せず、デプロイを失敗させる。
+開いたままの画面から遅延読み込みできるよう、旧ファイルを一定期間引き継ぐ。必要な一覧やファイルを取得できなければ、欠けたまま公開せずデプロイを失敗させる。対象と期限は [保持するファイルと期限のテスト](../scripts/retain-client-assets.test.mjs) で確認できる。
 
 ## 保存ファイルの点検
 
-Google Cloudのアプリケーションデフォルト認証情報を使い、`pnpm maintenance:analysis-files dev` または `pnpm maintenance:analysis-files prod` で削除候補を一覧する。
-この操作ではデータを変更しない。
-対応するFirestoreの文書がない原文と画像について、[削除条件のテスト](../scripts/cleanup-analysis-files.emulator.test.ts) で対象のパスと最終更新からの待機期間を確認する。独立して共有した画像とアバターの整理には使わない。
+Google Cloudのアプリケーションデフォルト認証情報を使い、点検したい環境に合わせて末尾を `dev` か `prod` にする。どちらも一覧するだけで、データを変更しない。
 
-対象環境と候補を確認し、削除の依頼があるときだけ同じコマンドに `--apply` を付ける。
-実行時に候補を再検索し、各ファイルを削除する直前にもFirestoreの文書が存在しないことを確認する。
-ファイルの世代とメタデータの世代を条件に削除する。
-FirestoreとStorageをまたぐ操作は同時に確定できないため、データの復元と削除を並行して行わない。
-失敗した場合は原因を確認し、一覧からやり直す。
+- `pnpm maintenance:analysis-files dev`: 対応するFirestoreの文書がない原文と画像を一覧する。対象のパスと待機期間は [削除条件のテスト](../scripts/cleanup-analysis-files.emulator.test.ts) で確認できる。
+- `pnpm maintenance:restrict-analysis-files dev`: Firestoreに保存した設定より広く公開されている原文と共有画像を一覧する。公開範囲ごとの扱いは [判定と変更のテスト](../scripts/restrict-analysis-files.emulator.test.ts) で確認できる。
 
-## 設定より広く公開された保存ファイルの点検
-
-Google Cloudのアプリケーションデフォルト認証情報を使い、`pnpm maintenance:restrict-analysis-files dev` または `pnpm maintenance:restrict-analysis-files prod` で、Firestoreに保存した設定では第三者に見せないのに、Storageからは読める原文と共有画像を一覧する。
-この操作ではデータを変更しない。出力は解析IDと件数に限り、設定より狭いものと対象外のものは件数だけを出す。
-[判定と変更のテスト](../scripts/restrict-analysis-files.emulator.test.ts) で、公開範囲と原文表示の組み合わせごとの扱いと、対象外になるファイルを確認する。
-
-対象環境と一覧を確認し、変更の依頼があるときだけ同じコマンドに `--apply` を付ける。
-各ファイルを変更する直前に設定を読み直し、まだ設定より広い場合だけ、一覧した世代のファイルを非公開にする。公開を広げる変更はしない。
-失敗した場合は原因を確認し、一覧からやり直す。
+依頼があるときだけ、一覧を確認してから同じコマンドに `--apply` を付ける。候補を探し直し、その時点で条件に当てはまるファイルを、前者は削除し、後者は非公開にする。
+データの復元と並行して行わず、失敗したら原因を確認して一覧からやり直す。
 
 ## 解析の共有画像の移行
 

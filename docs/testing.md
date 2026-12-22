@@ -47,22 +47,7 @@ FirefoxやWebKitでも同じ操作を検証するときは、`pnpm exec playwrig
 標準のChromiumでは全件を実行する。CDPによる文字サイズの変更やクリップボードの権限付与を使うテストは `*.chromium.e2e.ts` に分ける。
 オフラインの検証には [通信を切断するフィクスチャ](../e2e/fixtures/offline.ts) の `setOffline` を使う。FirefoxではブラウザをオフラインにするだけではService Workerからの通信が残るため、テストごとに配信元への接続も切る。
 
-## 条件を変えて回遊する
-
-`pnpm explore` は本番用ビルドとローカルのエミュレータを起動し、操作の順序と入力を生成する。利用できる端末は [探索設定](../playwright.explore.config.ts) または `pnpm explore --list` で確認する。使うシードは起動時に決まり、全端末が同じ入力を使う。出目と通信の順序は固定しない。
-
-```sh
-pnpm explore
-EXPLORE_SEED=37 pnpm explore --project=phone --repeat-each=3
-pnpm exec playwright install webkit firefox
-EXPLORE_BROWSER=webkit EXPLORE_SEED=37 pnpm explore --project=phone
-EXPLORE_BROWSER=firefox EXPLORE_SEED=37 pnpm explore --project=phone
-pnpm bench:browser --repeat-each=3
-```
-
-`--repeat-each=3` は37、38、39のようにシードを1つずつ進める。失敗時は出力にあるシード、端末、テスト名を指定し、繰り返しなしで再現する。画像とトレースは `exploration-results/` に残り、`pnpm exec playwright show-trace <trace.zipのパス>` で確認できる。`EXPLORE_SHOTS=1` を指定すると成功時も各チェックの画像を保存する。複数人やエージェントが並行する手順と一時テストの書き方は [探索的テスト](../.agents/skills/exploratory-testing/SKILL.md) を参照する。再現した不具合は最小の入力と操作に絞り、通常のテストに加える。
-
-`pnpm bench:browser` は新しいブラウザコンテキストで順番に計測する。実行中は他の負荷を減らし、同じ環境で複数回測った中央値を比較する。`BENCH` 行には水和を確認するまでの時間、初期通信が落ち着くまでのJavaScriptと画像の件数とサイズ、最も時間がかかった画像の読み込み時間、操作開始から結果の描画までの時間を出力する。数値は端末や同時実行数に左右されるため、CIでは不要な依存の読み込みやレイアウトなど再現可能な性質を検証する。
+条件を変えて画面を回遊する `pnpm explore` と、描画までの時間を測る `pnpm bench:browser` の使い方は [探索的テスト](../.agents/skills/exploratory-testing/SKILL.md) を参照する。
 
 ## 仕様をテストにする
 
@@ -72,8 +57,7 @@ pnpm bench:browser --repeat-each=3
 - 仕様に複数の解釈があるときは、結果が分かれる最小の例でユーザーに確認する。決まった挙動は該当するテストや型に反映する。
 - 複数の保存先に書き込むときは、どれを正とするかを決める。保存先ごとに通信を遮断し、成功した書き込みが残ることと、再試行で別の端末の更新を失わないことを確認する。
 - 画面の操作はVitest Browser Modeで検証する。画面をまたぐ操作、ブラウザの履歴、サーバーから配信される内容はPlaywrightで検証する。
-- [カバレッジの対象と閾値](../vitest.config.ts) は行・文・関数・分岐に適用する。RulesとE2Eは別途実行する。`coverage/gaps.txt` と `coverage/index.html` で未検証の振る舞いを探し、不要な分岐は削除する。
-- 実際の入力やエミュレータで再現できない箇所に限り、最小の分岐や文に `/* v8 ignore if -- @preserve 理由 */` などで制約と代わりの確認方法を記す。[Lint](../scripts/oxlint.mjs) が理由のない除外やファイル単位の除外を検出する。
+- カバレッジが足りないときは `coverage/gaps.txt` と `coverage/index.html` で未検証の振る舞いを探し、不要な分岐は削除する。RulesとE2Eは計測の対象外なので、別に実行する。
 
 ## 性質を検証する
 
@@ -94,9 +78,8 @@ pnpm bench:browser --repeat-each=3
 
 ## 外部サービスとテストデータ
 
-モック、スパイ、時計や乱数の差し替え、ブラウザでの応答の差し替えを使わない。
 実際のSDKでエミュレータに接続する。
-障害の再現には通信の遮断、権限の変更、別クライアントからの同時更新などを使う。
+障害は、通信の遮断、権限の変更、別クライアントからの同時更新などで再現する。
 エミュレータが起動できないときはテストを失敗させる。
 エミュレータと本番の挙動が異なるときは、個別のテストで避けず、[エミュレータへのパッチ](../patches/firebase-tools@16.0.1.patch) で本番に合わせ、すべてのテストに反映する。
 パッチが当たらない版に更新するとインストールが失敗する。そのときは差が残っているかを確認し、残っていなければパッチを外す。
@@ -114,12 +97,9 @@ CIと同じ順序と試行数で実行するには `pnpm test:ci` を使う。
 
 Firebaseの接続先は [結合テスト用](../firebase/firebase-integration.json) と [E2E用](../firebase/firebase-e2e.json) を分ける。
 同じポートにEmulatorを二重起動しない。
-本番用ビルドを共有するときは `pnpm explore:serve` を1つ起動し、同じマシンで `EXPLORE_SHARED=1 pnpm test:e2e` や `EXPLORE_SHARED=1 pnpm explore` を並行して実行できる。
-共有中に実装を変更したらサーバーを起動し直す。通常のE2Eは起動時に同じブラウザの前回の結果を消すため、並行実行ではブラウザを分けるか、`--output` で別々の出力先を指定する。
 アプリの結合テストはファイルごとに異なる `demo-` プロジェクトとバケットを使い、[共通の初期化処理](../src/test/firebase.ts) で同じRulesを読み込む。
 文書とファイルは各テストの終了時に破棄する。
 初期データの投入と結果の確認には管理者権限を使えるが、検証する操作にはアプリと同じ認証とSecurity Rulesを適用する。
-保存結果は共通の初期化処理の `read` で確かめる。アプリと同じ接続で読むと、同じ文書を購読している間は `getDocFromServer` でも古い内容が返ることがあり、[Lint](../scripts/oxlint.mjs) が検出する。
 待ち時間は [共通の設定](../src/test/domSetup.ts) に任せ、個別に短くしない。後から現れる要素は `findBy` か `waitFor` で待つと、[すぐに操作できる状態](../src/test/domSetup.browser.test.tsx) で受け取れる。
 送信中のログアウトなど、応答と操作の順序で結果が変わる状態は、[要求を止める補助関数](../src/test/heldRequests.ts) で操作が済むまで応答を届かせずに作る。
 Googleログインのポップアップは公開SDKを `apis.google.com` から読み込み、認証はAuth Emulatorで行う。
@@ -131,10 +111,7 @@ Googleログインのポップアップは公開SDKを `apis.google.com` から�
 
 ## Stripe E2E
 
-`STRIPE_E2E_SECRET_KEY` に専用 Stripe Sandbox のテストキーを設定して `pnpm test:e2e:stripe` を実行する。[指定バージョンのJava](../.java-version) と Stripe CLI が必要。Firebase Emulator・Stripe CLI の Webhook 転送・Workers の本番ビルドを起動し、実際の Sandbox 契約作成と解約から Firestore 更新、ブラウザ表示、再読み込み後の状態まで検証する。署名の欠落・不正な署名による契約状態の変更も拒否されることを確認する。
+`STRIPE_E2E_SECRET_KEY` に専用のStripe Sandboxのテストキーを設定し、`pnpm test:e2e:stripe` を実行する。[指定バージョンのJava](../.java-version) とStripe CLIが要る。アプリのポートとビルド先は通常のE2Eと同じなので、別々に実行する。
 
-Firebaseの接続先は [Sandbox用の設定](../firebase/firebase-stripe-e2e.json) を使う。アプリのポートとビルド先は通常のE2Eと共通のため、別々に実行する。実行ごとに顧客・商品・価格を作り、終了時に顧客と契約を削除して商品と価格をアーカイブする。本番キーは拒否し、接続障害や認証切れはテストを失敗させる。試用期間内に解約するため、決済完了画面や有料請求の成功までは検証しない。
-
-Sandbox キーはローカルの環境変数で渡し、リポジトリや Playwright の成果物に保存しない。CLI 認証で発行された期限付きキーを使う場合は期限前に更新する。
-
-CI では同じリポジトリ内の PR で実行する。fork 由来の PR はジョブ条件で除外し、Sandbox キーを渡さない。キーはリポジトリ Secret `STRIPE_E2E_SECRET_KEY` に登録する。
+契約の作成と解約がFirestoreと画面に反映されるまでを検証する。試用期間内に解約するため、決済完了画面と有料請求の成功は検証しない。
+キーはローカルの環境変数かリポジトリのSecretで渡し、ファイルや成果物に保存しない。

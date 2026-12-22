@@ -109,6 +109,10 @@
             "message": "HTTP応答はアプリかエミュレータから返してください"
           },
           {
+            "property": "clock",
+            "message": "時計を差し替えず、表示や保存の完了を待ってください"
+          },
+          {
             "property": "mockImplementation"
           },
           {
