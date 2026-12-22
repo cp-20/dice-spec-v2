@@ -4,7 +4,7 @@ import type { SubscriptionPayload } from './handlers/types';
 export const planForSubscriptionStatus = (status: SubscriptionPayload['status']) =>
   status === 'active' || status === 'trialing' || status === 'past_due' ? 'pro' : 'free';
 
-export const currentSubscriptionIdOf = (userDoc: Record<string, unknown> | null) => {
+const currentSubscriptionIdOf = (userDoc: Record<string, unknown> | null) => {
   const value = userDoc?.stripeSubscriptionId;
   return typeof value === 'string' && value.length > 0 ? value : null;
 };

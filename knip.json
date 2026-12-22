@@ -1,13 +1,8 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": [
-    "src/app/blogs/[category]/[slug]/_contents/*/*.mdx",
-    "firebase/**/*.test.ts",
-    "src/**/*.test.ts",
-    "src/**/*.bench.ts",
-    "src/test/**/*.ts"
-  ],
-  "project": ["src/**/*.{js,jsx,ts,tsx,mdx}"],
-  "ignoreDependencies": ["tailwindcss", "cssnano", "postcss-syntax", "next", "micromatch"],
-  "next": true
+  "$schema": "./node_modules/knip/schema.json",
+  "next": true,
+  "entry": ["public/sw.js", "src/app/blogs/**/_contents/**/*.mdx", "scripts/*.{ts,mjs}", "firebase/test/*.mjs"],
+  "project": ["**/*.{js,mjs,ts,tsx,mdx,css}"],
+  "ignoreDependencies": ["next", "cssnano"],
+  "ignoreIssues": { "src/shared/lib/clientException.ts": ["exports"] }
 }

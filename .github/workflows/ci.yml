@@ -52,6 +52,8 @@ jobs:
             run: pnpm stylelint
           - name: Typecheck
             run: pnpm typecheck
+          - name: Check unused code
+            run: pnpm knip
           - name: Check formatting
             run: pnpm format:check
 

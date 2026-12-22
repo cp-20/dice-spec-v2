@@ -7,12 +7,7 @@ import { nechronicaParser, nechronicaSystemStats } from './nechronica';
 import { shinobigamiParser, shinobigamiSystemStats } from './shinobigami';
 import { swordWorld25Parser, swordWorld25SystemStats } from './swordWorld25';
 
-export type {
-  MessageParserResult,
-  SystemMessageParser,
-  SystemMessageParserResult,
-  SystemStats,
-} from '@/features/log-analysis/model';
+export type { MessageParserResult, SystemMessageParser, SystemStats } from '@/features/log-analysis/model';
 
 export const systemRules: Record<System, { parse: SystemMessageParser; stats: SystemStats }> = {
   emoklore: { parse: emokloreParser, stats: emokloreSystemStats },
