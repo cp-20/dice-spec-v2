@@ -20,7 +20,6 @@ import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { getFirebaseFirestore } from '@/shared/lib/firebase/firestore';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
-import { ALL_SYSTEM_ID, type AnalysisSort, type AnalysisSystemFilter } from '../query';
 import {
   initialPageProgress,
   markPageFailed,
@@ -31,6 +30,7 @@ import {
   shouldFetchPage,
   type PageProgress,
 } from './pageProgress';
+import { ALL_SYSTEM_ID, type AnalysisSort, type AnalysisSystemFilter } from './query';
 import { type AnalysisDocument, parseAnalysisSnapshot } from './schema';
 
 export type PublicAnalysesQueryParams = {

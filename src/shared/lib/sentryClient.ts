@@ -127,7 +127,13 @@ export const createSentryClient = (dsn: string | undefined, appScripts = '/_next
       )
       .catch(console.error);
   };
-  return { getSentry, captureClientException, captureUncaughtException };
+  const captureRouterTransition = (
+    ...args: Parameters<(typeof import('@sentry/nextjs'))['captureRouterTransitionStart']>
+  ) => {
+    void getSentry().then((Sentry) => Sentry?.captureRouterTransitionStart(...args));
+  };
+  return { getSentry, captureClientException, captureUncaughtException, captureRouterTransition };
 };
 
-export const { getSentry, captureClientException, captureUncaughtException } = createSentryClient(sentryDsn);
+export const { getSentry, captureClientException, captureUncaughtException, captureRouterTransition } =
+  createSentryClient(sentryDsn);

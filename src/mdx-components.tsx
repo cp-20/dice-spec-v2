@@ -1,5 +1,4 @@
 import type { MDXComponents } from 'mdx/types';
-import type { FC, ReactNode } from 'react';
 
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 
@@ -36,20 +35,4 @@ const components: MDXComponents = {
 
 export const useMDXComponents = (): MDXComponents => {
   return components;
-};
-
-type WithCaptionProps = {
-  children: ReactNode;
-  caption?: string;
-};
-
-export const WithCaption: FC<WithCaptionProps> = ({ children, caption }) => {
-  return (
-    <figure className="my-6">
-      {children}
-      {caption && (
-        <figcaption className="text-sm text-slate-500 font-semibold my-6 italic mt-2 text-center">{caption}</figcaption>
-      )}
-    </figure>
-  );
 };

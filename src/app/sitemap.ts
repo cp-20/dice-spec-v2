@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
-import { contents } from '@/app/blogs/contents';
-import { blogSitemapEntries } from '@/app/blogs/routes';
+import { contents } from '@/features/blog/contents';
+import { blogSitemapEntries } from '@/features/blog/routes';
 import { constructUrl } from '@/shared/lib/metadataGenerator';
 import { navLinks } from '@/shared/lib/navigation';
 

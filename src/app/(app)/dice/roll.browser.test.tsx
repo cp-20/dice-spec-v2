@@ -2,18 +2,18 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } 
 import { createStore, Provider } from 'jotai';
 import { userEvent } from 'vitest/browser';
 
+import { SimpleDiceOutput } from '@/features/dice/SimpleDiceOutput';
+import { DiceOutput } from '@/features/dice/ui/DiceOutput';
+import { diceLogsAtom } from '@/features/dice/ui/hooks/diceLogs';
+import { useDiceRoll } from '@/features/dice/ui/hooks/useDiceRoll';
+import { gameSystemAtom, systemIdAtom } from '@/features/dice/ui/hooks/useGameSystem';
+import { useSimpleDiceRoll } from '@/features/dice/ui/hooks/useSimpleDiceRoll';
 import { DiceD100, DiceGeneric } from '@/shared/components/elements/Dice';
 import { Toaster } from '@/shared/components/ui/toaster';
 import { loadGameSystem } from '@/shared/lib/bcdice/loader';
 import { click, expectNotice } from '@/test/browserActions';
 import { fillStorage } from '@/test/browserStorage';
 
-import { DiceOutput } from './_components/DiceOutput';
-import { diceLogsAtom } from './_components/hooks/diceLogs';
-import { useDiceRoll } from './_components/hooks/useDiceRoll';
-import { gameSystemAtom, systemIdAtom } from './_components/hooks/useGameSystem';
-import { useSimpleDiceRoll } from './_components/hooks/useSimpleDiceRoll';
-import { SimpleDiceOutput } from './_components/SimpleDiceOutput';
 import DicePage, { generateMetadata } from './page';
 
 const mount = async (store = createStore()) =>

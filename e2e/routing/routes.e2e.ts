@@ -1,4 +1,4 @@
-import { contents } from '../../src/app/blogs/contents';
+import { contents } from '../../src/features/blog/contents';
 import { expect, test } from '../fixtures/app';
 
 const draftPaths = contents.flatMap(({ category, articles }) =>

@@ -1,10 +1,10 @@
 import type { NextPage } from 'next';
 
-import { ContainerSection } from '@/app/(app)/_components/ContainerSection';
-import { PricingCards } from '@/app/(app)/profile/_components/PricingCards';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
 import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
 import { PRO_PRICE_JPY } from '@/features/stripe/contract';
+import { PricingCards } from '@/features/stripe/PricingCards';
+import { ContainerSection } from '@/shared/components/elements/ContainerSection';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
 
 export const generateMetadata: MetadataGenerator = async () =>

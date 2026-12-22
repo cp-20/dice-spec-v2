@@ -1,21 +1,20 @@
 import { IconTimeline } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
-import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
+import { AnalyzeLogsErrorAlert } from '@/features/log-analysis/AnalyzeLogsErrorAlert';
+import { CharacterSelect } from '@/features/log-analysis/CharacterSelect';
+import { DeferredAnalysisSections } from '@/features/log-analysis/DeferredAnalysisSections';
+import { GameSystemSelect } from '@/features/log-analysis/GameSystemSelect';
+import { LogAnalysisGuide } from '@/features/log-analysis/LogAnalysisGuide';
+import { LogTabSelect } from '@/features/log-analysis/LogTabSelect';
+import { decodeOgImageId } from '@/features/log-analysis/og';
+import { UploadLogFileButton } from '@/features/log-analysis/UploadLogFileButton';
+import { PageDescriptionContainer, PageDescriptionText } from '@/shared/components/elements/PageDescription';
+import { PageTitle } from '@/shared/components/elements/PageTitle';
 import { clientEnv } from '@/shared/lib/env';
 import { storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
 import { SHARED_IMAGE_SCOPES, storagePaths } from '@/shared/lib/firebase/storage/paths';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { AnalyzeLogsErrorAlert } from './_components/AnalyzeLogsErrorAlert';
-import { CharacterSelect } from './_components/CharacterSelect';
-import { DeferredAnalysisSections } from './_components/DeferredAnalysisSections';
-import { GameSystemSelect } from './_components/GameSystemSelect';
-import { LogAnalysisGuide } from './_components/LogAnalysisGuide';
-import { LogTabSelect } from './_components/LogTabSelect';
-import { decodeOgImageId } from './_components/og';
-import { UploadLogFileButton } from './_components/UploadLogFileButton';
 
 const getOgImageUrl = (ogp: string | string[] | undefined) => {
   if (typeof ogp !== 'string') return undefined;

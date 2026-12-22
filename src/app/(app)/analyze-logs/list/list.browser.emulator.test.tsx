@@ -2,6 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import { signInAnonymously } from 'firebase/auth';
 import { Timestamp } from 'firebase/firestore';
 
+import { PublicAnalysisList } from '@/features/log-analysis/ui/list/PublicAnalysisList';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { savedAnalysis } from '@/test/analysis';
@@ -9,7 +10,6 @@ import { click, selectOption } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
-import { PublicAnalysisList } from './_components/PublicAnalysisList';
 import AnalysisListPage from './page';
 
 const firebase = setupFirebaseIntegration();

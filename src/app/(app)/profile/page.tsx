@@ -1,10 +1,9 @@
 import { IconUser } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
+import { ProfileContent } from '@/features/profile/ProfileContent';
+import { PageTitle } from '@/shared/components/elements/PageTitle';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { ProfileContent } from './_components/ProfileContent';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

@@ -1,4 +1,4 @@
-import { diceExpecter } from '.';
+import { diceExpecter } from '@/features/dice-expectation/expecter';
 
 type Expression = { input: string; counts: Map<number, number> };
 

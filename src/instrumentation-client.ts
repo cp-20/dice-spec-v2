@@ -3,6 +3,8 @@ import { shouldReportClientException } from '@/shared/lib/clientException';
 import { afterPageLoad, scheduleIdleTask } from '@/shared/lib/scheduleIdleTask';
 import { captureUncaughtException, getSentry } from '@/shared/lib/sentryClient';
 
+export { captureRouterTransition as onRouterTransitionStart } from '@/shared/lib/sentryClient';
+
 afterPageLoad(window, () => scheduleIdleTask(getSentry, 8_000, 8_000));
 
 window.addEventListener('error', (event) => {
@@ -13,9 +15,3 @@ window.addEventListener('unhandledrejection', (event) => {
   if (reloadOnceOnChunkLoadError(reason) || !shouldReportClientException(reason)) event.preventDefault();
   else captureUncaughtException(event);
 });
-
-type RouterTransitionArgs = Parameters<(typeof import('@sentry/nextjs'))['captureRouterTransitionStart']>;
-
-export const onRouterTransitionStart = (...args: RouterTransitionArgs) => {
-  void getSentry().then((Sentry) => Sentry?.captureRouterTransitionStart(...args));
-};

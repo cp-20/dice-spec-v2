@@ -1,8 +1,9 @@
 import { hc } from 'hono/client';
 
 import type { BillingInterval, CheckoutStatus } from '@/features/stripe/contract';
-import type { StripeAppType } from '@/features/stripe/server/app';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
+
+import type { StripeAppType } from './server';
 
 interface CreateCustomerResponse {
   customerId: string;

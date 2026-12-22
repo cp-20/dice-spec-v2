@@ -4,6 +4,8 @@ import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { commands } from 'vitest/browser';
 
 import { analyzeCcfoliaLog } from '@/features/log-analysis/ccfolia';
+import { generateAnalysisOgImage } from '@/features/log-analysis/ui/generateAnalysisOgImage';
+import { useShareAnalysisResultImage } from '@/features/log-analysis/ui/hooks/useShareAnalysisResultImage';
 import { useToast } from '@/shared/components/ui/use-toast';
 import { clientEnv } from '@/shared/lib/env';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
@@ -14,8 +16,6 @@ import { click, expectNotice, selectOption } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
 import { setupFirebaseIntegration } from '@/test/firebase';
 
-import { generateAnalysisOgImage } from './_components/generateAnalysisOgImage';
-import { useShareAnalysisResultImage } from './_components/hooks/useShareAnalysisResultImage';
 import AnalyzeLogsPage, { generateMetadata } from './page';
 
 const firebase = setupFirebaseIntegration();

@@ -1,12 +1,9 @@
-import type { MDXContent } from 'mdx/types';
-
-import { contents } from '../../contents';
-import { articlesForRoute, getArticleForRoute, getCategory } from '../../routes';
-import { BlogArticle, getArticleMetadata } from './_components/BlogArticle';
+import { BlogArticle, getArticleMetadata } from '@/features/blog/BlogArticle';
+import { contents } from '@/features/blog/contents';
+import { loadPost } from '@/features/blog/posts';
+import { articlesForRoute, getArticleForRoute, getCategory } from '@/features/blog/routes';
 
 type Props = { params: Promise<{ category: string; slug: string }> };
-
-const posts = import.meta.glob<{ default: MDXContent }>('./_contents/*/*.mdx');
 
 const resolveArticle = async ({ params }: Props) => {
   const { category, slug } = await params;
@@ -21,7 +18,7 @@ export default async function Page(props: Props) {
     section: { category },
     article: { slug },
   } = route;
-  const { default: Post } = await posts[`./_contents/${category}/${slug}.mdx`]();
+  const Post = await loadPost(category, slug);
   return (
     <BlogArticle {...route}>
       <Post />

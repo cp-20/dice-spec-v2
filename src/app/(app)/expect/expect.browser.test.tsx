@@ -3,9 +3,9 @@ import { createStore, Provider } from 'jotai';
 import { commands, userEvent } from 'vitest/browser';
 
 import { diceExpecter } from '@/features/dice-expectation/expecter';
+import { PreDefinedExpectResultDistributionChart } from '@/features/dice-expectation/ExpectResultDistributionChart';
 import { click, selectOption } from '@/test/browserActions';
 
-import { PreDefinedExpectResultDistributionChart } from './_components/ExpectResultDistributionChart';
 import ExpectPage, { generateMetadata } from './page';
 
 const mount = (store = createStore()) =>

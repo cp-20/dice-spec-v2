@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 const callOf = (module, names, check) => ({
   create(context) {
     const imports = new Set();
@@ -105,11 +107,92 @@ const appRouter = {
           if (/^next\/(?:router|head|document|app)$/.test(id)) {
             context.report({ node, message: 'App Routerのナビゲーション、メタデータ、レイアウトを使ってください。' });
           }
-          if (client && (/(?:^|\/)server(?:\/|$)/.test(id) || id === 'next/headers')) {
+          if (client && id === 'next/headers') {
             context.report({ node, message: 'サーバー用の処理はクライアント境界の外側で実行してください。' });
           }
         }
       },
+    };
+  },
+};
+
+const features = ['account', 'dice-expectation', 'dice', 'log-analysis', 'ccfolia', 'stripe', 'profile', 'blog'];
+const layers = ['shared', 'features', 'app'];
+const sdks = [
+  [/^@?firebase\//, /^src\/(?:shared\/lib|features\/[^/]+)\/firebase\//, 'firebase/ の中'],
+  [/^(?:stripe|firebase-rest-firestore)(?:\/|$)/, /^src\/features\/stripe\/server[/.]/, 'features/stripe/server'],
+  [/^bcdice(?:\/|$)/, /^src\/shared\/lib\/bcdice\//, 'shared/lib/bcdice'],
+  [
+    /^@sentry\//,
+    /^src\/shared\/lib\/(?:sentryClient|server\/sentry)\.ts$/,
+    'shared/lib/sentryClient.ts と shared/lib/server/sentry.ts',
+  ],
+];
+const routeFile =
+  /\/(?:page|layout|template|loading|error|default|not-found|forbidden|unauthorized|route|global-(?:error|not-found)|sitemap|robots|manifest|(?:apple-)?icon|(?:opengraph|twitter)-image)\.tsx?$/;
+
+const locate = (file) => {
+  const [, layer = 'app', name, rest = ''] = /^src\/(shared|features|app)\/([^/]+)(?:\/(.+))?$/.exec(file) ?? [];
+  return {
+    layer: layers.indexOf(layer),
+    feature: layer === 'features' ? name : undefined,
+    internal: rest.includes('/'),
+    server: /\/server(?:[/.]|$)/.test(file),
+  };
+};
+
+const boundaryError = (file, id, client, typeOnly) => {
+  const sdk = sdks.find(([name]) => name.test(id));
+  if (sdk && !sdk[1].test(file)) return `${id} は ${sdk[2]} だけで使えます。必要な操作か型をそこから公開してください。`;
+  if (!id.startsWith('@/') && !id.startsWith('.')) return;
+  const target = path.posix.join(...(id.startsWith('@/') ? ['src', id.slice(2)] : [path.posix.dirname(file), id]));
+  if (!target.startsWith('src/')) return;
+  const from = locate(file);
+  const to = locate(target);
+  if (to.layer > from.layer) return `依存できる向きは app → features → shared だけです: ${target}`;
+  if (to.server && !from.server && !typeOnly && (from.layer < layers.indexOf('app') || client)) {
+    return `サーバー専用のコードを使えるのは、サーバーのコードと 'use client' のないルートだけです: ${target}`;
+  }
+  if (!to.feature || to.feature === from.feature) return;
+  if (from.feature && features.indexOf(to.feature) >= features.indexOf(from.feature)) {
+    return `${from.feature} から ${to.feature} は使えません。使えるのは scripts/oxlint.mjs の features で前にある機能だけです。`;
+  }
+  if (to.internal) return `ほかの機能から使えるのは features/${to.feature}/ の直下のファイルだけです: ${target}`;
+};
+
+const moduleBoundary = {
+  create(context) {
+    const file = path.relative(context.cwd, context.filename).replaceAll('\\', '/');
+    let client = file === 'src/instrumentation-client.ts';
+    const check = (node) => {
+      if (typeof node.source?.value !== 'string') return;
+      const typeOnly = node.type === 'TSImportType' || node.importKind === 'type' || node.exportKind === 'type';
+      const message = boundaryError(file, node.source.value, client, typeOnly);
+      if (message) context.report({ node, message });
+    };
+    return {
+      Program(node) {
+        client ||= node.body.some(({ directive }) => directive === 'use client');
+        const { feature } = locate(file);
+        if (feature && !features.includes(feature)) {
+          context.report({
+            node,
+            message: `${feature} を scripts/oxlint.mjs の features に加え、依存の順序を決めてください。`,
+          });
+        }
+        if (file.startsWith('src/app/') && !routeFile.test(file)) {
+          context.report({
+            node,
+            message:
+              'src/app に置けるのはルートのファイルだけです。部品、状態、通信は src/features/<機能>/ に置いてください。',
+          });
+        }
+      },
+      ImportDeclaration: check,
+      ExportNamedDeclaration: check,
+      ExportAllDeclaration: check,
+      ImportExpression: check,
+      TSImportType: check,
     };
   },
 };
@@ -162,6 +245,7 @@ export default {
     'read-saved': readSaved,
     'explicit-transition': explicitTransition,
     'app-router': appRouter,
+    'module-boundary': moduleBoundary,
     'guard-sign-out': guardSignOut,
     'explain-ignore': explainIgnore,
   },

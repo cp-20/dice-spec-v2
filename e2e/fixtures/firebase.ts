@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { UserDocument } from '@/features/user/firebase/schema';
+import type { UserDocument } from '@/features/account/schema';
 import { e2eFirebaseEnv, testProjectId } from '@/test/firebaseConfig';
 
 import { test as base } from './app';

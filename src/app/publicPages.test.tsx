@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { LogAnalysisGuide } from '@/features/log-analysis/LogAnalysisGuide';
 import { systemNames } from '@/features/log-analysis/model';
 import { JsonLd } from '@/shared/components/elements/JsonLd';
 import { appBaseUrl, metadataHelper } from '@/shared/lib/metadataGenerator';
 
-import { LogAnalysisGuide } from './(app)/analyze-logs/_components/LogAnalysisGuide';
 import Landing, { generateMetadata as homeMetadata } from './(landing-page)/page';
 import Policy, { generateMetadata as policyMetadata } from './(landing-page)/privacy-policy/page';
 import Commercial, {

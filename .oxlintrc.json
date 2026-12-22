@@ -72,6 +72,7 @@
         "dice/no-state-copy": "error",
         "dice/explicit-transition": "error",
         "dice/app-router": "error",
+        "dice/module-boundary": "error",
         "dice/guard-sign-out": "error"
       }
     },
@@ -130,38 +131,6 @@
       "rules": {
         "dice/read-saved": "error",
         "dice/explain-ignore": "error"
-      }
-    },
-    {
-      "files": ["src/shared/**/*.{ts,tsx}"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": ["@/app/**", "@/features/**"],
-                "message": "sharedからappまたはfeaturesへ依存できません"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["src/features/**/*.{ts,tsx}"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "group": ["@/app/**"],
-                "message": "featuresからappへ依存できません"
-              }
-            ]
-          }
-        ]
       }
     }
   ],

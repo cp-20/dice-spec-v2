@@ -86,7 +86,7 @@ pnpm bench:browser --repeat-each=3
 `pnpm test` では実際のBCDiceで少数の例を生成し、計算結果を代表的な入力で検証する。
 エンジン、解析、計算を更新したときは、`pnpm test:properties` でCIと同じ試行数を実行する。
 このとき、[BCDiceの全ゲームシステム](../src/shared/lib/bcdice/loader.isolated.test.ts) を実際に読み込み、共通のダイスを振れることも確認する。
-試行数と対象の条件は [BCDiceの出力](../src/features/log-analysis/ccfolia/bcdice.isolated.test.ts)、[ダイスの和と差](../src/features/dice-expectation/expecter/signedDice.test.ts)、[確率の丸め](<../src/app/(app)/expect/_components/systemSpecific/percent.test.ts>) のテストで確認できる。
+試行数と対象の条件は [BCDiceの出力](../src/features/log-analysis/ccfolia/bcdice.isolated.test.ts)、[ダイスの和と差](../src/features/dice-expectation/expecter/signedDice.test.ts)、[確率の丸め](../src/features/dice-expectation/ui/systemSpecific/percent.test.ts) のテストで確認できる。
 
 `pnpm bench` では数値計算とログ解析を測る。ログ解析はゲーム判別、初回集計、絞り込み、重複するファイルの結合を分けて比較する。
 同じ環境と入力を使い、計算が完了する例と上限で打ち切る例を分けて測る。

@@ -1,11 +1,10 @@
 import { IconFileExport } from '@tabler/icons-react';
 import type { NextPage } from 'next';
 
-import { PageDescriptionContainer, PageDescriptionText } from '@/app/(app)/_components/PageDescription';
-import { PageTitle } from '@/app/(app)/_components/PageTitle';
+import { CcfoliaEditor } from '@/features/ccfolia/CcfoliaEditor';
+import { PageDescriptionContainer, PageDescriptionText } from '@/shared/components/elements/PageDescription';
+import { PageTitle } from '@/shared/components/elements/PageTitle';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import { CcfoliaEditor } from './_components/ccfolia-editor/CcfoliaEditor';
 
 export const generateMetadata: MetadataGenerator = async () => {
   return metadataHelper({

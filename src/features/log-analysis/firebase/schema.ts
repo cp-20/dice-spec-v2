@@ -1,7 +1,8 @@
-import { type FieldValue, type DocumentSnapshot, Timestamp } from 'firebase/firestore';
+import type { DocumentSnapshot } from 'firebase/firestore';
 import * as v from 'valibot';
 
-import { publicUserSchema } from '@/features/user/firebase/schema';
+import { publicUserSchema } from '@/features/account/schema';
+import { timestampSchema } from '@/shared/lib/firebase/timestampSchema';
 
 import { ALL_CHARACTER_ID, type DiceResultForCharacter, type MessageParserResult, systemIds } from '../model';
 
@@ -46,9 +47,9 @@ const analysisDocumentSchema = v.pipe(
     visibilityLevel: analysisVisibilityLevelSchema,
     showRecordDetails: v.boolean(),
     characterResults: v.pipe(v.array(characterResultSchema), v.minLength(1)),
-    sessionDate: v.instance(Timestamp),
-    createdAt: v.instance(Timestamp),
-    updatedAt: v.instance(Timestamp),
+    sessionDate: timestampSchema,
+    createdAt: timestampSchema,
+    updatedAt: timestampSchema,
     primaryDeviationScore: v.number(),
     owner: publicUserSchema,
   }),
@@ -70,11 +71,6 @@ export const parseAnalysisDocument = (data: unknown): AnalysisDocument | null =>
 export const parseAnalysisSnapshot = (snapshot: DocumentSnapshot) => {
   const analysis = parseAnalysisDocument(snapshot.data({ serverTimestamps: 'estimate' }));
   return analysis?.id === snapshot.id ? analysis : null;
-};
-
-export type NewAnalysisDocument = Omit<AnalysisDocument, 'createdAt' | 'updatedAt'> & {
-  createdAt: FieldValue;
-  updatedAt: FieldValue;
 };
 
 type AssertEqual<T, Expected> = T extends Expected ? (Expected extends T ? unknown : never) : never;

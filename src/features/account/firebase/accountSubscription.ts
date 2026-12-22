@@ -1,10 +1,11 @@
 import type { User } from 'firebase/auth';
-import { doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, runTransaction, serverTimestamp, type WithFieldValue } from 'firebase/firestore';
 import * as v from 'valibot';
 
+import { DEFAULT_DISPLAY_NAME, normalizeDisplayName } from '@/features/account/displayName';
+import { type UserDocument, userDocumentSchema } from '@/features/account/schema';
+// oxlint-disable-next-line dice/module-boundary -- Stripeの顧客の作成をサインインの直後に始めるため、ここだけ課金の機能を先に使う。
 import { createCustomer } from '@/features/stripe/api';
-import { DEFAULT_DISPLAY_NAME, normalizeDisplayName } from '@/features/user/displayName';
-import { type NewUserDocument, type UserDocument, userDocumentSchema } from '@/features/user/firebase/schema';
 import { toast } from '@/shared/components/ui/use-toast';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
@@ -43,7 +44,7 @@ export const subscribeToAccount = (
       }
 
       if (!isCurrent() || !creating) return;
-      const newUserDocument: NewUserDocument = {
+      const newUserDocument: WithFieldValue<UserDocument> = {
         id: authUser.uid,
         name: normalizeDisplayName(authUser.displayName ?? '') ?? DEFAULT_DISPLAY_NAME,
         ...(avatarUrl === undefined ? {} : { avatarUrl }),

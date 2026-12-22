@@ -1,11 +1,10 @@
 import * as v from 'valibot';
 
+import AnalyzeLogDetailPageClient from '@/features/log-analysis/AnalyzeLogDetailPageClient';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
 import { firestoreDocumentUrl, storageObjectUrl } from '@/shared/lib/firebase/publicUrl';
 import { storagePaths } from '@/shared/lib/firebase/storage/paths';
 import { type MetadataGenerator, metadataHelper, viewportGenerator } from '@/shared/lib/metadataGenerator';
-
-import AnalyzeLogDetailPageClient from './_components/AnalyzeLogDetailPageClient';
 
 const analysisSchema = v.object({ fields: v.object({ ownerUid: v.object({ stringValue: v.string() }) }) });
 

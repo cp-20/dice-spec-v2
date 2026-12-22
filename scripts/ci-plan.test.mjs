@@ -8,15 +8,14 @@ import { expect, onTestFinished, test } from 'vitest';
 
 import { planForFiles, planForPush } from './ci-plan.mjs';
 
-const all = { static: true, app: true, rules: true };
-const documents = { static: true, app: false, rules: false };
-const app = { static: true, app: true, rules: false };
+const all = { static: true, app: true };
+const documents = { static: true, app: false };
 
 test.each([
   [['docs/testing.md', 'AGENTS.md', '.agents/skills/exploratory-testing/SKILL.md'], documents],
-  [['src/app/blogs/[category]/[slug]/_contents/stats-for-trpg/1-intro/index.mdx'], app],
-  [['docs/testing.md', 'src/app/layout.tsx'], app],
-  [['scripts/deploy.mjs'], app],
+  [['src/features/blog/contents/stats-for-trpg/1-introduction.mdx'], all],
+  [['docs/testing.md', 'src/app/layout.tsx'], all],
+  [['scripts/deploy.mjs'], all],
   [['firebase/firestore.rules'], all],
   [['pnpm-lock.yaml'], all],
   [['.github/workflows/ci.yml'], all],
@@ -47,7 +46,7 @@ const push = async (routes) =>
   planForPush({ apiUrl: await github(routes), repository: 'owner/app', sha: 'main', token: 'dummy' });
 
 test('mainの内容がCIに成功したPRと同じなら再実行しない', async () => {
-  expect(await push(verified)).toEqual({ static: false, app: false, rules: false });
+  expect(await push(verified)).toEqual({ static: false, app: false });
 });
 
 test.each([
@@ -77,5 +76,5 @@ test('GitHub APIに接続できないときは、警告を残してすべて実�
   });
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('::warning::');
-  expect(readFileSync(output, 'utf8')).toBe('static=true\napp=true\nrules=true\n');
+  expect(readFileSync(output, 'utf8')).toBe('static=true\napp=true\n');
 });
