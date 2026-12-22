@@ -1,11 +1,9 @@
-import { clearChunkReloadGuardWhenDisplayed, reloadOnceOnChunkLoadError } from '@/shared/lib/chunkLoadRecovery';
+import { reloadOnceOnChunkLoadError } from '@/shared/lib/chunkLoadRecovery';
 import { shouldReportClientException } from '@/shared/lib/clientException';
 import { afterPageLoad, scheduleIdleTask } from '@/shared/lib/scheduleIdleTask';
 import { captureUncaughtException, getSentry } from '@/shared/lib/sentryClient';
 
 afterPageLoad(window, () => scheduleIdleTask(getSentry, 8_000, 8_000));
-
-clearChunkReloadGuardWhenDisplayed();
 
 window.addEventListener('error', (event) => {
   if (!reloadOnceOnChunkLoadError(event.error ?? event.message)) captureUncaughtException(event);

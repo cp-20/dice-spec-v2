@@ -15,7 +15,6 @@ import Terms, { generateMetadata as termsMetadata } from './(landing-page)/terms
 import Article from './blogs/[category]/[slug]/page';
 import BlogCategory from './blogs/[category]/page';
 import BlogTop from './blogs/page';
-import GlobalError from './global-error';
 import GlobalNotFound, { metadata } from './global-not-found';
 import RootLayout from './layout';
 import NotFound from './not-found';
@@ -139,7 +138,7 @@ test('構造化データの本文にタグや改行を含んでも、元の値�
   expect(dataOf(page)).toEqual(data);
 });
 
-test('404と読み込み失敗時に、外部スクリプトに依存せず戻り先と再読み込み手段を示す', () => {
+test('404では外部スクリプトに依存せず戻り先を示す', () => {
   const page = html(<GlobalNotFound />);
   expect(metadata.title).toBe('404 | DiceSpec');
   const nested = html(
@@ -152,27 +151,4 @@ test('404と読み込み失敗時に、外部スクリプトに依存せず戻�
   expect(nested.querySelector('h1')?.textContent).toBe(page.querySelector('h1')?.textContent);
   expect(page.querySelector('h1')?.textContent).toBe('ページが見つかりません');
   expect(page.querySelector('main a[href="/"]')?.textContent).toBe('トップへ');
-  const error = new Error('Internal message');
-  for (let render = 0; render < 2; render++) {
-    const failure = html(<GlobalError error={error} />);
-    expect(failure.querySelector('button')?.textContent).toBe('ページを再読み込み');
-    expect(failure.body.textContent).not.toContain(error.message);
-    expect(failure.querySelector('script[src]')).toBeNull();
-  }
-});
-
-test('チャンクの読み込み失敗時は失敗したページを復旧対象として記録し、手動での再読み込みも案内する', async () => {
-  const key = 'dicespec-chunk-reload';
-  const path = location.pathname + location.search;
-  sessionStorage.setItem(key, '/dice?previous=1');
-  try {
-    const page = html(<GlobalError error={new Error('Loading chunk layout failed')} />);
-    expect(page.querySelector('button')?.textContent).toBe('ページを再読み込み');
-    expect(sessionStorage.getItem(key)).toBe(path);
-    expect(page.body.textContent).not.toContain('Loading chunk');
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(sessionStorage.getItem(key)).toBe(path);
-  } finally {
-    sessionStorage.removeItem(key);
-  }
 });
