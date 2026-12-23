@@ -9,12 +9,14 @@ import {
   IconLockOpen,
   IconSparkles,
 } from '@tabler/icons-react';
+import { useAtomValue } from 'jotai';
 import { useRouter } from 'next/navigation';
 import type { FC, MouseEventHandler } from 'react';
 import { startTransition, useActionState, useState } from 'react';
 import * as v from 'valibot';
 
-import { useMeStore } from '@/features/account/accountStore';
+import { AccountReadError } from '@/features/account/AccountReadError';
+import { accountAtom } from '@/features/account/accountStore';
 import { toPublicUser } from '@/features/account/schema';
 import { type SaveAnalysisPayload, useSaveAnalysis } from '@/features/log-analysis/firebase/mutations';
 import { type AnalysisVisibilityLevel, analysisVisibilityLevelSchema } from '@/features/log-analysis/firebase/schema';
@@ -70,7 +72,8 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
   const router = useRouter();
   const { system, result } = useLogAnalysis();
   const saveAnalysis = useSaveAnalysis();
-  const { me } = useMeStore();
+  const account = useAtomValue(accountAtom);
+  const me = account.status === 'ready' ? account.me : undefined;
 
   const [visibility, setVisibility] = useState<AnalysisVisibilityLevel>('private');
   const [editedTitle, setEditedTitle] = useState<string | null>(null);
@@ -78,10 +81,9 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
   const [showRecordDetails, setShowRecordDetails] = useState(true);
   const [sessionDate, setSessionDate] = useState(() => formatDate(new Date()));
 
-  const isPro = me?.plan === 'pro';
   // 上限は Rules と同じく users の保存件数で判定する。解析の一覧は読み込み中や取得失敗のとき 0 件に見える。
-  const savedCount = me?.analysisCount ?? 0;
-  const limitReached = !isPro && savedCount >= SAVE_ANALYSIS_LIMIT_FREE;
+  const freeSavedCount = me?.plan === 'free' ? me.analysisCount : undefined;
+  const limitReached = freeSavedCount !== undefined && freeSavedCount >= SAVE_ANALYSIS_LIMIT_FREE;
   const sessionDateValue = new Date(sessionDate);
 
   const [saved, submit, pending] = useActionState(
@@ -111,8 +113,7 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
   );
   const saving = pending || saved;
   const canSave =
-    ownerUid !== undefined &&
-    me?.id === ownerUid &&
+    me !== undefined &&
     result?.type === 'success' &&
     system !== null &&
     !limitReached &&
@@ -124,7 +125,7 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
     ? ({ currentTarget: button }) => {
         const payload: SaveAnalysisPayload = {
           title: title.trim(),
-          ownerUid,
+          ownerUid: me.id,
           owner: toPublicUser(me),
           systemId: system,
           showRecordDetails,
@@ -212,8 +213,8 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-500">
-              {!isPro &&
-                `フリープランでは最大${SAVE_ANALYSIS_LIMIT_FREE}件まで保存できます (現在${savedCount}件保存中)`}
+              {freeSavedCount !== undefined &&
+                `フリープランでは最大${SAVE_ANALYSIS_LIMIT_FREE}件まで保存できます (現在${freeSavedCount}件保存中)`}
             </div>
             <Button onClick={handleSave} disabled={!canSave}>
               {saving ? (
@@ -226,6 +227,10 @@ const AnalysisSaveForm: FC<{ firstFile: string; ownerUid?: string }> = ({ firstF
               )}
             </Button>
           </div>
+
+          {account.status === 'failed' && (
+            <AccountReadError message="アカウント情報を取得できないため、保存できません。" />
+          )}
 
           <CustomLink href="/analyze-logs/list" className={buttonClass({ variant: 'outline', className: 'w-full' })}>
             <IconList className="size-4" />

@@ -4,7 +4,7 @@ import { disableNetwork, enableNetwork, Timestamp } from 'firebase/firestore';
 import { createStore, Provider } from 'jotai';
 import { commands, userEvent } from 'vitest/browser';
 
-import { meAtom } from '@/features/account/accountStore';
+import { accountAtom } from '@/features/account/accountStore';
 import {
   CCFOLIA_CHARACTER_PAGE_SIZE,
   CCFOLIA_CHARACTER_SAVE_LIMIT_FREE,
@@ -45,6 +45,10 @@ import {
 } from './ui/saved-characters/savedCharacters';
 
 const firebase = setupFirebaseIntegration();
+const readAccount = (store: ReturnType<typeof createStore>) => {
+  const account = store.get(accountAtom);
+  return account.status === 'ready' ? account.me : undefined;
+};
 const character = (id: string, name: string, date = 1000) => ({
   ...toCcfoliaCharacterData({ ...createDefaultCcfoliaEditorCharacter(), name }),
   id,
@@ -57,13 +61,13 @@ const path = (id: string) => `users/${firebase.uid()}/ccfoliaCharacters/${id}`;
 const read = (id: string) => act(() => firebase.read(path(id)));
 const waitForCharacters = (store: ReturnType<typeof createStore>) =>
   waitFor(() => {
-    expect(store.get(meAtom)?.id).toBe(firebase.uid());
+    expect(readAccount(store)?.id).toBe(firebase.uid());
     expect(store.get(savedCharactersAtom).loading).toBe(false);
   });
 const waitForEmptyAccount = (store: ReturnType<typeof createStore>) =>
   waitFor(() => {
     expect(store.get(savedCharactersAtom).characters).toEqual([]);
-    expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(0);
+    expect(readAccount(store)?.ccfoliaCharacterCount).toBe(0);
   });
 const selectSaved = async (store: ReturnType<typeof createStore>, target: HTMLElement) => {
   fireEvent.click(target);
@@ -135,7 +139,7 @@ const overwriteAfterRemoteChange = async (store: ReturnType<typeof createStore>,
       await enableNetwork(db);
     }
     const [account] = await Promise.all([waitForSubscription('users/' + firebase.uid()), writing]);
-    expect(account?.id).toBe(store.get(meAtom)?.id);
+    expect(account?.id).toBe(readAccount(store)?.id);
   });
 };
 
@@ -476,7 +480,7 @@ test('ログアウトの取り消し時だけ編集中の内容を保持し、�
     expect(await commands.takeDialog()).toBe('未保存の変更を破棄しますか？');
     await waitFor(() => expect(field().value).toBe(accept ? '' : '編集中'));
   }
-  expect(store.get(meAtom)).toBeNull();
+  expect(store.get(accountAtom)).toEqual({ status: 'signedOut' });
   expect(store.get(selectionAtom).characterId).toBeNull();
   expect(store.get(selectableCharactersAtom)).toEqual([]);
 });
@@ -557,7 +561,7 @@ test('新規保存と複製の成功は操作したボタンに表示し、元�
   const last = store.get(selectionAtom).characterId!;
   expect(await read(last)).toMatchObject({ name: 'コピーした探索者', revision: 1 });
   expect(await read(first)).toMatchObject({ name: '新しい探索者', revision: 1 });
-  await waitFor(() => expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(2));
+  await waitFor(() => expect(readAccount(store)?.ccfoliaCharacterCount).toBe(2));
   fireEvent.click(button(/^新しいキャラクター/));
   expect(field().value).toBe('');
   expect(store.get(selectionAtom).characterId).toBeNull();
@@ -733,7 +737,7 @@ test('各欄が上限内でも合計800,000バイトを超えたら保存せず�
   expect(store.get(formPortAtom)?.getValues().params).toMatchObject(params);
   expect(store.get(selectionAtom).characterId).toBeNull();
   expect(store.get(savingOperationsAtom).size).toBe(0);
-  expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(0);
+  expect(readAccount(store)?.ccfoliaCharacterCount).toBe(0);
   expect(events('save_ccfolia_character_error')[0]?.[2]).toEqual({ action: 'create', reason: 'too_large' });
 });
 
@@ -807,7 +811,7 @@ test('新規保存の送信待ちに別端末で無料枠が埋まった場合�
   expect(field().value).toBe('保存待ち');
   expect(store.get(hasUnsavedChangesAtom)).toBe(true);
   expect(store.get(selectionAtom).characterId).toBeNull();
-  expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(CCFOLIA_CHARACTER_SAVE_LIMIT_FREE);
+  expect(readAccount(store)?.ccfoliaCharacterCount).toBe(CCFOLIA_CHARACTER_SAVE_LIMIT_FREE);
 });
 
 // 保存と削除を同時に送ると利用者の件数を取り合い、エミュレータが確定した後に権限エラーを返すことがある。
@@ -932,6 +936,27 @@ test('埋め込み表示で取り消せない履歴移動には確認を出さ�
   }
 });
 
+test('アカウント情報を取得できない間は、保存件数や申込の案内を出さずに新規保存を止め、再試行すると保存できる', async () => {
+  await firebase.seedUser({ plan: 'unknown' });
+  await firebase.seedMany([{ path: path('saved'), data: character('saved', '保存済み') }]);
+  render(
+    <Provider>
+      <CcfoliaEditor />
+    </Provider>,
+  );
+  await screen.findByText('アカウント情報を取得できないため、新しく保存できません。');
+  expect(await screen.findByRole('button', { name: /^保存済み/ })).toBeTruthy();
+  expect(screen.queryByText(/件保存中|PROプラン|上限/)).toBeNull();
+  edit('新しい駒');
+  expect(button('アカウントに新規保存').disabled).toBe(true);
+
+  fireEvent.click(button('再試行'));
+  await firebase.seedUser({ plan: 'pro' });
+  await waitFor(() => expect(button('アカウントに新規保存').disabled).toBe(false));
+  expect(field().value).toBe('新しい駒');
+  expect(screen.queryByText(/件保存中/)).toBeNull();
+});
+
 test('無料枠が埋まっても上書き・コピーを利用でき、コピー権限がなくても元の文書を維持する', async () => {
   const { store } = await mountEditor('甲', '乙', '丙');
   await act(async () => firebase.seedUser({ plan: 'free', ccfoliaCharacterCount: 3 }));
@@ -956,7 +981,7 @@ test('無料枠が埋まっても上書き・コピーを利用でき、コピ�
   expect(await read('character-0')).toMatchObject({ name: '甲', revision: 1 });
   await act(async () => save(store));
   expect(await read('character-0')).toMatchObject({ name: '改訂版', revision: 2 });
-  expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(3);
+  expect(readAccount(store)?.ccfoliaCharacterCount).toBe(3);
 });
 
 test('削除済みの名前はログアウト時に通知からも消え、再ログイン時は未ログイン中の入力を引き継ぐ', async () => {
@@ -1017,7 +1042,7 @@ test('保存と削除が権限で拒否されても編集中の内容と元の�
   expect(field().value).toBe('権限の回復後に保存');
   expect(store.get(selectionAtom)).toEqual({ characterId: original.id, revision: 1 });
   expect(store.get(remoteConflictAtom)).toBeNull();
-  expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(1);
+  expect(readAccount(store)?.ccfoliaCharacterCount).toBe(1);
   expect(await read(original.id)).toMatchObject({ name: '原本', revision: 1 });
   expect(events('save_ccfolia_character')).toEqual([]);
   expect(events('delete_saved_ccfolia_character')).toEqual([]);
@@ -1050,7 +1075,7 @@ test('画面を離れてから保存や削除の失敗が届いても、次の�
   expect(screen.queryByText(/キャラクターを(保存|削除)できませんでした/)).toBeNull();
   expect(field().value).toBe('');
   expect(await read(original.id)).toMatchObject({ name: '原本', revision: 1 });
-  expect(store.get(meAtom)?.ccfoliaCharacterCount).toBe(1);
+  expect(readAccount(store)?.ccfoliaCharacterCount).toBe(1);
 });
 
 test('上書きと削除の送信中にログアウトしたら失敗通知を破棄し、残った削除操作も受け付けない', async () => {

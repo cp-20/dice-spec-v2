@@ -14,7 +14,7 @@ import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { messages } from '@/test/analysis';
 import { click, expectNotice, selectOption } from '@/test/browserActions';
 import { BrowserApp } from '@/test/BrowserApp';
-import { setupFirebaseIntegration } from '@/test/firebase';
+import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
 
 import AnalyzeLogsPage, { generateMetadata } from './page';
 
@@ -339,6 +339,22 @@ test('保存は一度だけ実行し、見ているキャラに関係なく全�
   } finally {
     history.replaceState(null, '', before);
   }
+});
+
+test('アカウント情報を取得できない間は、無料プランの上限を案内せずに保存を止め、再試行すると入力を保ったまま保存できる', async () => {
+  await firebase.seedUser({ plan: 'pro' });
+  await withRestrictedFirestore('none', async () => {
+    mount();
+    await upload(file());
+    expect(await screen.findByText('アカウント情報を取得できないため、保存できません。')).toBeTruthy();
+    expect(screen.queryByText(/フリープランでは/)).toBeNull();
+    expect(saving().disabled).toBe(true);
+    fireEvent.change(title(), { target: { value: '入力中' } });
+  });
+  await click(button('再試行'));
+  await waitFor(() => expect(saving().disabled).toBe(false));
+  expect(screen.queryByRole('button', { name: '再試行' })).toBeNull();
+  expect(title().value).toBe('入力中');
 });
 
 test('利用者の文書の更新が拒否されたら入力を保ったまま再試行でき、原文は残さない', async () => {

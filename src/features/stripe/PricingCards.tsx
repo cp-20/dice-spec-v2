@@ -1,9 +1,11 @@
 'use client';
 
 import { IconCheck, IconLoader2 } from '@tabler/icons-react';
+import { useAtomValue } from 'jotai';
 import { type MouseEvent, useState } from 'react';
 
-import { useMeStore } from '@/features/account/accountStore';
+import { AccountReadError } from '@/features/account/AccountReadError';
+import { accountAtom } from '@/features/account/accountStore';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
 import { SAVE_ANALYSIS_LIMIT_FREE } from '@/features/log-analysis/model';
 import { createCheckoutSession } from '@/features/stripe/api';
@@ -34,7 +36,8 @@ const proFeatures = [
 
 export const PricingCards = () => {
   const { authUser } = useFirebaseAuth();
-  const { me } = useMeStore();
+  const account = useAtomValue(accountAtom);
+  const me = account.status === 'ready' ? account.me : undefined;
   const isPro = me?.plan === 'pro';
   const [interval, setInterval] = useState<BillingInterval>('yearly');
   const { loading, open } = useBillingNavigation(me?.id);
@@ -156,7 +159,9 @@ export const PricingCards = () => {
 
         {!isPro && (
           <>
-            {authUser ? (
+            {account.status === 'failed' ? (
+              <AccountReadError message="アカウント情報を取得できないため、申し込めません。" />
+            ) : authUser ? (
               <Button
                 onClick={handleUpgrade}
                 disabled={loading || !me}

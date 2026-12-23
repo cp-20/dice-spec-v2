@@ -199,6 +199,22 @@ test('PRO契約中は利用中の案内と管理リンクを表示し、料金�
   expect(screen.queryByRole('button', { name: /PROプランをはじめる/ })).toBeNull();
 });
 
+test('料金表は、アカウント情報を取得できないと申込ボタンの代わりに再試行を出し、読み直すと契約中の表示に変わる', async () => {
+  await firebase.seedUser({ plan: 'pro' });
+  await withRestrictedFirestore('none', async () => {
+    render(
+      <BrowserApp>
+        <PricingCards />
+      </BrowserApp>,
+    );
+    await screen.findByText('アカウント情報を取得できないため、申し込めません。');
+    expect(screen.queryByRole('button', { name: /PROプランをはじめる/ })).toBeNull();
+    expect(screen.getByText('¥3000 年払い')).toBeTruthy();
+  });
+  await click(button('再試行'));
+  expect(await screen.findByRole('heading', { name: 'PROプランをご利用中です' })).toBeTruthy();
+});
+
 const avatarFile = async (type: string) => {
   const canvas = document.createElement('canvas');
   canvas.width = 120;
