@@ -56,11 +56,6 @@ export const browserCommands = {
 export const integrationCommands = (authUrl: string) =>
   ({
     ...browserCommands,
-    async blockCustomerCreation({ page }, blocked) {
-      const endpoint = '**/api/stripe/create-customer';
-      if (blocked) await page.route(endpoint, (route) => route.abort('connectionfailed'));
-      else await stopRouting(page);
-    },
     async blockStorage({ page }, method, scope) {
       if (method === null) return stopRouting(page);
       await page.route(storageUrl, (route) => {

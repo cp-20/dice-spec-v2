@@ -3,20 +3,20 @@ import { deleteUser, EmailAuthProvider, linkWithCredential, updateProfile } from
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupBillingIntegration } from '@/test/billing';
 
-import { createCheckoutSession, createCustomer, createPortalSession, getCheckoutStatus } from './api';
+import { createCheckoutSession, createPortalSession, getCheckoutStatus } from './api';
 import { stripeApp } from './server';
 import { commitWebhookEvent, getSubscriptionUser, hasProcessedEvent, updateUserById } from './server/billingStore';
 
 const billing = setupBillingIntegration();
 const readUser = () => billing.read('users/' + billing.uid());
 
-test('ログアウト後は処理中の顧客IDを受け取れない', async () => {
+test('ログアウト前に始めた申込は完了し、ログアウト後は新しく申し込めない', async () => {
   await billing.seed(`users/${billing.uid()}`, { plan: 'free' });
-  const first = createCustomer();
+  const first = createCheckoutSession({ interval: 'monthly' });
   await getFirebaseAuth().signOut();
   await Promise.all([
-    expect(first).resolves.toHaveProperty('customerId'),
-    expect(createCustomer()).rejects.toThrow('Missing Firebase authentication token'),
+    expect(first).resolves.toHaveProperty('sessionId'),
+    expect(createCheckoutSession({ interval: 'monthly' })).rejects.toThrow('Missing Firebase authentication token'),
   ]);
 });
 
@@ -47,18 +47,18 @@ test('JSONとして読めない本文は400で断り、障害として通知し�
 
 test('無効なトークンは認証失敗として記録し、APIキーの欠落はサービス障害としてSentryにも報告する', async () => {
   const request = async () =>
-    fetch(`${location.origin}/api/stripe/create-customer`, {
+    fetch(`${location.origin}/api/stripe/create-portal-session`, {
       method: 'POST',
       headers: { authorization: 'Bearer invalid' },
     });
   expect((await request()).status).toBe(401);
-  expect(billing.audit.at(-1)).toMatchObject({ eventType: 'create-customer', level: 'warning' });
+  expect(billing.audit.at(-1)).toMatchObject({ eventType: 'create-portal-session', level: 'warning' });
   const key = process.env.FIREBASE_WEB_API_KEY!;
   delete process.env.FIREBASE_WEB_API_KEY;
   try {
     expect((await request()).status).toBe(401);
-    expect(billing.audit.at(-1)).toMatchObject({ eventType: 'create-customer', level: 'error' });
-    expect(billing.sentryEvents).toMatchObject([{ tags: { eventType: 'create-customer' } }]);
+    expect(billing.audit.at(-1)).toMatchObject({ eventType: 'create-portal-session', level: 'error' });
+    expect(billing.sentryEvents).toMatchObject([{ tags: { eventType: 'create-portal-session' } }]);
   } finally {
     process.env.FIREBASE_WEB_API_KEY = key;
   }
@@ -73,29 +73,34 @@ const registerEmail = async () => {
   return { user, email };
 };
 
+const checkoutCustomer = async () => {
+  const { sessionId } = await createCheckoutSession({ interval: 'monthly' });
+  return billing.customers.get(billing.sessions.get(sessionId)!.get('customer')!);
+};
+
 test('認証情報の名前が未登録でも顧客に本人のメールアドレスを登録する', async () => {
   const { email } = await registerEmail();
-  const { customerId } = await createCustomer();
-  expect(billing.customers.get(customerId)).toMatchObject({ email, name: 'unknown' });
-  expect(billing.audit).toContainEqual(expect.objectContaining({ eventType: 'create-customer', level: 'warning' }));
+  expect(await checkoutCustomer()).toMatchObject({ email, name: 'unknown' });
+  expect(billing.audit).toContainEqual(
+    expect.objectContaining({ eventType: 'create-checkout-session', level: 'warning' }),
+  );
 });
 
-test('名前のある本人の認証情報を顧客に反映し、削除後のトークンには顧客IDを返さない', async () => {
+test('名前のある本人の認証情報を顧客に反映し、削除後のトークンでは申し込めない', async () => {
   const { user, email } = await registerEmail();
   await updateProfile(user, { displayName: '冒険者' });
-  const { customerId } = await createCustomer();
-  expect(billing.customers.get(customerId)).toMatchObject({ email, name: '冒険者' });
+  expect(await checkoutCustomer()).toMatchObject({ email, name: '冒険者' });
   expect(billing.audit).toHaveLength(0);
 
   const token = await user.getIdToken();
   await deleteUser(user);
-  const response = await fetch(`${location.origin}/api/stripe/create-customer`, {
+  const response = await fetch(`${location.origin}/api/stripe/create-checkout-session`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}` },
   });
   expect(response.status).toBe(401);
   expect(await response.json()).toEqual({ error: 'Unauthorized' });
-  expect(billing.audit.at(-1)).toMatchObject({ level: 'warning', eventType: 'create-customer' });
+  expect(billing.audit.at(-1)).toMatchObject({ level: 'warning', eventType: 'create-checkout-session' });
   expect(billing.customers.size).toBe(1);
 });
 
@@ -109,14 +114,7 @@ test('Stripeで削除済みの顧客に対しては決済と管理画面を発�
   expect(billing.notifications).toHaveLength(2);
 });
 
-test('ユーザー文書がない場合は顧客登録と決済を断り、不完全な文書を作らない', async () => {
-  const token = await getFirebaseAuth().currentUser!.getIdToken();
-  const response = await fetch(`${location.origin}/api/stripe/create-customer`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}` },
-  });
-  expect(response.status).toBe(409);
-  expect(await response.json()).toEqual({ error: 'User not found' });
+test('ユーザー文書がない場合は申込を断り、不完全な文書を作らない', async () => {
   await expect(createCheckoutSession({ interval: 'yearly' })).rejects.toMatchObject({
     cause: { error: 'Stripe customer not found' },
   });
@@ -142,7 +140,7 @@ test('契約状態と顧客IDを同時に更新しても、一方や無関係の
   });
 });
 
-test('サインイン後の顧客登録より先に年払いを申し込むと、本人の顧客IDを保存して決済を開始する', async () => {
+test('初めて申し込むと、本人の顧客IDを保存して決済を開始する', async () => {
   const { user, email } = await registerEmail();
   const { sessionId } = await createCheckoutSession({ interval: 'yearly' });
   const [customer] = billing.customers.values();
@@ -150,7 +148,6 @@ test('サインイン後の顧客登録より先に年払いを申し込むと�
   const customerId = customer!.id;
   expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
   expect(await readUser()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
-  expect(await createCustomer()).toEqual({ customerId });
   expect(billing.customers.size).toBe(1);
 });
 
@@ -178,27 +175,15 @@ test('申込時に顧客を登録できなければ決済を開始せず、復�
   expect(billing.customers.size).toBe(1);
 });
 
-test('顧客登録と申込が重なっても同じ顧客で決済を開始する', async () => {
-  await billing.seedUser({ stripeCustomerId: '' });
-  const [{ customerId }, { sessionId }] = await Promise.all([
-    createCustomer(),
-    createCheckoutSession({ interval: 'monthly' }),
-  ]);
-  expect(billing.checkouts.get(sessionId)?.customer).toBe(customerId);
-  expect((await readUser())?.stripeCustomerId).toBe(customerId);
-  expect(billing.customers.size).toBe(1);
-});
-
-test('同じ利用者の顧客は並行作成と再試行で重複せず、保存したIDで決済と管理画面を開ける', async () => {
+test('同時に申し込んでも利用者の顧客は重複せず、保存したIDで次の決済と管理画面を開ける', async () => {
   const uid = billing.uid();
   await billing.seed(`users/${uid}`, { plan: 'free', stripeCustomerId: '' });
   await expect(createPortalSession()).rejects.toThrow('Failed to create portal session');
   expect(billing.customers.size).toBe(0);
-  const [{ customerId }, second] = await Promise.all([createCustomer(), createCustomer()]);
-  expect(second.customerId).toBe(customerId);
-  expect((await createCustomer()).customerId).toBe(customerId);
-  expect(billing.customers.size).toBe(1);
-  expect(billing.customers.get(customerId)?.metadata.userId).toBe(uid);
+  await Promise.all([createCheckoutSession({ interval: 'monthly' }), createCheckoutSession({ interval: 'yearly' })]);
+  expect([...billing.customers.values()]).toMatchObject([{ metadata: { userId: uid } }]);
+  const [customerId] = billing.customers.keys();
+  expect([...billing.checkouts.values()].map(({ customer }) => customer)).toEqual([customerId, customerId]);
   expect(await readUser()).toMatchObject({ stripeCustomerId: customerId, plan: 'free' });
 
   for (const interval of ['monthly', 'yearly'] as const) {
@@ -229,15 +214,14 @@ test('同じ利用者の顧客は並行作成と再試行で重複せず、保�
   await expect(createCheckoutSession({ interval: 'yearly' })).rejects.toMatchObject({
     cause: { error: 'User already has an active subscription' },
   });
-  expect(billing.sessions.size).toBe(3);
+  expect(billing.sessions.size).toBe(5);
 });
 
 const checkout = async (interval: 'monthly' | 'yearly') => {
   await billing.seedUser({ stripeCustomerId: '' });
-  const { customerId } = await createCustomer();
   const { sessionId } = await createCheckoutSession({ interval });
   const session = billing.checkouts.get(sessionId)!;
-  return { sessionId, customerId, session };
+  return { sessionId, customerId: session.customer as string, session };
 };
 
 test.each([
@@ -314,14 +298,10 @@ test('Stripeのキーが失効したら、照会エラーと存在しない決�
   billing.revokeKey();
   await expect(getCheckoutStatus(sessionId)).rejects.toThrow('決済状況を確認できませんでした');
   expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'checkout-status' }));
-  await billing.seedUser({ stripeCustomerId: '' });
-  await expect(createCustomer()).rejects.toMatchObject({ cause: { error: 'Failed to create customer' } });
-  expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' }));
   expect(billing.sentryEvents).toMatchObject([
     { tags: { eventType: 'checkout-status' }, exception: { values: [{ value: 'Failed to confirm checkout' }] } },
-    { tags: { eventType: 'create-customer' }, exception: { values: [{ value: 'Failed to create customer' }] } },
   ]);
-  expect(await readUser()).toMatchObject({ plan: 'free', stripeCustomerId: '' });
+  expect((await readUser())?.plan).toBe('free');
 });
 
 test('契約読み取り後に別の書き込みが確定した場合は変更と処理済み記録を両方取り消し、再読込してやり直せる', async () => {

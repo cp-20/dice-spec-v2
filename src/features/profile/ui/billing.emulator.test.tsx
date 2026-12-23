@@ -3,7 +3,7 @@ import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { Provider } from 'jotai';
 
 import { ProfileContent } from '@/features/profile/ProfileContent';
-import { createCheckoutSession, createCustomer } from '@/features/stripe/api';
+import { createCheckoutSession } from '@/features/stripe/api';
 import { PlanManagementSection } from '@/features/stripe/PlanManagementSection';
 import { updateUserById } from '@/features/stripe/server/billingStore';
 import { Toaster } from '@/shared/components/ui/toaster';
@@ -36,7 +36,6 @@ beforeEach(async () => {
   history.replaceState(null, '', '/profile');
   window.dataLayer = [];
   await billing.seedUser({ stripeCustomerId: '' });
-  await createCustomer();
 });
 
 const startCheckout = async () => {
@@ -51,6 +50,12 @@ const startCheckout = async () => {
 };
 const activate = () =>
   updateUserById(billing.uid(), { plan: 'pro', stripeSubscriptionId: 'sub_current', updatedAt: new Date() });
+const addCustomer = (id: string) =>
+  billing.customers.set(id, { id, email: null, name: null, metadata: { userId: billing.uid() } });
+const seedPro = () => {
+  addCustomer('cus_current');
+  return billing.seedUser({ plan: 'pro', stripeCustomerId: 'cus_current' });
+};
 
 test('決済完了後もWebhookの反映までは購入を計測せず、反映時だけサーバー確認済みのプランと割引後の額を計測する', async () => {
   const session = await startCheckout();
@@ -289,7 +294,7 @@ test.each(['monthly', 'yearly'] as const)(
 );
 
 test('PROユーザーは管理画面へ遷移できる', async () => {
-  await activate();
+  await seedPro();
   mount();
   fireEvent.click(await screen.findByRole('button', { name: /サブスクリプション管理/ }));
   expect(button(/読み込み中/).disabled).toBe(true);
@@ -328,7 +333,7 @@ test.each([
 ] as const)(
   '計測の完了待ちに離れた場合は以前のアカウントの決済画面を開かない (%s %s %s %s)',
   async (plan, name, event, action) => {
-    if (plan === 'pro') await activate();
+    if (plan === 'pro') await seedPro();
     onGoogleAnalyticsLoad();
     try {
       const { unmount } = mount();
@@ -350,14 +355,20 @@ test.each([
   },
 );
 
-test('PROで顧客登録が未完了なら管理画面を開かず、契約情報が見つからないと案内する', async () => {
-  billing.revokeKey();
+test('サインインしただけでは顧客を作らず、申し込んだときに本人の顧客を1人だけ作る', async () => {
+  mount();
+  await screen.findByRole('button', { name: /PROプランをはじめる/ });
+  await waitForResponses();
+  expect(billing.customers.size).toBe(0);
+  fireEvent.click(button(/PROプランをはじめる/));
+  await waitFor(() => expect(location.hash).toMatch(/^#cs_/));
+  expect([...billing.customers.values()]).toMatchObject([{ metadata: { userId: billing.uid() } }]);
+});
+
+test('PROで顧客IDがなければ管理画面を開かず、契約情報が見つからないと案内する', async () => {
   await billing.seedUser({ plan: 'pro', stripeCustomerId: '' });
   mount();
-  await waitFor(() =>
-    expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' })),
-  );
-  fireEvent.click(button(/サブスクリプション管理/));
+  fireEvent.click(await screen.findByRole('button', { name: /サブスクリプション管理/ }));
   await screen.findByText('契約情報が見つかりませんでした');
   expect(button(/サブスクリプション管理/).disabled).toBe(false);
   expect(billing.sessions.size).toBe(0);
@@ -374,8 +385,7 @@ test.each([
   await screen.findByText(message);
   await waitFor(() => expect(button(name).disabled).toBe(false));
   expect(location.hash).toBe('');
-  const [stripeCustomerId] = billing.customers.keys();
-  await act(() => billing.seedUser({ plan, stripeCustomerId }));
+  addCustomer('cus_removed');
   fireEvent.click(button(name));
   await waitFor(() => expect(location.hash).toMatch(plan === 'pro' ? /^#bps_/ : /^#cs_/));
 });

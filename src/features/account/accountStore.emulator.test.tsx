@@ -79,7 +79,6 @@ test('初回の画像取得中に別のアカウントへ切り替えたら、�
   expect(auth.currentUser?.uid).toBe(next.uid);
   expect(result.current).toMatchObject({ me: { id: next.uid, name: '切替先', plan: 'pro' }, meLoading: false });
   expect(await billing.exists('users/' + previous.uid)).toBe(false);
-  expect(billing.customers.size).toBe(0);
   expect(registrationEvents()).toEqual([]);
 });
 
@@ -91,7 +90,6 @@ test('初回の画像取得中に別画面で登録が確定したら、その�
   await finishAvatar();
   expect(result.current).toMatchObject({ me: registered, meLoading: false });
   expect(await readMe()).toEqual(registered);
-  expect(billing.customers.size).toBe(0);
   expect(registrationEvents()).toEqual([]);
 });
 
@@ -112,7 +110,6 @@ test('画像取得中の再接続で登録を重複させず、購読の停止�
   await waitFor(() => expect(result.current.me).toMatchObject({ name: '別画面の登録', plan: 'pro' }));
   expect(await readMe()).toEqual(result.current.me);
   expect(registrationEvents()).toEqual([]);
-  expect(billing.customers.size).toBe(0);
 });
 
 test('認証解除後に前のアカウントの読み取りが拒否されても、新しい画面に失敗を通知しない', async () => {
@@ -134,14 +131,14 @@ test('認証解除後に前のアカウントの読み取りが拒否されて�
   }
 });
 
-test('画像を取得できなくてもアカウントを初期化し、サーバーに確定した文書にだけ顧客を紐付ける', async () => {
+test('画像を取得できなくてもアカウントを初期化し、サーバーに確定した文書を表示する。顧客はまだ作らない', async () => {
   const uid = billing.uid();
   await updateProfile(getFirebaseAuth().currentUser!, {
     displayName: '　冒険者 ',
     photoURL: location.origin + '/missing.png',
   });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
+  await waitFor(() => expect(result.current.me).not.toBeNull());
   const me = await readMe();
   expect(me).toEqual({
     id: uid,
@@ -149,7 +146,7 @@ test('画像を取得できなくてもアカウントを初期化し、サー�
     plan: 'free',
     createdAt: expect.any(Timestamp),
     updatedAt: expect.any(Timestamp),
-    stripeCustomerId: result.current.me!.stripeCustomerId,
+    stripeCustomerId: '',
     stripeSubscriptionId: '',
     analysisCount: 0,
     analysisCountSyncAnalysisId: null,
@@ -158,11 +155,11 @@ test('画像を取得できなくてもアカウントを初期化し、サー�
   });
   expect(result.current).toEqual({ me, meLoading: false });
   expect(getFirebaseAuth().currentUser?.uid).toBe(uid);
-  expect(billing.customers.size).toBe(1);
+  expect(billing.customers.size).toBe(0);
   expect(registrationEvents()).toEqual([['event', 'sign_up', { method: 'Google' }]]);
 });
 
-test('顧客未登録の既存ユーザーでは名前や件数を保持し、ログアウト後にプロフィールを残さない', async () => {
+test('項目の欠けた既存ユーザーでは名前や件数を保持し、ログアウト後にプロフィールを残さない', async () => {
   const uid = billing.uid();
   await billing.seed(`users/${uid}`, {
     id: uid,
@@ -175,7 +172,7 @@ test('顧客未登録の既存ユーザーでは名前や件数を保持し、�
     analysisCountSyncAnalysisId: 'report',
   });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
+  await waitFor(() => expect(result.current.me).not.toBeNull());
   expect(result.current.me).toMatchObject({
     name: '登録済',
     plan: 'pro',
@@ -209,7 +206,6 @@ test.each(['成功', '中止', '失敗'])(
         await waitFor(() => expect(count).toBe(1));
         await waitFor(() => expect(result.current).toEqual({ me: null, meLoading: false }));
         expect(getFirebaseAuth().currentUser?.uid).toBe(outcome === '成功' ? undefined : uid);
-        expect(billing.customers.size).toBe(0);
         expect(registrationEvents()).toEqual([]);
         expect(await billing.exists(`users/${uid}`)).toBe(false);
         expect(count).toBe(1);
@@ -231,31 +227,30 @@ test.each([
 ])('外部アイコンを使えなくても画像なしで登録し、認証と初期化した名前を保つ (%s)', async (_, photoURL) => {
   await updateProfile(getFirebaseAuth().currentUser!, { displayName: '  登録者 ', photoURL });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
+  await waitFor(() => expect(result.current.me).not.toBeNull());
   const me = await readMe();
   expect(me).toMatchObject({ id: billing.uid(), name: '登録者', plan: 'free' });
   expect(me).not.toHaveProperty('avatarUrl');
   expect(await billing.storagePaths('avatars/' + billing.uid())).toEqual([]);
 });
 
-test('初回ログイン時に2画面で同時に開いても両方の認証が保たれ、アカウントと顧客は一度だけ登録される', async () => {
+test('初回ログイン時に2画面で同時に開いても両方の認証が保たれ、アカウントは一度だけ登録される', async () => {
   const id = billing.uid();
   const first = renderHook(useMeStore, { wrapper: Provider });
   const second = renderHook(useMeStore, { wrapper: Provider });
   await waitFor(() => {
-    expect(first.result.current.me?.stripeCustomerId).toMatch(/^cus_/);
+    expect(first.result.current.me).not.toBeNull();
     expect(second.result.current.me).toEqual(first.result.current.me);
   });
   expect(getFirebaseAuth().currentUser?.uid).toBe(id);
   expect(await readMe()).toEqual(first.result.current.me);
   expect(registrationEvents()).toHaveLength(1);
-  expect(billing.customers.size).toBe(1);
 });
 
 test.each(['　', 'あ'.repeat(101)])('初回ログインの名前が保存範囲外でも代替名で登録する (%#)', async (displayName) => {
   await updateProfile(getFirebaseAuth().currentUser!, { displayName });
   const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me?.stripeCustomerId).toMatch(/^cus_/));
+  await waitFor(() => expect(result.current.me).not.toBeNull());
   expect((await readMe())?.name).toBe('ユーザー');
 });
 
@@ -276,31 +271,15 @@ test('解析件数が未設定でアバターがnullの既存ユーザーを変�
   expect(result.current.me).toMatchObject({ name: '', analysisCount: 0, analysisCountSyncAnalysisId: null });
   expect(result.current.me?.avatarUrl).toBeUndefined();
   expect(await readMe()).toEqual(legacy);
-  expect(billing.customers.size).toBe(0);
 });
 
 test.each([{ id: 'unknown' }, { plan: 'unknown' }])(
-  '読み取れないアカウント情報は上書きも新規顧客登録もせず読み込みを終了する (%#)',
+  '読み取れないアカウント情報は上書きせず読み込みを終了する (%#)',
   async (invalid) => {
     await billing.seedUser({ stripeCustomerId: '', ...invalid });
     const { result } = renderHook(useMeStore, { wrapper: Provider });
     await waitFor(() => expect(result.current).toEqual({ me: null, meLoading: false }));
     expect(await readMe()).toMatchObject({ ...invalid, stripeCustomerId: '' });
-    expect(billing.customers.size).toBe(0);
     expect(registrationEvents()).toEqual([]);
   },
 );
-
-test('決済側の顧客作成が拒否されてもアカウントの表示を続け、仮の顧客番号を書かない', async () => {
-  billing.revokeKey();
-  await billing.seedUser({ name: '登録済み', stripeCustomerId: '' });
-  const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() =>
-    expect(billing.audit).toContainEqual(expect.objectContaining({ level: 'error', eventType: 'create-customer' })),
-  );
-  expect(result.current.meLoading).toBe(false);
-  expect(result.current.me).toMatchObject({ id: billing.uid(), name: '登録済み', stripeCustomerId: '' });
-  expect(billing.customers.size).toBe(0);
-  expect((await readMe())?.stripeCustomerId).toBe('');
-  expect(registrationEvents()).toEqual([]);
-});
