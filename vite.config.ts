@@ -87,7 +87,7 @@ export default defineConfig({
     }),
     sentryVitePlugin({
       org: 'cp20',
-      project: 'javascript-nextjs',
+      project: 'dice-spec-v2',
       authToken: sentryAuthToken,
       release: { name: release, inject: false },
       telemetry: false,

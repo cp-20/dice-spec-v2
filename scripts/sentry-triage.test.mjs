@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { triage } from './sentry-triage.mjs';
 
-const id = 'JAVASCRIPT-NEXTJS-1A';
+const id = 'DICE-SPEC-V2-1A';
 const issue = (event = {}, rest = {}) => ({
   shortId: id,
   title: 'TypeError: 計算に失敗しました',
@@ -68,9 +68,18 @@ test.each([
 });
 
 test('修正の公開を判断できない、リリースやソースマップの欠けを知らせる', () => {
-  const stacktrace = { frames: [{ absPath: 'app:///_next/static/chunks/a.js' }] };
-  const entries = [{ type: 'breadcrumbs' }, { type: 'exception', data: { values: [{ stacktrace }, {}] } }];
-  expect(run([issue({ release: null, entries })], [pullRequest()], false).pending).toMatchObject([
-    { signalProblems: ['リリースが記録されていない', 'ソースマップが当たっていない'] },
+  const chunk = 'app:///_next/static/chunks/a.js';
+  const failure = (...paths) => ({
+    entries: [
+      { type: 'breadcrumbs' },
+      { type: 'exception', data: { values: [{ stacktrace: { frames: paths.map((absPath) => ({ absPath })) } }, {}] } },
+    ],
+  });
+  const problems = (event) => run([issue(event)], [pullRequest()], !event.release).pending[0]?.signalProblems;
+  expect(problems({ release: null, ...failure(chunk) })).toEqual([
+    'リリースが記録されていない',
+    'ソースマップが当たっていない',
   ]);
+  expect(problems(failure(chunk, 'app:///src/app/page.tsx'))).toEqual([]);
+  expect(problems(failure(chunk, 'app:///node_modules/react/index.js'))).toEqual([]);
 });
