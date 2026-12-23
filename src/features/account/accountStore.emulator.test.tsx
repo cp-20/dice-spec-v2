@@ -4,7 +4,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeAuthStateChanged, deleteUser, signInAnonymously, updateProfile } from 'firebase/auth';
 import { disableNetwork, doc, enableNetwork, getDocFromServer, Timestamp } from 'firebase/firestore';
-import { Provider } from 'jotai';
+import { Provider, useAtomValue } from 'jotai';
 
 import { useToast } from '@/shared/components/ui/use-toast';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
@@ -13,10 +13,11 @@ import { BEFORE_SIGN_OUT_EVENT, signOutWithGuard } from '@/shared/lib/firebase/s
 import { setupBillingIntegration } from '@/test/billing';
 import { waitForSubscription, withRestrictedFirestore } from '@/test/firebase';
 
-import { useMeStore } from './accountStore';
+import { accountAtom } from './accountStore';
 import { subscribeToAccount } from './firebase/accountSubscription';
 
 const billing = setupBillingIntegration();
+const useAccount = () => useAtomValue(accountAtom);
 const readMe = () => billing.read('users/' + billing.uid());
 const registrationEvents = () =>
   window.dataLayer.map((entry) => Array.from(entry as IArguments)).filter(([, event]) => event === 'sign_up');
@@ -47,10 +48,10 @@ const mountWithPendingAvatar = async () => {
     displayName: '初期化中',
     photoURL: `http://127.0.0.1:${address.port}/avatar.png`,
   });
-  const { result } = renderHook(() => ({ ...useMeStore(), notice: useToast() }), { wrapper: Provider });
+  const { result } = renderHook(() => ({ account: useAccount(), notice: useToast() }), { wrapper: Provider });
   const response = await pending.promise;
   expect(response.req.method).toBe('GET');
-  expect(result.current).toMatchObject({ me: null, meLoading: true });
+  expect(result.current.account).toEqual({ status: 'loading' });
   const notice = result.current.notice;
   const finishAvatar = async () => {
     await act(async () => {
@@ -74,10 +75,10 @@ test('初回の画像取得中に別のアカウントへ切り替えたら、�
   await auth.updateCurrentUser(previous);
   const { result, finishAvatar } = await mountWithPendingAvatar();
   await act(async () => auth.updateCurrentUser(next));
-  await waitFor(() => expect(result.current.me?.id).toBe(next.uid));
+  await waitFor(() => expect(result.current.account).toMatchObject({ status: 'ready', me: { id: next.uid } }));
   await finishAvatar();
   expect(auth.currentUser?.uid).toBe(next.uid);
-  expect(result.current).toMatchObject({ me: { id: next.uid, name: '切替先', plan: 'pro' }, meLoading: false });
+  expect(result.current.account).toMatchObject({ status: 'ready', me: { id: next.uid, name: '切替先', plan: 'pro' } });
   expect(await billing.exists('users/' + previous.uid)).toBe(false);
   expect(registrationEvents()).toEqual([]);
 });
@@ -85,10 +86,10 @@ test('初回の画像取得中に別のアカウントへ切り替えたら、�
 test('初回の画像取得中に別画面で登録が確定したら、そのプロフィールを上書きせず登録を計測しない', async () => {
   const { result, finishAvatar } = await mountWithPendingAvatar();
   await billing.seedUser({ name: '別画面で登録', avatarUrl: 'https://dicespec.test/selected.png' });
-  await waitFor(() => expect(result.current.me?.name).toBe('別画面で登録'));
+  await waitFor(() => expect(result.current.account).toMatchObject({ me: { name: '別画面で登録' } }));
   const registered = await readMe();
   await finishAvatar();
-  expect(result.current).toMatchObject({ me: registered, meLoading: false });
+  expect(result.current.account).toEqual({ status: 'ready', me: registered });
   expect(await readMe()).toEqual(registered);
   expect(registrationEvents()).toEqual([]);
 });
@@ -103,12 +104,12 @@ test('画像取得中の再接続で登録を重複させず、購読の停止�
   try {
     await billing.seedUser({ name: '別画面の登録', plan: 'pro' });
     await finishAvatar();
-    expect(result.current.me).toBeNull();
+    expect(result.current.account).toEqual({ status: 'loading' });
   } finally {
     await enableNetwork(db);
   }
-  await waitFor(() => expect(result.current.me).toMatchObject({ name: '別画面の登録', plan: 'pro' }));
-  expect(await readMe()).toEqual(result.current.me);
+  await waitFor(() => expect(result.current.account).toMatchObject({ me: { name: '別画面の登録', plan: 'pro' } }));
+  expect(result.current.account).toEqual({ status: 'ready', me: await readMe() });
   expect(registrationEvents()).toEqual([]);
 });
 
@@ -137,8 +138,8 @@ test('画像を取得できなくてもアカウントを初期化し、サー�
     displayName: '　冒険者 ',
     photoURL: location.origin + '/missing.png',
   });
-  const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me).not.toBeNull());
+  const { result } = renderHook(useAccount, { wrapper: Provider });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
   const me = await readMe();
   expect(me).toEqual({
     id: uid,
@@ -153,7 +154,7 @@ test('画像を取得できなくてもアカウントを初期化し、サー�
     ccfoliaCharacterCount: 0,
     ccfoliaCharacterCountSyncCharacterId: null,
   });
-  expect(result.current).toEqual({ me, meLoading: false });
+  expect(result.current).toEqual({ status: 'ready', me });
   expect(getFirebaseAuth().currentUser?.uid).toBe(uid);
   expect(billing.customers.size).toBe(0);
   expect(registrationEvents()).toEqual([['event', 'sign_up', { method: 'Google' }]]);
@@ -171,20 +172,16 @@ test('項目の欠けた既存ユーザーでは名前や件数を保持し、�
     analysisCount: 3,
     analysisCountSyncAnalysisId: 'report',
   });
-  const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me).not.toBeNull());
-  expect(result.current.me).toMatchObject({
-    name: '登録済',
-    plan: 'pro',
-    analysisCount: 3,
-    stripeSubscriptionId: '',
-    ccfoliaCharacterCount: 0,
+  const { result } = renderHook(useAccount, { wrapper: Provider });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(result.current).toMatchObject({
+    me: { name: '登録済', plan: 'pro', analysisCount: 3, stripeSubscriptionId: '', ccfoliaCharacterCount: 0 },
   });
   expect(registrationEvents()).toEqual([]);
   await act(async () => {
     await signOutWithGuard(getFirebaseAuth());
   });
-  await waitFor(() => expect(result.current).toEqual({ me: null, meLoading: false }));
+  await waitFor(() => expect(result.current).toEqual({ status: 'signedOut' }));
 });
 
 test.each(['成功', '中止', '失敗'])(
@@ -201,10 +198,10 @@ test.each(['成功', '中止', '失敗'])(
         if (user === null && outcome === '失敗') throw new Error('ログアウトを中断');
       });
       window.addEventListener(BEFORE_SIGN_OUT_EVENT, onLogout);
-      const { result, unmount } = renderHook(useMeStore, { wrapper: Provider });
+      const { result, unmount } = renderHook(useAccount, { wrapper: Provider });
       try {
         await waitFor(() => expect(count).toBe(1));
-        await waitFor(() => expect(result.current).toEqual({ me: null, meLoading: false }));
+        await waitFor(() => expect(result.current).toEqual({ status: outcome === '成功' ? 'signedOut' : 'failed' }));
         expect(getFirebaseAuth().currentUser?.uid).toBe(outcome === '成功' ? undefined : uid);
         expect(registrationEvents()).toEqual([]);
         expect(await billing.exists(`users/${uid}`)).toBe(false);
@@ -226,8 +223,8 @@ test.each([
   ],
 ])('外部アイコンを使えなくても画像なしで登録し、認証と初期化した名前を保つ (%s)', async (_, photoURL) => {
   await updateProfile(getFirebaseAuth().currentUser!, { displayName: '  登録者 ', photoURL });
-  const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me).not.toBeNull());
+  const { result } = renderHook(useAccount, { wrapper: Provider });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
   const me = await readMe();
   expect(me).toMatchObject({ id: billing.uid(), name: '登録者', plan: 'free' });
   expect(me).not.toHaveProperty('avatarUrl');
@@ -236,21 +233,21 @@ test.each([
 
 test('初回ログイン時に2画面で同時に開いても両方の認証が保たれ、アカウントは一度だけ登録される', async () => {
   const id = billing.uid();
-  const first = renderHook(useMeStore, { wrapper: Provider });
-  const second = renderHook(useMeStore, { wrapper: Provider });
+  const first = renderHook(useAccount, { wrapper: Provider });
+  const second = renderHook(useAccount, { wrapper: Provider });
   await waitFor(() => {
-    expect(first.result.current.me).not.toBeNull();
-    expect(second.result.current.me).toEqual(first.result.current.me);
+    expect(first.result.current.status).toBe('ready');
+    expect(second.result.current).toEqual(first.result.current);
   });
   expect(getFirebaseAuth().currentUser?.uid).toBe(id);
-  expect(await readMe()).toEqual(first.result.current.me);
+  expect(first.result.current).toEqual({ status: 'ready', me: await readMe() });
   expect(registrationEvents()).toHaveLength(1);
 });
 
 test.each(['　', 'あ'.repeat(101)])('初回ログインの名前が保存範囲外でも代替名で登録する (%#)', async (displayName) => {
   await updateProfile(getFirebaseAuth().currentUser!, { displayName });
-  const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.me).not.toBeNull());
+  const { result } = renderHook(useAccount, { wrapper: Provider });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
   expect((await readMe())?.name).toBe('ユーザー');
 });
 
@@ -266,10 +263,11 @@ test('解析件数が未設定でアバターがnullの既存ユーザーを変�
     stripeCustomerId: 'cus_1',
   };
   await billing.seed(`users/${id}`, legacy);
-  const { result } = renderHook(useMeStore, { wrapper: Provider });
-  await waitFor(() => expect(result.current.meLoading).toBe(false));
-  expect(result.current.me).toMatchObject({ name: '', analysisCount: 0, analysisCountSyncAnalysisId: null });
-  expect(result.current.me?.avatarUrl).toBeUndefined();
+  const { result } = renderHook(useAccount, { wrapper: Provider });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(result.current).toMatchObject({
+    me: { name: '', avatarUrl: undefined, analysisCount: 0, analysisCountSyncAnalysisId: null },
+  });
   expect(await readMe()).toEqual(legacy);
 });
 
@@ -277,8 +275,8 @@ test.each([{ id: 'unknown' }, { plan: 'unknown' }])(
   '読み取れないアカウント情報は上書きせず読み込みを終了する (%#)',
   async (invalid) => {
     await billing.seedUser({ stripeCustomerId: '', ...invalid });
-    const { result } = renderHook(useMeStore, { wrapper: Provider });
-    await waitFor(() => expect(result.current).toEqual({ me: null, meLoading: false }));
+    const { result } = renderHook(useAccount, { wrapper: Provider });
+    await waitFor(() => expect(result.current).toEqual({ status: 'failed' }));
     expect(await readMe()).toMatchObject({ ...invalid, stripeCustomerId: '' });
     expect(registrationEvents()).toEqual([]);
   },

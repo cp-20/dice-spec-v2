@@ -11,7 +11,7 @@ import { cn } from '@/shared/lib/shadcn-utils';
 
 import { useTimedFeedback } from '../useTimedFeedback';
 import {
-  canCreateSavedCharacterAtom,
+  freeLimitReachedAtom,
   deleteCharacterAtom,
   exportCharacterAtom,
   resetToNewAtom,
@@ -130,7 +130,7 @@ export const SavedCharacterCard: FC<SavedCharacterCardProps> = ({ character }) =
 };
 
 export const NewCharacterCard: FC = () => {
-  const canCreate = useAtomValue(canCreateSavedCharacterAtom);
+  const limitReached = useAtomValue(freeLimitReachedAtom);
   const resetToNew = useSetAtom(resetToNewAtom);
 
   return (
@@ -144,7 +144,7 @@ export const NewCharacterCard: FC = () => {
       </span>
       <span className="font-semibold">新しいキャラクター</span>
       <span className="text-xs text-muted-foreground">
-        {canCreate ? '空のフォームから作成' : '空のフォームから作成 (アカウント保存は上限)'}
+        {limitReached ? '空のフォームから作成 (アカウント保存は上限)' : '空のフォームから作成'}
       </span>
     </button>
   );

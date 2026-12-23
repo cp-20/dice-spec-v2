@@ -4,7 +4,8 @@ import { IconLoader2 } from '@tabler/icons-react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import type { FC } from 'react';
 
-import { meAtom } from '@/features/account/accountStore';
+import { AccountReadError } from '@/features/account/AccountReadError';
+import { accountAtom } from '@/features/account/accountStore';
 import { CCFOLIA_CHARACTER_SAVE_LIMIT_FREE } from '@/features/ccfolia/model';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button } from '@/shared/components/ui/button';
@@ -13,9 +14,9 @@ import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { CcfoliaSavedCharacterGrid } from './CcfoliaSavedCharacterGrid';
 import { CcfoliaSavedCharactersAlert } from './CcfoliaSavedCharactersAlert';
 import {
-  canCreateSavedCharacterAtom,
+  freeLimitReachedAtom,
   loadMoreCharactersAtom,
-  savedCharacterCountAtom,
+  freeSavedCharacterCountAtom,
   savedCharactersAtom,
   selectedCharacterQueryAtom,
 } from './savedCharacters';
@@ -23,9 +24,9 @@ import {
 export const CcfoliaSavedCharactersContent: FC = () => {
   const characters = useAtomValue(savedCharactersAtom);
   const selectedCharacter = useAtomValue(selectedCharacterQueryAtom);
-  const isPro = useAtomValue(meAtom)?.plan === 'pro';
-  const savedCount = useAtomValue(savedCharacterCountAtom);
-  const canCreate = useAtomValue(canCreateSavedCharacterAtom);
+  const accountFailed = useAtomValue(accountAtom).status === 'failed';
+  const freeSavedCount = useAtomValue(freeSavedCharacterCountAtom);
+  const limitReached = useAtomValue(freeLimitReachedAtom);
   const loadMoreCharacters = useSetAtom(loadMoreCharactersAtom);
 
   return (
@@ -50,11 +51,12 @@ export const CcfoliaSavedCharactersContent: FC = () => {
           保存済みキャラクターを読み込めませんでした
         </p>
       )}
+      {accountFailed && <AccountReadError message="アカウント情報を取得できないため、新しく保存できません。" />}
       <div className="flex justify-end">
-        {!isPro && (
+        {freeSavedCount !== null && (
           <p className="text-xs text-muted-foreground">
-            {`${savedCount} / ${CCFOLIA_CHARACTER_SAVE_LIMIT_FREE}件保存中`}
-            {!canCreate && (
+            {`${freeSavedCount} / ${CCFOLIA_CHARACTER_SAVE_LIMIT_FREE}件保存中`}
+            {limitReached && (
               <>
                 {' · '}
                 PROプランなら保存件数は無制限です。{' '}

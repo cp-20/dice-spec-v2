@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testi
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { signOutWithGuard } from '@/shared/lib/firebase/signOut';
 import { BrowserApp } from '@/test/BrowserApp';
-import { setupFirebaseIntegration } from '@/test/firebase';
+import { setupFirebaseIntegration, withRestrictedFirestore } from '@/test/firebase';
 
 import { DiceLogSummaryView } from './DiceLogSummary';
 
@@ -64,6 +64,23 @@ test('技能ごとに成功と失敗を合算し、評価なしを除く。回�
   expect(rows().map((row) => row[0])).toEqual(['聞き耳', '図書館', '目星', 'A']);
 });
 
+test('アカウント情報を取得できないときはPROプランを勧めず、省いた技能があることを伝え、再試行すると末尾まで表示する', async () => {
+  await firebase.seedUser({ plan: 'pro' });
+  await withRestrictedFirestore('none', async () => {
+    render(
+      <BrowserApp>
+        <DiceLogSummaryView results={rolls} />
+      </BrowserApp>,
+    );
+    await screen.findByText('アカウント情報を取得できないため、ほか2件の技能を表示できません。');
+    expect(rows()).toHaveLength(4);
+    expect(promotion()).toBeNull();
+  });
+  fireEvent.click(screen.getByRole('button', { name: '再試行' }));
+  await waitFor(() => expect(rows()).toHaveLength(6));
+  expect(promotion()).toBeNull();
+});
+
 test('無料では1件から案内を重ねる。成否がある技能が0件なら案内を出さない', async () => {
   await firebase.seedUser();
   const summary = (results: typeof rolls) => (
@@ -76,7 +93,7 @@ test('無料では1件から案内を重ねる。成否がある技能が0件な
   expect(promotion()).toBeNull();
   rerender(summary(rolls.slice(0, 1)));
   expect(rows()).toEqual([['聞き耳', '80', '100% (1/1)']]);
-  expect(screen.getByText('技能サマリーはPROプランですべて見られます')).toBeTruthy();
+  expect(await screen.findByText('技能サマリーはPROプランですべて見られます')).toBeTruthy();
   expect(promotion()!.getAttribute('href')).toBe('/pricing');
   expect(promotion()!.querySelector('button')).toBeNull();
   window.dataLayer = [];

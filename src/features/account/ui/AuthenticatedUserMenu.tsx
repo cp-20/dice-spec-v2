@@ -1,9 +1,10 @@
 'use client';
 
 import { IconLogout, IconUser, IconUserCircle } from '@tabler/icons-react';
+import { useAtomValue } from 'jotai';
 import { type FC, useRef, useTransition } from 'react';
 
-import { useMeStore } from '@/features/account/accountStore';
+import { accountAtom } from '@/features/account/accountStore';
 import { formatDisplayName } from '@/features/account/displayName';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
 import { Button, buttonClass } from '@/shared/components/ui/button';
@@ -17,13 +18,14 @@ type AuthenticatedUserMenuProps = {
 };
 
 export const AuthenticatedUserMenu: FC<AuthenticatedUserMenuProps> = ({ email, signOut }) => {
-  const { me, meLoading } = useMeStore();
+  const account = useAtomValue(accountAtom);
   const [signingOut, startSignOut] = useTransition();
   const profileLink = useRef<HTMLAnchorElement>(null);
 
-  if (meLoading) {
+  if (account.status === 'loading') {
     return <Skeleton className="size-8 rounded-full" />;
   }
+  const me = account.status === 'ready' ? account.me : undefined;
 
   const handleSignOut = () =>
     startSignOut(async () => {

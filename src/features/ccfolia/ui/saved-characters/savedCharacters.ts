@@ -1,7 +1,7 @@
 import { atom, type Getter, type Setter } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 
-import { meAtom } from '@/features/account/accountStore';
+import { accountAtom } from '@/features/account/accountStore';
 import {
   createCcfoliaCharacterQueryAtom,
   createCcfoliaCharactersQueryAtoms,
@@ -90,15 +90,21 @@ const visibleCharactersAtom = atom((get) => {
   return get(savedCharactersAtom).characters.filter(({ id }) => !hiddenCharacterIds.has(id));
 });
 
-export const savedCharacterCountAtom = atom((get) => {
-  const me = get(meAtom);
-  return me ? Math.max(me.ccfoliaCharacterCount, get(visibleCharactersAtom).length) : 0;
+export const freeSavedCharacterCountAtom = atom((get) => {
+  const account = get(accountAtom);
+  return account.status === 'ready' && account.me.plan === 'free'
+    ? Math.max(account.me.ccfoliaCharacterCount, get(visibleCharactersAtom).length)
+    : null;
 });
 
-export const canCreateSavedCharacterAtom = atom((get) => {
-  const me = get(meAtom);
-  return Boolean(me && (me.plan === 'pro' || get(savedCharacterCountAtom) < CCFOLIA_CHARACTER_SAVE_LIMIT_FREE));
+export const freeLimitReachedAtom = atom((get) => {
+  const count = get(freeSavedCharacterCountAtom);
+  return count !== null && count >= CCFOLIA_CHARACTER_SAVE_LIMIT_FREE;
 });
+
+export const canCreateSavedCharacterAtom = atom(
+  (get) => get(accountAtom).status === 'ready' && !get(freeLimitReachedAtom),
+);
 
 export const selectableCharactersAtom = atom((get) => {
   const characters = get(visibleCharactersAtom);

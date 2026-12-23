@@ -4,7 +4,8 @@ import { IconChevronRight, IconCircleCheck, IconLock, IconSparkles } from '@tabl
 import { atom, useAtomValue } from 'jotai';
 import { useMemo, type FC } from 'react';
 
-import { meAtom } from '@/features/account/accountStore';
+import { AccountReadError } from '@/features/account/AccountReadError';
+import { accountAtom } from '@/features/account/accountStore';
 import { SKILL_SUMMARY_PREVIEW_COUNT_FREE, type MessageParserResult } from '@/features/log-analysis/model';
 import { ContainerSection } from '@/shared/components/elements/ContainerSection';
 import { CustomLink } from '@/shared/components/elements/CustomLink';
@@ -73,19 +74,30 @@ interface DiceLogSummaryViewProps {
   results: LogResult[];
 }
 
-const isProAtom = atom((get) => get(meAtom)?.plan === 'pro');
+const skillAccessAtom = atom((get) => {
+  const account = get(accountAtom);
+  switch (account.status) {
+    case 'ready':
+      return account.me.plan === 'pro' ? 'all' : 'limited';
+    case 'signedOut':
+      return 'limited';
+    case 'loading':
+    case 'failed':
+      return account.status;
+  }
+});
 
 export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => {
-  const isPro = useAtomValue(isProAtom);
+  const access = useAtomValue(skillAccessAtom);
   const summaries = useMemo(() => summarizeBySkill(results), [results]);
-  const visibleSummaries = isPro ? summaries : summaries.slice(0, SKILL_SUMMARY_PREVIEW_COUNT_FREE);
+  const visibleSummaries = access === 'all' ? summaries : summaries.slice(0, SKILL_SUMMARY_PREVIEW_COUNT_FREE);
   const hiddenCount = summaries.length - visibleSummaries.length;
-  const paywallEnabled = !isPro && summaries.length > 0;
+  const paywallEnabled = access === 'limited';
 
   return (
     <ContainerSection label="技能サマリー">
       {summaries.length > 0 ? (
-        <div>
+        <div className="space-y-3">
           <div className="relative">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
@@ -164,6 +176,11 @@ export const DiceLogSummaryView: FC<DiceLogSummaryViewProps> = ({ results }) => 
               </div>
             )}
           </div>
+          {access === 'failed' && hiddenCount > 0 && (
+            <AccountReadError
+              message={`アカウント情報を取得できないため、ほか${hiddenCount}件の技能を表示できません。`}
+            />
+          )}
         </div>
       ) : (
         <div className="text-sm text-slate-500">サマリー可能な技能ロールがありません</div>

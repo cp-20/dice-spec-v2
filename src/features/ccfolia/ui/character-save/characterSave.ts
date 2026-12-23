@@ -1,6 +1,6 @@
 import { atom, type Getter } from 'jotai';
 
-import { meLoadingAtom } from '@/features/account/accountStore';
+import { accountAtom } from '@/features/account/accountStore';
 import {
   CcfoliaCharacterConflictError,
   CcfoliaCharacterLimitError,
@@ -51,10 +51,8 @@ export const reportInvalidEditor = () => {
 };
 
 const canSubmitCharacter = (get: Getter) => {
-  const { uid } = get(editorSessionAtom);
-  const form = get(formSnapshotAtom);
-  const accountLoading = get(meLoadingAtom);
-  return uid !== null && !accountLoading && form.characterName.trim() !== '';
+  const { status } = get(accountAtom);
+  return (status === 'ready' || status === 'failed') && get(formSnapshotAtom).characterName.trim() !== '';
 };
 
 export const canCreateCharacterFromEditorAtom = atom(
