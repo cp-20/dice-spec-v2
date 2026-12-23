@@ -1,4 +1,4 @@
-import { isChunkLoadError, isLineInAppInvalidHookCall } from './clientException';
+import { isChunkLoadError, isLineInAppChunkMixup } from './clientException';
 
 const storageKey = 'dicespec-chunk-reload';
 const automaticReloadInterval = 10 * 60_000;
@@ -7,7 +7,7 @@ export const reloadPage = () => window.location.reload();
 
 // 失敗した import() は再描画では取り直されない。読み直しても直らないときに繰り返さないよう、前回の時刻を残す。
 export const reloadOnceOnChunkLoadError = (error: unknown) => {
-  if (!isChunkLoadError(error) && !isLineInAppInvalidHookCall(error)) return false;
+  if (!isChunkLoadError(error) && !isLineInAppChunkMixup(error)) return false;
   try {
     const now = Date.now();
     if (now - Number(sessionStorage.getItem(storageKey)) < automaticReloadInterval) return true;

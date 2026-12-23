@@ -42,11 +42,12 @@ const isEnvironmentalIndexedDbError = (error: unknown) => {
   return /Internal inconsistency|deleting database|Connection is closing/i.test(message);
 };
 
-// LINE 内ブラウザは、あるチャンクの URL で別のチャンクの内容を実行することがあり、無関係な関数がフックとして呼ばれる。
-export const isLineInAppInvalidHookCall = (error: unknown) => {
+// LINE 内ブラウザは、あるチャンクの URL で別のチャンクの内容を実行することがある。無関係な関数がフックとして呼ばれたり、
+// 読み込んだはずの部品が登録されていなかったりする。
+export const isLineInAppChunkMixup = (error: unknown) => {
   const { message } = named(error);
   // Sentry の画面では展開後の文言が表示されるが、本番の React が投げるのは番号だけの文言になる。
-  if (!/^(?:Invalid hook call|Minified React error #321;)/.test(message)) return false;
+  if (!/^(?:Invalid hook call|Minified React error #321;|client reference not found )/.test(message)) return false;
   return typeof navigator !== 'undefined' && /Line\//i.test(navigator.userAgent);
 };
 
@@ -63,7 +64,7 @@ export const shouldReportClientException = (error: unknown) =>
   !isChunkLoadError(error) &&
   !isExpectedClipboardFailure(error) &&
   !isEnvironmentalIndexedDbError(error) &&
-  !isLineInAppInvalidHookCall(error) &&
+  !isLineInAppChunkMixup(error) &&
   !isForeignRealmError(error);
 
 // stack がない例外は捕捉箇所にまとまるため、メッセージを分類キーに加える。

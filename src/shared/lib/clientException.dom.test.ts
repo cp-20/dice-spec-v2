@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 
+import { clientReferences } from 'vinext/shims/internal/client-reference-loader';
+
 import { reloadOnceOnChunkLoadError } from './chunkLoadRecovery';
 import {
   asError,
@@ -60,18 +62,24 @@ const productionInvalidHookCall = () => {
   }
 };
 
-test('LINE 内ブラウザの Invalid hook call だけ送らず、一度だけ読み直す', async () => {
-  const hook = productionInvalidHookCall();
-  expect(hook).toMatchObject({ message: expect.stringContaining('#321') });
-  expect(shouldReportClientException(hook)).toBe(true);
-  expect(reloadOnceOnChunkLoadError(hook)).toBe(false);
+// 読み込んだチャンクが部品を登録しなかったときに、vinext が投げる例外。
+const missingClientReference = () => clientReferences['e95fb25d5723']!().catch((error: unknown) => error);
+
+test.each([
+  ['フックでない関数の呼び出し', productionInvalidHookCall, '#321'],
+  ['登録されていない部品の参照', missingClientReference, 'client reference not found'],
+])('LINE 内ブラウザでチャンクの中身が入れ替わったときだけ送らず、一度だけ読み直す (%s)', async (_, fail, message) => {
+  const error = await fail();
+  expect(error).toMatchObject({ message: expect.stringContaining(message) });
+  expect(shouldReportClientException(error)).toBe(true);
+  expect(reloadOnceOnChunkLoadError(error)).toBe(false);
   const settings = (window as unknown as import('happy-dom').Window).happyDOM.settings;
   const previous = settings.navigator.userAgent;
   try {
     settings.navigator.userAgent = 'Line/26.16.1';
-    expect(shouldReportClientException(hook)).toBe(false);
+    expect(shouldReportClientException(error)).toBe(false);
     expect(shouldReportClientException(new Error('Minified React error #310; visit'))).toBe(true);
-    expect(reloadOnceOnChunkLoadError(hook)).toBe(true);
+    expect(reloadOnceOnChunkLoadError(error)).toBe(true);
     expect(sessionStorage.getItem('dicespec-chunk-reload')).not.toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {

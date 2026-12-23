@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const project = 'cp20/javascript-nextjs';
+const project = 'cp20/dice-spec-v2';
 
 // 公開リポジトリでは誰でも fork から PR を作れるため、対応済みの根拠にしない。
 const fixes = ({ title, body, isCrossRepository }, id) =>
@@ -11,9 +11,11 @@ const signalProblems = ({ release, entries }) => {
   const frames = entries
     .filter(({ type }) => type === 'exception')
     .flatMap(({ data }) => data.values.flatMap(({ stacktrace }) => stacktrace?.frames ?? []));
+  // ビルドが生成したコードの位置は、ソースマップが当たっていても元のファイルに戻らない。
+  const at = (path) => frames.some(({ absPath }) => absPath?.includes(path));
   return [
     ...(release ? [] : ['リリースが記録されていない']),
-    ...(frames.some(({ absPath }) => absPath?.includes('/_next/static/')) ? ['ソースマップが当たっていない'] : []),
+    ...(at('/_next/static/') && !at('/node_modules/') && !at('/src/') ? ['ソースマップが当たっていない'] : []),
   ];
 };
 
@@ -52,6 +54,8 @@ const json = (command, args) => JSON.parse(execFileSync(command, args, { encodin
 
 const pullRequestFields = 'title,body,state,url,mergedAt,mergeCommit,isCrossRepository';
 
+const shortIdPrefix = (id) => id.slice(0, id.lastIndexOf('-'));
+
 const collect = () => {
   const list = `issue list ${project} --query is:unresolved --limit 100 --fresh --json`;
   const ids = json('sentry', list.split(' ')).data.map(({ shortId }) => shortId);
@@ -61,7 +65,7 @@ const collect = () => {
     issues: [json('sentry', ['issue', 'view', ...ids, '--fresh', '--json'])].flat(),
     pullRequests: json(
       'gh',
-      `pr list --state all --limit 1000 --search JAVASCRIPT-NEXTJS --json ${pullRequestFields}`.split(' '),
+      `pr list --state all --limit 1000 --search ${shortIdPrefix(ids[0])} --json ${pullRequestFields}`.split(' '),
     ),
   };
 };
