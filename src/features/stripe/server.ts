@@ -32,7 +32,7 @@ const customerApi = (failure: string, status: 500 | 502 = 500) =>
     c.res = c.json({ error: failure }, status);
   });
 
-// サインイン時の顧客登録と申込は並行するため、どちらからも同じ冪等キーで作成する。
+// 複数の画面から同時に申し込んでも顧客が重複しないよう、利用者ごとに同じ冪等キーを使う。
 const ensureCustomerId = async ({ uid: userId, email, name }: BillingUser, customerId: string | undefined) => {
   if (customerId) return customerId;
   const stripe = await getStripeClient();
@@ -46,13 +46,6 @@ const ensureCustomerId = async ({ uid: userId, email, name }: BillingUser, custo
 
 export const stripeApp = new Hono()
   .basePath(basePath)
-  .post('/create-customer', customerApi('Failed to create customer'), async (c) => {
-    const { user } = c.var;
-    const userDoc = await getUserById(user.uid);
-    if (!userDoc) return c.json({ error: 'User not found' }, 409);
-
-    return c.json({ customerId: await ensureCustomerId(user, userDoc.stripeCustomerId) });
-  })
   .post(
     '/create-checkout-session',
     customerApi('Failed to create checkout session'),

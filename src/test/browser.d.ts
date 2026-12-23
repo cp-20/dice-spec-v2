@@ -9,7 +9,6 @@ declare module 'vitest/browser' {
     ): Promise<void>;
     setReducedMotion(reduced: boolean): Promise<void>;
     blockSocialNavigation(): Promise<void>;
-    blockCustomerCreation(blocked: boolean): Promise<void>;
     blockStorage(
       method: 'GET' | 'POST' | 'PATCH' | 'DELETE' | '*' | null,
       scope?: 'analysis-og-images' | 'analysis-records',

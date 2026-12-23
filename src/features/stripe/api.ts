@@ -5,10 +5,6 @@ import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 
 import type { StripeAppType } from './server';
 
-interface CreateCustomerResponse {
-  customerId: string;
-}
-
 const getClient = () => hc<StripeAppType>(window.location.origin);
 
 const getAuthHeader = async () => {
@@ -21,15 +17,6 @@ const getAuthHeader = async () => {
 
   return { authorization: `Bearer ${idToken}` };
 };
-
-export async function createCustomer(): Promise<CreateCustomerResponse> {
-  const client = getClient();
-  const res = await client.api.stripe['create-customer'].$post({ json: {} }, { headers: await getAuthHeader() });
-  if (!res.ok) {
-    throw new Error('Failed to create customer', { cause: await res.json() });
-  }
-  return res.json();
-}
 
 interface CreateCheckoutSessionParams {
   interval: BillingInterval;

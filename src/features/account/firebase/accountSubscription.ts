@@ -4,8 +4,6 @@ import * as v from 'valibot';
 
 import { DEFAULT_DISPLAY_NAME, normalizeDisplayName } from '@/features/account/displayName';
 import { type UserDocument, userDocumentSchema } from '@/features/account/schema';
-// oxlint-disable-next-line dice/module-boundary -- Stripeの顧客の作成をサインインの直後に始めるため、ここだけ課金の機能を先に使う。
-import { createCustomer } from '@/features/stripe/api';
 import { toast } from '@/shared/components/ui/use-toast';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { FIREBASE_COLLECTIONS } from '@/shared/lib/firebase/collections';
@@ -104,13 +102,7 @@ export const subscribeToAccount = (
         failToRead(new Error('アカウントの形式が正しくありません'));
         return;
       }
-      const data = parsed.output;
-
-      if (data.stripeCustomerId === '') {
-        createCustomer().catch(captureClientException);
-      }
-
-      publish(data);
+      publish(parsed.output);
     },
     failToRead,
   );

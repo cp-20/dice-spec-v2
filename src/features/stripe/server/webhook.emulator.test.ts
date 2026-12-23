@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 
 import { setupBillingIntegration } from '@/test/billing';
 
-import { createCheckoutSession, createCustomer, getCheckoutStatus } from '../api';
+import { createCheckoutSession, getCheckoutStatus } from '../api';
 import { updateUserById } from './billingStore';
 import { sendStripeLog } from './logger';
 
@@ -124,9 +124,9 @@ test.each([
 ] as const)(
   '割引後のCheckout (%s、%i円) はWebhookで契約確定後に同じ金額を照会・通知できる',
   async (interval, amount, payment) => {
-    const { customerId } = await createCustomer();
     const { sessionId } = await createCheckoutSession({ interval });
     const session = billing.checkouts.get(sessionId)!;
+    const customerId = session.customer as string;
     const sub = subscribe('sub_discounted');
     billing.subscriptions.set(sub.id, { ...sub, metadata: metadata(interval), customer: customerId });
     Object.assign(session, { status: 'complete', payment_status: payment, amount_total: amount, subscription: sub.id });

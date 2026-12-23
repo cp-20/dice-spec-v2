@@ -240,17 +240,10 @@ const saveAvatar = async (file: File, select = upload) => {
   return ref(getFirebaseStorage(), url);
 };
 
-test('初回ログインで顧客登録の通信が途切れても、表示名と外部URLから取り込んだ画像が残る', async () => {
+test('初回ログインで、表示名と外部URLから取り込んだ画像を登録する', async () => {
   const auth = getFirebaseAuth();
   const url = URL.createObjectURL(await avatarFile('image/png'));
-  let customerStatus: number | undefined;
-  const requests = new PerformanceObserver((entries) => {
-    const request = entries.getEntriesByName(location.origin + '/api/stripe/create-customer')[0];
-    if (request instanceof PerformanceResourceTiming) customerStatus = request.responseStatus;
-  });
   try {
-    requests.observe({ type: 'resource' });
-    await commands.blockCustomerCreation(true);
     await updateProfile(auth.currentUser!, { photoURL: url, displayName: ' 冒険者 ' });
     render(
       <BrowserApp>
@@ -258,8 +251,7 @@ test('初回ログインで顧客登録の通信が途切れても、表示名�
         <ProfilePage />
       </BrowserApp>,
     );
-    await screen.findByRole('button', { name: 'ユーザーメニュー' });
-    await waitFor(() => expect(customerStatus).toBe(0));
+    await screen.findByRole('textbox', { name: '表示名' });
     expect(nameInput().value).toBe('冒険者');
     const profile = await read('users/' + firebase.uid());
     expect(profile).toMatchObject({ name: '冒険者', stripeCustomerId: '' });
@@ -267,9 +259,7 @@ test('初回ログインで顧客登録の通信が途切れても、表示名�
     expect(saved).toContain('avatars%2F' + firebase.uid() + '%2Favatar-');
     await waitFor(() => expect(button('ユーザーメニュー').querySelector('img')?.src).toBe(saved));
   } finally {
-    requests.disconnect();
     URL.revokeObjectURL(url);
-    await commands.blockCustomerCreation(false);
   }
 });
 test.each(['image/png', 'image/jpeg', 'image/webp'])(
