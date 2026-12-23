@@ -14,10 +14,7 @@ export type FileMetadata = {
   updated: string;
   generation: string;
   metageneration: string;
-  size: string;
-  contentType: string;
-  md5Hash?: string;
-  metadata?: { ownerUid?: string; visibilityLevel?: string; showRecordDetails?: string };
+  metadata?: { visibilityLevel?: string; showRecordDetails?: string };
 };
 export type SavedSettings = { ownerUid?: string; visibilityLevel?: string; showRecordDetails?: boolean };
 type FoundAnalysis = {
@@ -74,7 +71,7 @@ export const openAnalysisFiles = (target: Options['target']) => {
   const { headers, project, database, bucket, firestore, storage } = connection(target);
   const documents = `projects/${project}/databases/${database}/documents`;
   const objects = `${storage}/b/${bucket}/o`;
-  const request = async (url: string, init: RequestInit = {}, allowMissing = false) => {
+  const request = async (url: string, init: RequestInit = {}) => {
     const options = await headers();
     if (init.body) options.set('Content-Type', 'application/json');
     const response = await fetch(url, {
@@ -83,8 +80,7 @@ export const openAnalysisFiles = (target: Options['target']) => {
       headers: options,
       signal: AbortSignal.timeout(30000),
     });
-    if (!response.ok && !(allowMissing && response.status === 404))
-      throw new Error(`保存先との照合に失敗しました (HTTP ${response.status})`);
+    if (!response.ok) throw new Error(`保存先との照合に失敗しました (HTTP ${response.status})`);
     return response;
   };
   async function* pages(prefix: string, pageSize: number) {
@@ -94,7 +90,7 @@ export const openAnalysisFiles = (target: Options['target']) => {
         prefix,
         maxResults: String(pageSize),
         fields:
-          'items(name,generation,metageneration,updated,size,contentType,md5Hash,metadata/ownerUid,metadata/visibilityLevel,metadata/showRecordDetails),nextPageToken',
+          'items(name,generation,metageneration,updated,metadata/visibilityLevel,metadata/showRecordDetails),nextPageToken',
       });
       if (pageToken) query.set('pageToken', pageToken);
       const page: { items?: FileMetadata[]; nextPageToken?: string } = await (
@@ -149,5 +145,5 @@ export const openAnalysisFiles = (target: Options['target']) => {
     // 応答を読み切らないと、変更した件数だけ接続が残る。
     await response.arrayBuffer();
   };
-  return { firestore, documents, bucket, objects, request, pages, readAnalyses, remove, makePrivate };
+  return { pages, readAnalyses, remove, makePrivate };
 };
