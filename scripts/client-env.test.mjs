@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 import { e2eFirebaseEnv } from '../src/test/firebaseConfig.ts';
 
-test('クライアントに埋め込む必須の値が欠けると、変数名を示してビルドが失敗する', { timeout: 60_000 }, () => {
+test('クライアントに埋め込む必須の値が欠けると、変数名を示してビルドが失敗する', () => {
   const { status, stderr } = spawnSync(
     process.execPath,
     [fileURLToPath(new URL('./bin/vite.js', import.meta.resolve('vite/package.json'))), 'build'],

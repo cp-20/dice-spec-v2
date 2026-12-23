@@ -29,7 +29,8 @@ export default {
       { test: { ...suites.dom, pool: 'vmThreads', environment: 'happy-dom' } },
       // BCDice の CommonJS からの動的 import は Node.js のローダーを使う。
       { test: { ...suites.isolatedDom, environment: 'happy-dom' } },
-      { test: suites.scripts },
+      // 多くはコマンドを起動する。既定の5秒では、負荷の高いCIでだけ時間切れになる。
+      { test: { ...suites.scripts, testTimeout: 60_000 } },
     ],
   },
 } satisfies ViteUserConfigExport;

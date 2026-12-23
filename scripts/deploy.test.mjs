@@ -196,7 +196,7 @@ const deploy = async (context, { version, production, onDeploy = () => {} } = {}
 const failAfterSwitch = (history) => (request, response) =>
   history.at(-1) === newId && respondWith(500, apiPath)(request, response);
 
-describe.concurrent('デプロイ', { timeout: 60_000 }, () => {
+describe.concurrent('デプロイ', () => {
   test('新しいバージョンと公開後の本番を確認できると、公開したまま成功する', async (context) => {
     const { code, history, log } = await deploy(context);
     expect(code, log).toBe(0);

@@ -1,0 +1,47 @@
+name: Guardrails
+
+# 末尾はPRの番号と比べる相手のコミット。同じPRで承認した判定を、後で再現できるように残す。
+# 積んだPRをmainと比べると、下の層で承認した変更にも、上の層の数だけ承認が要る。
+run-name: &run_name ${{ github.event.pull_request.title }} (#${{ github.event.number }} ${{ github.event.pull_request.stack && github.event.pull_request.base.sha || github.sha }})
+
+# pull_request ではPRの版が動き、判定を書き換えたPRが自分を通せてしまう。
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, stacked]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: guardrails-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      loosened: ${{ steps.detect.outputs.loosened }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        run: node scripts/guardrails.mjs
+        env:
+          RUN_NAME: *run_name
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  guardrails:
+    needs: detect
+    # == 'true' にすると、判定が失敗したときに承認なしで通過する。
+    if: ${{ !cancelled() && needs.detect.outputs.loosened != 'false' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: guardrails
+      deployment: false
+    steps:
+      - run: echo 承認済み
