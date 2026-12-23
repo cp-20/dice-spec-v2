@@ -73,7 +73,7 @@ export const stripeApp = new Hono()
         metadata,
         subscription_data: { metadata },
       });
-      return c.json(checkoutLink(session));
+      return c.json(checkoutLink(session, payload.interval));
     },
   )
   .post(

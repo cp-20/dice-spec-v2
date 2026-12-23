@@ -151,6 +151,28 @@ test('初めて申し込むと、本人の顧客IDを保存して決済を開始
   expect(billing.customers.size).toBe(1);
 });
 
+test.each([
+  ['月額の金額', 'monthly', 'price_month', { currency: 'jpy', amount_total: 500 }],
+  ['年額の金額', 'yearly', 'price_year', { currency: 'jpy', amount_total: 300 }],
+  ['通貨', 'monthly', 'price_month', { currency: 'usd', amount_total: 300 }],
+] as const)(
+  'Stripeの%sが画面の表示と違えば、決済画面を開かせずに通知し、直せば申し込める',
+  async (_, interval, id, price) => {
+    await billing.seedUser({ stripeCustomerId: '' });
+    const correct = billing.prices.get(id)!;
+    billing.prices.set(id, price);
+    await expect(createCheckoutSession({ interval })).rejects.toMatchObject({
+      cause: { error: 'Failed to create checkout session' },
+    });
+    const { currency, amount_total: amount } = price;
+    expect(billing.notifications).toMatchObject([{ description: expect.stringContaining(`${amount} ${currency}`) }]);
+    expect(billing.sentryEvents).toMatchObject([{ tags: { eventType: 'create-checkout-session' } }]);
+
+    billing.prices.set(id, correct);
+    await expect(createCheckoutSession({ interval })).resolves.toHaveProperty('url');
+  },
+);
+
 test('契約中の利用者は顧客IDが空でも新しい顧客や決済を作らない', async () => {
   await billing.seedUser({ plan: 'pro', stripeCustomerId: '' });
   await expect(createCheckoutSession({ interval: 'monthly' })).rejects.toMatchObject({

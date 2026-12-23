@@ -1,13 +1,28 @@
 import type { Stripe } from 'stripe';
 import * as v from 'valibot';
 
-import { type CheckoutStatus, subscriptionMetadataSchema } from '@/features/stripe/contract';
+import {
+  type BillingInterval,
+  type CheckoutStatus,
+  PRO_PRICE_JPY,
+  subscriptionMetadataSchema,
+} from '@/features/stripe/contract';
 
 import { getUserById } from './billingStore';
 import { getPriceId, getStripeClient, isMissingStripeResource } from './clients';
 
-export const checkoutLink = (session: Pick<Stripe.Checkout.Session, 'id' | 'url'>) => {
+export const checkoutLink = (
+  session: Pick<Stripe.Checkout.Session, 'id' | 'url' | 'currency' | 'amount_total'>,
+  interval: BillingInterval,
+) => {
   if (!session.url) throw new Error('Checkout session has no payment URL');
+  const { currency, amount_total: amount } = session;
+  const displayed = PRO_PRICE_JPY[interval];
+  if (currency !== 'jpy' || amount !== displayed) {
+    throw new Error(
+      `Stripeの請求額 ${amount} ${currency} が表示額 ${displayed} jpy (${interval}) と違うため申込を止めました。PRO_PRICE_JPY かStripeの価格を直してください`,
+    );
+  }
   return { sessionId: session.id, url: session.url };
 };
 

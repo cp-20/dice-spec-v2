@@ -44,6 +44,7 @@ export const setupBillingIntegration = () => {
   const checkouts = new Map<string, Checkout>();
   const subscriptions = new Map<string, Subscription>();
   const idempotency = new Map<string, string>();
+  const prices = new Map<string, Pick<Checkout, 'amount_total' | 'currency'>>();
   const audit: Record<string, unknown>[] = [];
   const notifications: { title: string; description: string }[] = [];
   const sentryEvents: { exception: { values: { type: string; value: string; stacktrace?: object }[] } }[] = [];
@@ -107,8 +108,7 @@ export const setupBillingIntegration = () => {
         payment_status: 'unpaid',
         subscription: null,
         client_reference_id: form.get('client_reference_id'),
-        currency: 'jpy',
-        amount_total: price === 'price_month' ? 300 : 3000,
+        ...prices.get(price)!,
         metadata: Object.fromEntries(['userId', 'interval', 'type'].map((key) => [key, form.get(`metadata[${key}]`)!])),
         line_items: {
           has_more: false,
@@ -116,7 +116,7 @@ export const setupBillingIntegration = () => {
         },
       });
     }
-    return c.json({ id, url: `${location.origin}/#${id}` });
+    return c.json({ ...checkouts.get(id), id, url: `${location.origin}/#${id}` });
   });
   app.get('/v1/checkout/sessions/:id', (c) => {
     const session = checkouts.get(c.req.param('id'));
@@ -178,6 +178,10 @@ export const setupBillingIntegration = () => {
     (window as unknown as import('happy-dom').Window).happyDOM.setURL(origin);
   });
 
+  beforeEach(() => {
+    prices.set('price_month', { currency: 'jpy', amount_total: 300 });
+    prices.set('price_year', { currency: 'jpy', amount_total: 3000 });
+  });
   afterEach(() => {
     activeKeys.add(apiKey);
     discordWebhooks.add('audit').add('notification');
@@ -200,6 +204,7 @@ export const setupBillingIntegration = () => {
     revokeKey: () => activeKeys.delete(apiKey),
     restoreKey: () => activeKeys.add(apiKey),
     customers,
+    prices,
     sessions,
     checkouts,
     subscriptions,
