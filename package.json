@@ -13,7 +13,6 @@
     "deploy": "node scripts/deploy.mjs",
     "cf-typegen": "cf workers types",
     "maintenance:analysis-files": "tsx scripts/cleanup-analysis-files.ts",
-    "maintenance:migrate-analysis-images": "tsx scripts/migrate-analysis-images.ts",
     "maintenance:restrict-analysis-files": "tsx scripts/restrict-analysis-files.ts",
     "test": "vitest run --config vitest.unit.ts",
     "test:ci": "pnpm test --sequence.shuffle --sequence.seed=42 --mode stress --testTimeout=30000",
