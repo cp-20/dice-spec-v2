@@ -8,6 +8,8 @@ test.use({ serviceWorkers: 'block' });
 const openSignedOut = async (page: Page, route: string) => {
   const googleScripts: string[] = [];
   page.on('request', (request) => {
+    // 認証用のiframeも、自身の中で同じスクリプトを読み込む。
+    if (request.frame() !== page.mainFrame()) return;
     if (request.url().startsWith('https://apis.google.com/js/api.js')) googleScripts.push(request.url());
   });
   await page.goto(route);
@@ -55,6 +57,15 @@ for (const route of ['/dice', '/expect', '/analyze-logs', '/ccfolia', '/pricing'
     await expect.poll(() => prefetched).toContain('/ccfolia');
   });
 }
+
+test('ログインボタンを押せるようになった後は、通信できなくても認証画面を開く', async ({ page }) => {
+  const { login } = await openSignedOut(page, '/profile');
+  await expect(login).toBeEnabled();
+  // Safariは、クリックの後に通信を待ってから開こうとした画面を遮断する。PlaywrightのWebKitは遮断しない。
+  await page.route('**/*', (route) => route.abort('internetdisconnected'));
+  const [popup] = await Promise.all([page.waitForEvent('popup', { timeout: 10_000 }), login.click()]);
+  await expect(popup).toHaveURL(/\/emulator\/auth\/handler\?/);
+});
 
 test.describe('スマホでのGoogleログインの準備', () => {
   test.use({ userAgent: devices['Pixel 7'].userAgent, viewport: devices['Pixel 7'].viewport });

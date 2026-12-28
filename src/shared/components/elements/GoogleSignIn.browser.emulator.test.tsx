@@ -5,33 +5,46 @@ import { commands } from 'vitest/browser';
 import { Toaster } from '@/shared/components/ui/toaster';
 import { getFirebaseAuth } from '@/shared/lib/firebase/auth';
 import { setupFirebaseIntegration } from '@/test/firebase';
+import { withRequestsHeld } from '@/test/heldRequests';
 
 import { GoogleSignIn } from './GoogleSignIn';
 
 setupFirebaseIntegration();
 const events = () => window.dataLayer.map((event) => Array.from(event as ArrayLike<unknown>));
 
-test('Googleのスクリプトの取得に失敗しても認証画面を閉じても再試行でき、認証後のアカウントと通知は1件だけになる', async () => {
+const app = (showLogin: boolean) => (
+  <Provider>
+    {showLogin && <GoogleSignIn />}
+    <Toaster />
+  </Provider>
+);
+const loginButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Google でログイン' });
+
+test('Googleのスクリプトの取得に失敗しても認証画面を閉じても、準備し直してから再試行でき、認証後のアカウントと通知は1件だけになる', async () => {
   const auth = getFirebaseAuth();
   await auth.signOut();
   await commands.restrictAuthNetwork(false);
   window.dataLayer = [];
-  render(
-    <Provider>
-      <GoogleSignIn />
-      <Toaster />
-    </Provider>,
-  );
-  const login = screen.getByRole<HTMLButtonElement>('button', { name: 'Google でログイン' });
-  await waitFor(() => expect(login.disabled).toBe(false));
+  const { rerender } = render(app(true));
+  await waitFor(() => expect(loginButton().disabled).toBe(false));
   expect(screen.getByRole<HTMLAnchorElement>('link', { name: '利用規約' }).pathname).toBe('/terms');
   expect(screen.getByRole<HTMLAnchorElement>('link', { name: 'プライバシーポリシー' }).pathname).toBe(
     '/privacy-policy',
   );
-  act(() => login.click());
+  act(() => loginButton().click());
   expect(await screen.findByText('ログインに失敗しました')).toBeTruthy();
-  await waitFor(() => expect(login.disabled).toBe(false));
+  await waitFor(() => expect(loginButton().disabled).toBe(false));
   await commands.restrictAuthNetwork(true);
+  rerender(app(false));
+  await withRequestsHeld(
+    ['GET', 'apis\\.google\\.com'],
+    1,
+    () => rerender(app(true)),
+    // 準備し直している間に押すと、Safariが認証画面を遮断する。
+    async () => expect(loginButton().disabled).toBe(true),
+  );
+  const login = loginButton();
+  await waitFor(() => expect(login.disabled).toBe(false));
   const other = window.open('about:blank', '_blank');
   expect(other).not.toBeNull();
   try {
