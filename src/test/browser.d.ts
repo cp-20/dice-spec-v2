@@ -14,8 +14,8 @@ declare module 'vitest/browser' {
       scope?: 'analysis-og-images' | 'analysis-records',
     ): Promise<void>;
     holdRequests(
-      method: 'POST' | 'PATCH' | 'DELETE',
-      path: ':batchGet' | 'analysis-records%2F' | 'analysis-og-images%2F' | 'avatars%2F',
+      method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+      path: ':batchGet' | 'analysis-records%2F' | 'analysis-og-images%2F' | 'avatars%2F' | 'apis\\.google\\.com',
     ): Promise<void>;
     countHeldRequests(): Promise<number>;
     releaseRequests(): Promise<void>;

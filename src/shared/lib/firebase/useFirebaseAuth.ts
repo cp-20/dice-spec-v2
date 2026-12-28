@@ -24,6 +24,7 @@ export const authUserLoadingAtom = atom((get) => get(authStateAtom) === undefine
 
 export const signInReadyAtom = withAtomEffect(atom(false), (get, set) => {
   if (get(authStateAtom) !== null) return;
+  set(signInReadyAtom, false);
   const ready = () => set(signInReadyAtom, true);
   // 準備に失敗しても、ログイン操作でもう一度準備し、失敗をそこで伝える。
   preparePopupSignIn().then(ready, ready);
