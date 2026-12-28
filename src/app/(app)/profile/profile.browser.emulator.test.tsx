@@ -419,6 +419,7 @@ test('認証に必要なSDKを取得できないときはエラーを表示し�
     </BrowserApp>,
   );
   const login = await screen.findByRole<HTMLButtonElement>('button', { name: 'Google でログイン' });
+  await waitFor(() => expect(login.disabled).toBe(false));
   await click(login);
   await expectNotice('ログインに失敗しました');
   expect(getFirebaseAuth().currentUser).toBeNull();

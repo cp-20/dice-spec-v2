@@ -1,19 +1,12 @@
 import { FirebaseError } from 'firebase/app';
-import {
-  browserPopupRedirectResolver,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  type User,
-  AuthErrorCodes,
-} from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, type User, AuthErrorCodes } from 'firebase/auth';
 import { atom, useAtomValue } from 'jotai';
 import { withAtomEffect } from 'jotai-effect';
 
 import { sendGoogleAnalyticsEvent } from '@/shared/lib/googleAnalytics';
 import { captureClientException } from '@/shared/lib/sentryClient';
 
-import { getFirebaseAuth } from './auth';
+import { getFirebaseAuth, preparePopupSignIn } from './auth';
 import { signOutWithGuard } from './signOut';
 
 export const isExpectedSignInCancellation = (error: unknown) =>
@@ -29,10 +22,17 @@ const authStateAtom = withAtomEffect(atom<User | null | undefined>(undefined), (
 export const authUserAtom = atom((get) => get(authStateAtom) ?? null);
 export const authUserLoadingAtom = atom((get) => get(authStateAtom) === undefined);
 
-const signInWithGoogle = async () => {
+export const signInReadyAtom = withAtomEffect(atom(false), (get, set) => {
+  if (get(authStateAtom) !== null) return;
+  const ready = () => set(signInReadyAtom, true);
+  // 準備に失敗しても、ログイン操作でもう一度準備し、失敗をそこで伝える。
+  preparePopupSignIn().then(ready, ready);
+});
+
+export const signInWithGoogle = async () => {
   const provider = new GoogleAuthProvider();
   try {
-    await signInWithPopup(getFirebaseAuth(), provider, browserPopupRedirectResolver);
+    await signInWithPopup(getFirebaseAuth(), provider);
     sendGoogleAnalyticsEvent('login', { method: 'Google' });
   } catch (err) {
     if (isExpectedSignInCancellation(err)) {
@@ -57,7 +57,6 @@ export const useFirebaseAuth = () => {
   return {
     authUser: useAtomValue(authUserAtom),
     loading: useAtomValue(authUserLoadingAtom),
-    signInWithGoogle,
     signOut: signOutUser,
   };
 };

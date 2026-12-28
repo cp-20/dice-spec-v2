@@ -1,5 +1,7 @@
 import {
+  type Auth,
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   browserSessionPersistence,
   connectAuthEmulator,
   indexedDBLocalPersistence,
@@ -17,7 +19,7 @@ declare global {
   }
 }
 
-// getAuthと同じ優先順でログインを復元する。ポップアップ用の依存はログイン操作にだけ渡す。
+// getAuthと同じ優先順でログインを復元する。ポップアップ用の依存は、使う画面でだけ準備する。
 const authOptions = { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] };
 
 export const getFirebaseAuth = () => {
@@ -33,4 +35,15 @@ export const getFirebaseAuth = () => {
     });
   }
   return auth;
+};
+
+type PopupResolver = { _initialize: (auth: Auth) => Promise<unknown> };
+
+// Safariは、クリックの後に通信を待ってから開いた認証画面を遮断する。
+export const preparePopupSignIn = async () => {
+  const auth: Auth & { _popupRedirectResolver?: PopupResolver | null } = getFirebaseAuth();
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 初期化した後に認証画面だけを準備する公開APIがSDKにない。
+  const Resolver = browserPopupRedirectResolver as new () => PopupResolver;
+  auth._popupRedirectResolver ??= new Resolver();
+  await auth._popupRedirectResolver._initialize(auth);
 };
